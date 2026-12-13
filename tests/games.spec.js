@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { games } from '../src/data/games.js'
 
 const starts = {
-  'who-is-there': /^모험 시작!$/,
+  'hide-and-boom': /^전투 시작$/,
   'light-lab': /^실험 1 시작$/,
   'number-squad': /^1탄 출동$/,
   'treasure-kingdom': /공룡 정글 탐험 시작/,

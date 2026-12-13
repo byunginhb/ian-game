@@ -1,17 +1,21 @@
 const CUES = {
-  ready: [[392, 0, .12], [523, .12, .15]],
-  friend: [[523, 0, .16], [659, .10, .12]],
-  villain: [[155, 0, .25], [116, .13, .34]],
-  success: [[523, 0, .19], [659, .09, .22], [784, .18, .34]],
-  miss: [[330, 0, .20], [247, .12, .24]],
-  slip: [[620, 0, .28, 145], [206, .21, .16]],
-  heat: [[185, 0, .21, 320], [230, .15, .18]],
-  wind: [[410, 0, .30, 200]],
-  crumble: [[105, 0, .23], [78, .10, .22]],
-  finish: [[523, 0, .22], [659, .15, .20], [784, .30, .20], [1047, .46, .42]],
+  enter: [[261, 0, .14], [392, .12, .17], [523, .26, .23]],
+  move: [[270, 0, .12, 410]],
+  slide: [[510, 0, .30, 155]],
+  throw: [[280, 0, .16, 640]],
+  power: [[159, 0, .27, 405], [396, .18, .22, 715]],
+  warning: [[150, 0, .25], [204, .21, .26]],
+  boom: [[120, 0, .28, 42], [370, .02, .13, 226]],
+  bigBoom: [[150, 0, .32, 37], [660, .05, .20, 278], [880, .14, .28, 523]],
+  block: [[276, 0, .17, 94], [415, .07, .13]],
+  break: [[217, 0, .17, 100], [143, .065, .19, 55], [109, .14, .24, 50]],
+  rebuild: [[382, 0, .17], [571, .09, .26]],
+  hurt: [[285, 0, .15, 126], [164, .11, .26, 73]],
+  won: [[392, 0, .18], [523, .15, .20], [659, .31, .20], [784, .46, .45]],
+  lost: [[367, 0, .17], [294, .15, .18], [219, .32, .39]],
 }
 
-export function createWhoIsThereAudio() {
+export function createBattleAudio() {
   let context
 
   return {
@@ -21,20 +25,19 @@ export function createWhoIsThereAudio() {
         if (!Audio) return
         context ??= new Audio()
         if (context.state !== 'running') await context.resume()
-      } catch { /* The visual cues are sufficient on their own. */ }
+      } catch { /* Combat also has visual indicators for every cue. */ }
     },
     play(name) {
       if (context?.state !== 'running') return
-      const cue = CUES[name] ?? CUES.miss
-      for (const [frequency, delay, duration, endFrequency] of cue) {
+      for (const [frequency, delay, duration, endFrequency] of CUES[name] ?? []) {
         const start = context.currentTime + delay
         const oscillator = context.createOscillator()
         const gain = context.createGain()
-        oscillator.type = name === 'villain' ? 'triangle' : 'sine'
+        oscillator.type = frequency < 260 ? 'triangle' : 'sine'
         oscillator.frequency.setValueAtTime(frequency, start)
         if (endFrequency) oscillator.frequency.exponentialRampToValueAtTime(endFrequency, start + duration)
         gain.gain.setValueAtTime(.001, start)
-        gain.gain.exponentialRampToValueAtTime(.16, start + .025)
+        gain.gain.exponentialRampToValueAtTime(.15, start + .024)
         gain.gain.exponentialRampToValueAtTime(.001, start + duration)
         oscillator.connect(gain).connect(context.destination)
         oscillator.start(start)

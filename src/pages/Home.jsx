@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useState, useEffect } from 'react'
-import { games } from '../data/games'
+import { gameRedirects, games } from '../data/games'
 import ianImg from '../assets/ian.png'
 import './Home.css'
 
@@ -14,7 +14,10 @@ const categories = [
 export default function Home() {
   const [category, setCategory] = useState('all')
   const [recent] = useState(() => {
-    try { return games.find((game) => game.id === localStorage.getItem('ian-last-game')) } catch { return null }
+    try {
+      const id = localStorage.getItem('ian-last-game')
+      return games.find((game) => game.id === (gameRedirects[id] ?? id))
+    } catch { return null }
   })
   const visibleGames = games.filter((game) => category === 'all' || game.tags.includes(category))
   useEffect(() => { document.title = 'IAN Games · 이안의 게임 놀이터' }, [])

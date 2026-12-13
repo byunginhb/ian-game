@@ -1,10 +1,12 @@
+export const gameRedirects = { "who-is-there": "hide-and-boom" };
+
 export const games = [
     {
-      id: "who-is-there",
-      title: "넌 누구냐",
-      emoji: "👀",
-      description: "뿔투성이가 나타나면 두 친구를 숨겨 줘! 얼음·불·나무·땅에서 안전한 곳을 찾는 순발력 숨바꼭질.",
-      color: "#506c99",
+      id: "hide-and-boom",
+      title: "숨어서 쾅",
+      emoji: "💥",
+      description: "엄폐물 뒤에서 별 폭탄을 던져 뿔투성이를 물리쳐요. 부서지기 전에 자리를 바꾸는 네 전장의 엄폐 액션.",
+      color: "#6054a0",
       tags: ["new", "action", "edu"],
     },
     {

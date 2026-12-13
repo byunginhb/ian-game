@@ -1,12 +1,12 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom'
 import Home from './pages/Home'
 import GameSession from './components/GameSession'
-import { games } from './data/games'
+import { gameRedirects, games } from './data/games'
 import './App.css'
 
 const gamePages = {
-  'who-is-there': lazy(() => import('./pages/WhoIsThere')),
+  'hide-and-boom': lazy(() => import('./pages/HideAndBoom')),
   'light-lab': lazy(() => import('./pages/LightLab')),
   'number-squad': lazy(() => import('./pages/NumberSquad')),
   'treasure-kingdom': lazy(() => import('./pages/TreasureKingdom')),
@@ -48,6 +48,9 @@ function App() {
             </GameSession>
           } />
         })}
+        {Object.entries(gameRedirects).map(([oldId, id]) => (
+          <Route key={oldId} path={`/game/${oldId}`} element={<Navigate to={`/game/${id}`} replace />} />
+        ))}
         <Route path="*" element={<Home />} />
       </Routes>
     </BrowserRouter>
