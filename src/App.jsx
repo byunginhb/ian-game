@@ -6,6 +6,7 @@ import { games } from './data/games'
 import './App.css'
 
 const gamePages = {
+  'who-is-there': lazy(() => import('./pages/WhoIsThere')),
   'light-lab': lazy(() => import('./pages/LightLab')),
   'number-squad': lazy(() => import('./pages/NumberSquad')),
   'treasure-kingdom': lazy(() => import('./pages/TreasureKingdom')),
