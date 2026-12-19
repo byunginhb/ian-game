@@ -367,6 +367,18 @@ function Figure({ s, className = '' }) {
     : <span className={`pa-fig pa-fig-emoji ${className}`} role="img" aria-label={s.name}>{s.emoji}</span>
 }
 
+// 병사 주변에서 깜빡이는 별 반짝이: [왼쪽%, 위%, 크기px, 지연초]
+const SPARKS = [[8, 18, 22, 0], [88, 12, 18, 0.5], [78, 72, 24, 0.9], [14, 76, 16, 1.3], [50, 4, 14, 0.3], [94, 44, 14, 1.1], [3, 48, 18, 0.7], [34, 90, 12, 1.5], [66, 88, 16, 0.2], [26, 8, 12, 1.0]]
+function Sparkles({ count = SPARKS.length }) {
+  return (
+    <span className="pa-sparkles" aria-hidden="true">
+      {SPARKS.slice(0, count).map(([x, y, size, delay], i) => (
+        <i key={i} style={{ left: `${x}%`, top: `${y}%`, fontSize: size, animationDelay: `${delay}s` }}>✦</i>
+      ))}
+    </span>
+  )
+}
+
 function ElementBadge({ el }) {
   return <span className="pa-el" style={{ '--el': EL[el].color }}>{EL[el].emoji} {el}</span>
 }
@@ -379,7 +391,14 @@ function Sheet({ s, onRename }) {
   ]
   return (
     <div className="pa-sheet" style={{ '--el': EL[s.element].color }}>
-      <div className="pa-sheet-fig"><Figure s={s} /></div>
+      <div className="pa-sheet-fig">
+        <span className="pa-shinewrap">
+          <Figure s={s} />
+          {/* 작품 모양대로만 지나가는 광택 */}
+          {s.img && <i className="pa-shine" style={{ maskImage: `url(${s.img})`, WebkitMaskImage: `url(${s.img})` }} />}
+        </span>
+        <Sparkles />
+      </div>
       <div className="pa-stars" aria-label={`별 ${stars(s)}개`}>{'★'.repeat(stars(s))}<span>{'★'.repeat(5 - stars(s))}</span></div>
       {onRename
         ? <input className="pa-name-input" value={s.name} maxLength={16} aria-label="병사 이름" onChange={(e) => onRename(e.target.value)} />
@@ -809,7 +828,7 @@ function PaperArmy() {
                 <div className={`pa-card ${order >= 0 ? 'pa-card-on' : ''}`} key={s.id} style={{ '--el': EL[s.element].color }}>
                   <button className="pa-card-main" onClick={() => togglePick(s.id)} aria-pressed={order >= 0}>
                     {order >= 0 && <span className="pa-order">{order + 1}</span>}
-                    <div className="pa-card-fig"><Figure s={s} /></div>
+                    <div className="pa-card-fig"><Figure s={s} /><Sparkles count={4} /></div>
                     <ElementBadge el={s.element} />
                     <strong>{s.name}</strong>
                     <span className="pa-mini">❤️{s.energy} 💪{s.power} ✨{s.skill}</span>

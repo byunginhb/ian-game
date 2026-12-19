@@ -63,9 +63,24 @@
 
 /* 능력치 표 */
 .pa-sheet { background: #fff; border: 3px solid var(--ink); border-radius: 22px; padding: 16px; text-align: center; box-shadow: 6px 6px 0 var(--el); }
-.pa-sheet-fig { height: 170px; display: grid; place-items: center; container-type: size; background: radial-gradient(circle, color-mix(in srgb, var(--el) 35%, #fff) 0, #fff 70%); border-radius: 16px; }
+.pa-sheet-fig { position: relative; isolation: isolate; overflow: hidden; height: 210px; display: grid; place-items: center; container-type: size; background: radial-gradient(circle, color-mix(in srgb, var(--el) 75%, #fff) 0, color-mix(in srgb, var(--el) 45%, #1a0b2e) 38%, #1a0b2e 78%); border-radius: 16px; }
+.pa-sheet-fig::before { content: ''; position: absolute; inset: -60%; z-index: -1; background: repeating-conic-gradient(rgba(255, 255, 255, .16) 0 8deg, transparent 8deg 20deg); animation: pa-spin 14s linear infinite; }
+.pa-shinewrap { position: relative; display: grid; place-items: center; max-width: 82%; animation: pa-float 2.2s ease-in-out infinite alternate; }
+.pa-shinewrap .pa-fig { max-width: 100%; animation: pa-halo 1.6s ease-in-out infinite alternate; }
+.pa-shine { position: absolute; inset: 0; pointer-events: none; mask-size: 100% 100%; -webkit-mask-size: 100% 100%; background: linear-gradient(110deg, transparent 42%, rgba(255, 255, 255, .85) 50%, transparent 58%) 150% 0 / 300% 100% no-repeat; animation: pa-sweep 2.6s ease-in-out infinite; }
+.pa-sparkles { position: absolute; inset: 0; pointer-events: none; }
+.pa-sparkles i { position: absolute; font-style: normal; line-height: 1; color: #fffbe0; text-shadow: 0 0 6px #fff, 0 0 14px var(--el); transform: scale(0); animation: pa-twinkle 1.7s ease-in-out infinite; }
+.pa-card-fig { position: relative; }
+.pa-card-fig .pa-sparkles i { color: #ffc400; text-shadow: 0 0 5px #fff, 0 0 10px var(--el); font-size: 13px !important; }
+@keyframes pa-twinkle { 50% { transform: scale(1) rotate(90deg); opacity: 1; } 0%, 100% { transform: scale(0) rotate(0); opacity: 0; } }
+@keyframes pa-float { to { transform: translateY(-7px) rotate(1.5deg); } }
+@keyframes pa-sweep { 0%, 35% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
+@keyframes pa-halo {
+  from { filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 0 6px #fff) drop-shadow(0 0 10px var(--el)); }
+  to { filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 0 14px #fff) drop-shadow(0 0 26px var(--el)); }
+}
 .pa-sheet-fig .pa-fig-emoji { font-size: 60cqh; }
-.pa-sheet-fig img.pa-fig { max-height: 140px; }
+.pa-sheet-fig img.pa-fig { max-height: 150px; }
 .pa-stars { color: #ffb400; font-size: 20px; letter-spacing: 2px; margin-top: 8px; }
 .pa-stars span { color: #e6dff2; }
 .pa-sheet-name, .pa-name-input { display: block; width: 100%; margin: 4px 0; font-size: 22px; font-weight: 900; text-align: center; }
@@ -171,5 +186,5 @@
 .pa-tip { text-align: center; font-size: 12px; opacity: .7; margin: 8px 0 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pa-rays, .pa-cut-lines, .pa-glow, .pa-gauge-full { animation: none; }
+  .pa-rays, .pa-cut-lines, .pa-glow, .pa-gauge-full, .pa-sheet-fig::before, .pa-shine { animation: none; }
 }
