@@ -65,6 +65,7 @@
 .pa-sheet { background: #fff; border: 3px solid var(--ink); border-radius: 22px; padding: 16px; text-align: center; box-shadow: 6px 6px 0 var(--el); }
 .pa-sheet-fig { height: 170px; display: grid; place-items: center; container-type: size; background: radial-gradient(circle, color-mix(in srgb, var(--el) 35%, #fff) 0, #fff 70%); border-radius: 16px; }
 .pa-sheet-fig .pa-fig-emoji { font-size: 60cqh; }
+.pa-sheet-fig img.pa-fig { max-height: 140px; }
 .pa-stars { color: #ffb400; font-size: 20px; letter-spacing: 2px; margin-top: 8px; }
 .pa-stars span { color: #e6dff2; }
 .pa-sheet-name, .pa-name-input { display: block; width: 100%; margin: 4px 0; font-size: 22px; font-weight: 900; text-align: center; }

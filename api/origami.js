@@ -57,7 +57,10 @@ const stat = (v) => Math.min(100, Math.max(40, Math.round(Number(v)) || 60))
 // 모델이 돌려준 값을 그대로 믿지 않고 게임이 쓸 수 있는 모양으로 다듬는다.
 export function sanitize(raw) {
   const b = Array.isArray(raw?.box) ? raw.box.map(Number) : []
-  const boxOk = b.length === 4 && b.every((n) => Number.isFinite(n) && n >= 0 && n <= 1000) && b[0] < b[2] && b[1] < b[3]
+  const inRange = b.length === 4 && b.every((n) => Number.isFinite(n) && n >= 0 && n <= 1000)
+  // 모델이 가끔 위·아래(또는 좌·우)를 같은 값으로 준다. 틀린 축만 전체로 넓히고 나머지 축은 살린다.
+  const rows = inRange && b[0] < b[2] ? [b[0], b[2]] : [0, 1000]
+  const cols = inRange && b[1] < b[3] ? [b[1], b[3]] : [0, 1000]
   return {
     name: text(raw?.name, 16, '이름 없는 용사'),
     intro: text(raw?.intro, 40, '색종이에서 태어난 용사예요.'),
@@ -68,7 +71,7 @@ export function sanitize(raw) {
     skillReason: text(raw?.skillReason, 50, '정성껏 접은 티가 나요.'),
     elementReason: text(raw?.elementReason, 50, '색과 모양이 잘 어울려요.'),
     ultimate: text(raw?.ultimate, 18, '색종이 대폭풍'),
-    box: boxOk ? b : [0, 0, 1000, 1000],
+    box: [rows[0], cols[0], rows[1], cols[1]],
   }
 }
 

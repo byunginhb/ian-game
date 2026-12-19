@@ -37,5 +37,6 @@ assert.deepEqual([s.energy, s.power, s.skill], [100, 40, 60])
 assert.deepEqual(s.box, [0, 0, 1000, 1000])
 assert.equal(s.name, '이름 없는 용사')
 assert.deepEqual(sanitize({ box: [100, 200, 800, 900] }).box, [100, 200, 800, 900])
+assert.deepEqual(sanitize({ box: [300, 330, 300, 700] }).box, [0, 330, 1000, 700], '틀린 축만 전체로')
 
 console.log('통과')

@@ -116,10 +116,11 @@ async function fileToCanvas(file, max) {
 // AI가 알려 준 영역만 잘라 배경을 지우고, 투명 여백을 다듬어 PNG로 만든다.
 function makeCutout(src, box) {
   const [t, l, b, r] = box.map((v) => v / 1000)
-  const padX = (r - l) * 0.06, padY = (b - t) * 0.06
+  // AI 영역은 사진의 6%쯤 어긋나곤 해서 넉넉히 넓힌다. 실제 오려내기는 배경색으로 하므로 넓어도 괜찮다.
+  const padX = Math.max((r - l) * 0.3, 0.1), padY = Math.max((b - t) * 0.3, 0.1)
   const sx = Math.max(0, (l - padX) * src.width), sy = Math.max(0, (t - padY) * src.height)
   const sw = Math.min(src.width, (r + padX) * src.width) - sx, sh = Math.min(src.height, (b + padY) * src.height) - sy
-  const k = Math.min(1, 280 / Math.max(sw, sh))
+  const k = Math.min(1, 560 / Math.max(sw, sh)) // 넉넉한 해상도에서 오린 뒤 아래에서 저장 크기로 줄인다
   const w = Math.max(8, Math.round(sw * k)), h = Math.max(8, Math.round(sh * k))
   const cv = document.createElement('canvas')
   cv.width = w
@@ -130,10 +131,11 @@ function makeCutout(src, box) {
 
   if (!removeBackground(data.data, w, h)) {
     // 배경을 못 가려냈으면 사진을 둥근 딱지 모양으로 쓴다
-    const out = document.createElement('canvas')
-    out.width = w
-    out.height = h
+    const out = document.createElement('canvas'), fit = Math.min(1, 280 / Math.max(w, h))
+    out.width = Math.round(w * fit)
+    out.height = Math.round(h * fit)
     const o = out.getContext('2d')
+    o.scale(fit, fit)
     o.beginPath()
     if (o.roundRect) o.roundRect(0, 0, w, h, Math.min(w, h) * 0.18); else o.rect(0, 0, w, h) // 구형 iOS
     o.clip()
@@ -151,9 +153,10 @@ function makeCutout(src, box) {
     if (y > y1) y1 = y
   }
   const out = document.createElement('canvas')
-  out.width = x1 - x0 + 1
-  out.height = y1 - y0 + 1
-  out.getContext('2d').drawImage(cv, x0, y0, out.width, out.height, 0, 0, out.width, out.height)
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, fit = Math.min(1, 280 / Math.max(cw, ch))
+  out.width = Math.max(1, Math.round(cw * fit))
+  out.height = Math.max(1, Math.round(ch * fit))
+  out.getContext('2d').drawImage(cv, x0, y0, cw, ch, 0, 0, out.width, out.height)
   return out.toDataURL('image/png')
 }
 

@@ -67,9 +67,9 @@ export function removeBackground(px, w, h) {
   let kept = 0
   const keep = new Uint8Array(n)
   for (let p = 0; p < n; p++) {
-    if (label[p] && sizes[label[p]] >= biggest * 0.2) { keep[p] = 1; kept++ }
+    if (label[p] && sizes[label[p]] >= biggest * 0.3) { keep[p] = 1; kept++ }
   }
-  if (kept < n * 0.05 || kept > n * 0.92) return false
+  if (kept < n * 0.015 || kept > n * 0.92) return false
 
   // 4) 투명 처리 + 경계 한 줄은 반투명으로 부드럽게
   for (let p = 0; p < n; p++) {
