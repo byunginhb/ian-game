@@ -34,6 +34,11 @@ const STARTERS = [
     energy: 80, power: 62, skill: 58, ultimate: '출렁출렁 큰 파도',
     energyReason: '바닥이 넓어서 잘 안 넘어져요.', powerReason: '돛으로 힘껏 밀어붙여요.', skillReason: '접는 방법은 쉬운 편이에요.', elementReason: '물 위를 떠다니는 배니까요.',
   },
+  {
+    id: 's-star', emoji: '✴️', name: '번쩍 표창 닌자', intro: '연습 상대! 빙글빙글 돌며 번쩍이는 용사예요.', element: '전기',
+    energy: 60, power: 74, skill: 70, ultimate: '빙글빙글 번개 표창',
+    energyReason: '납작해서 맞으면 조금 아파요.', powerReason: '뾰족한 끝이 네 개나 있어요.', skillReason: '두 장을 끼워 맞춰야 해요.', elementReason: '번개처럼 뾰족뾰족한 모양이에요.',
+  },
 ]
 
 const rnd = (a, b) => a + Math.random() * (b - a)
@@ -424,12 +429,15 @@ function Sheet({ s, onRename }) {
 // ── 전투 ──────────────────────────────────────────────
 const STOP = Symbol('stop')
 
-function Battle({ a, b, onExit, onWin, onRematch }) {
+// teams: [[왼쪽 팀 병사들], [오른쪽 팀 병사들]] — 1:1이면 한 명씩, 2:2면 두 명씩
+function Battle({ teams, onExit, onWin, onRematch }) {
+  const S = teams.flat(), half = S.length / 2, duo = half > 1
+  const teamOf = (i) => (i < half ? 0 : 1)
   const stageRef = useRef(null)
   const canvasRef = useRef(null)
-  const figRefs = useRef([null, null])
+  const figRefs = useRef([])
   const cheerRef = useRef(() => {})
-  const [hp, setHp] = useState([maxHp(a), maxHp(b)])
+  const [hp, setHp] = useState(() => S.map(maxHp))
   const [gauge, setGauge] = useState([0, 0])
   const [phase, setPhase] = useState('intro')
   const [cut, setCut] = useState(null)
@@ -437,10 +445,11 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
   const [note, setNote] = useState('')
 
   useEffect(() => {
-    const S = [a, b]
     const stage = stageRef.current, cv = canvasRef.current, ctx = cv.getContext('2d')
     const fx = { parts: [], emitters: [], bolts: [], rings: [], pillars: [], flash: 0, party: false }
-    const hpv = [maxHp(a), maxHp(b)]
+    const hpv = S.map(maxHp)
+    const living = (t) => S.map((_, i) => i).filter((i) => teamOf(i) === t && hpv[i] > 0)
+    const fallen = new Set()
     const gv = [0, 0]
     let alive = true, fighting = false, raf = 0, last = gameClock.now(), acc = 0, tick = 0, W = 0, H = 0
 
@@ -478,12 +487,14 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
       gv[i] = Math.max(0, Math.min(100, gv[i] + v))
       setGauge([...gv])
     }
-    cheerRef.current = (i) => {
+    cheerRef.current = (t) => {
       if (!fighting) return
-      addGauge(i, 3)
+      addGauge(t, 3)
       sfx.blip()
-      const c = center(i)
-      for (let k = 0; k < 4; k++) part(fx, c.x + rnd(-40, 40), c.y + rnd(-10, 50), rnd(-1, 1), rnd(-5, -2), S[i].element, { max: 24, size: 4 })
+      for (const i of living(t)) {
+        const c = center(i)
+        for (let k = 0; k < 4; k++) part(fx, c.x + rnd(-40, 40), c.y + rnd(-10, 50), rnd(-1, 1), rnd(-5, -2), S[i].element, { max: 24, size: 4 })
+      }
     }
 
     // 공격 한 발: 전기는 번개가 바로 꽂히고, 나머지는 날아간다
@@ -498,7 +509,7 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
       }
     }
     const damage = (j, amount, label, size, color) => {
-      const dir = j === 0 ? -1 : 1, c = center(j)
+      const dir = teamOf(j) ? 1 : -1, c = center(j)
       hpv[j] = Math.max(0, hpv[j] - amount)
       setHp([...hpv])
       popText(fx, c.x, c.y - 50, `-${amount}`, size, color)
@@ -510,14 +521,26 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
       ], { duration: 380, easing: 'ease-out' })
     }
 
-    const act = async (i) => {
-      const j = 1 - i, me = S[i], foe = S[j], el = me.element, dir = i === 0 ? 1 : -1
-      const mul = EL[el].beats === foe.element ? 1.3 : EL[foe.element].beats === el ? 0.8 : 1
-      const edge = mul > 1 ? '상성 우위!' : mul < 1 ? '상성 불리…' : ''
+    const flyAway = (j) => {
+      fallen.add(j)
+      const d = teamOf(j) ? 1 : -1
+      figRefs.current[j].animate(
+        [{ transform: 'none', opacity: 1 }, { transform: `translate(${d * 260}px, -300px) rotate(${d * 900}deg) scale(.2)`, opacity: 0 }],
+        { duration: 1100, fill: 'forwards', easing: 'cubic-bezier(.2,.7,.4,1)' },
+      )
+    }
 
-      if (gv[i] >= 100) {
-        // ── 필살기 ──
-        addGauge(i, -100)
+    const act = async (i) => {
+      const t = teamOf(i), foes = living(1 - t), me = S[i], el = me.element, dir = t ? -1 : 1
+      const mulVs = (k) => (EL[el].beats === S[k].element ? 1.3 : EL[S[k].element].beats === el ? 0.8 : 1)
+      const edgeVs = (k) => (mulVs(k) > 1 ? '상성 우위!' : mulVs(k) < 1 ? '상성 불리…' : '')
+      // 상성이 유리한 상대를 먼저 노린다
+      const j = foes.reduce((best, k) => (mulVs(k) > mulVs(best) ? k : best), pick(foes))
+      const mul = mulVs(j), edge = edgeVs(j)
+
+      if (gv[t] >= 100) {
+        // ── 필살기: 살아 있는 상대 모두를 때린다 ──
+        addGauge(t, -100)
         setNote(`${me.name}의 필살기!`)
         setCut(i)
         sfx.charge()
@@ -530,7 +553,7 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
         setCut(null)
         for (let k = 0; k < 7; k++) {
           sfx.whoosh()
-          launch(i, j, { dur: 16, arc: rnd(-70, 110), dy: rnd(-60, 60) }, (to) => {
+          launch(i, pick(foes), { dur: 16, arc: rnd(-70, 110), dy: rnd(-60, 60) }, (to) => {
             burst(fx, to.x + rnd(-30, 30), to.y + rnd(-30, 30), el, 14, 0.8)
             shake(5, 140)
             sfx.hit()
@@ -538,18 +561,21 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
           await wait(95)
         }
         await wait(420)
-        const dmg = Math.round((me.power * 0.6 + me.skill * 0.7 + rnd(0, 15)) * mul)
-        const to = center(j)
         sfx.boom()
         fx.flash = 1
-        fx.pillars.push({ x: to.x, life: 0, max: 40, color: EL[el].color })
-        burst(fx, to.x, to.y, el, 150, 2)
-        if (el === '전기') for (let k = 0; k < 4; k++) fx.bolts.push({ a: { x: to.x + rnd(-120, 120), y: 0 }, b: to, life: 0, max: 26, color: EL[el].color })
-        gameClock.setTimeout(() => alive && burst(fx, to.x, to.y, el, 60, 1.4), 140)
-        gameClock.setTimeout(() => alive && burst(fx, to.x, to.y, el, 40, 1), 300)
         shake(20, 650)
-        damage(j, dmg, edge || me.ultimate, 54, '#ffe14d')
-        addGauge(j, 20)
+        const spread = foes.length > 1 ? 0.7 : 1 // 둘을 한꺼번에 때릴 때는 조금 약하게
+        for (const k of foes) {
+          const dmg = Math.round((me.power * 0.6 + me.skill * 0.7 + rnd(0, 15)) * mulVs(k) * spread)
+          const to = center(k)
+          fx.pillars.push({ x: to.x, life: 0, max: 40, color: EL[el].color })
+          burst(fx, to.x, to.y, el, 150 * spread, 2)
+          if (el === '전기') for (let b = 0; b < 4; b++) fx.bolts.push({ a: { x: to.x + rnd(-120, 120), y: 0 }, b: to, life: 0, max: 26, color: EL[el].color })
+          gameClock.setTimeout(() => alive && burst(fx, to.x, to.y, el, 60, 1.4), 140)
+          gameClock.setTimeout(() => alive && burst(fx, to.x, to.y, el, 40, 1), 300)
+          damage(k, dmg, edgeVs(k) || me.ultimate, 54, '#ffe14d')
+        }
+        addGauge(1 - t, 20)
         await wait(1000)
       } else {
         // ── 일반 공격 ──
@@ -557,7 +583,7 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
         sfx.whoosh()
         figRefs.current[i].animate([
           { transform: 'none' },
-          { transform: `translateX(${dir * 70}px) scale(1.18) rotate(${dir * 9}deg)`, offset: 0.4 },
+          { transform: `translateX(${dir * (duo ? 44 : 70)}px) scale(1.18) rotate(${dir * 9}deg)`, offset: 0.4 },
           { transform: 'none' },
         ], { duration: 430, easing: 'ease-out' })
         await wait(170)
@@ -570,8 +596,8 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
           shake(crit ? 12 : 6)
           if (crit) sfx.crit(); else sfx.hit()
           damage(j, dmg, crit ? '급소 명중!' : edge, crit ? 44 : 32, crit ? '#ff5a7a' : '#fff')
-          addGauge(i, 25)
-          addGauge(j, 15)
+          addGauge(t, 25)
+          addGauge(1 - t, 15)
           hit()
         }))
         await wait(480)
@@ -583,7 +609,7 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
         setHp([...hpv])
         setGauge([0, 0])
         figRefs.current.forEach((el, i) => el.animate(
-          [{ transform: `translateX(${i ? 300 : -300}px) rotate(${i ? 40 : -40}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+          [{ transform: `translateX(${teamOf(i) ? 300 : -300}px) rotate(${teamOf(i) ? 40 : -40}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
           { duration: 600, easing: 'cubic-bezier(.2,1.4,.4,1)' },
         ))
         sfx.whoosh()
@@ -594,33 +620,41 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
         await wait(1300)
         setPhase('fight')
         fighting = true
-        let turn = a.skill >= b.skill ? 0 : 1
-        while (hpv[0] > 0 && hpv[1] > 0) {
-          await act(turn)
+        const skillSum = (t) => teams[t].reduce((n, s) => n + s.skill, 0)
+        let turn = skillSum(0) >= skillSum(1) ? 0 : 1
+        const next = [0, 0] // 팀 안에서는 살아 있는 병사가 번갈아 나선다
+        while (living(0).length && living(1).length) {
+          const mates = living(turn)
+          await act(mates[next[turn]++ % mates.length])
+          // 팀원이 남아 있는데 쓰러진 병사는 먼저 퇴장한다
+          for (const j of S.keys()) {
+            if (hpv[j] > 0 || fallen.has(j) || !living(teamOf(j)).length) continue
+            sfx.ko()
+            setNote(`${S[j].name} 탈락!`)
+            flyAway(j)
+            await wait(800)
+          }
           turn = 1 - turn
         }
         // ── K.O. ──
         fighting = false
-        const w = hpv[0] > 0 ? 0 : 1, l = 1 - w
+        const w = living(0).length ? 0 : 1
         sfx.ko()
         fx.flash = 1
         shake(16, 500)
         setNote('')
         setPhase('ko')
-        figRefs.current[l].animate(
-          [{ transform: 'none', opacity: 1 }, { transform: `translate(${l ? 260 : -260}px, -300px) rotate(${l ? 900 : -900}deg) scale(.2)`, opacity: 0 }],
-          { duration: 1100, fill: 'forwards', easing: 'cubic-bezier(.2,.7,.4,1)' },
-        )
+        for (const j of S.keys()) if (hpv[j] <= 0 && !fallen.has(j)) flyAway(j)
         await wait(1300)
         fx.party = true
         confetti(fx, W, 80)
         sfx.fanfare()
-        figRefs.current[w].animate(
+        living(w).forEach((i, k) => figRefs.current[i].animate(
           [{ transform: 'none' }, { transform: 'translateY(-34px) rotate(-6deg) scale(1.1)' }, { transform: 'none' }, { transform: 'translateY(-20px) rotate(6deg) scale(1.06)' }, { transform: 'none' }],
-          { duration: 900, iterations: Infinity },
-        )
+          { duration: 900, iterations: Infinity, delay: k * 200 },
+        ))
         setWinner(w)
-        onWin(S[w].id)
+        onWin(teams[w].map((s) => s.id))
       } catch (e) {
         if (e !== STOP) throw e
       }
@@ -635,27 +669,34 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const sides = [a, b]
-  const cutS = cut === null ? null : sides[cut]
+  const cutS = cut === null ? null : S[cut]
+  const teamNames = (t) => teams[t].map((s) => s.name).join(' & ')
   return (
-    <div className="pa-battle">
+    <div className={`pa-battle ${duo ? 'pa-duo' : ''}`}>
       <div className="pa-hud">
-        {sides.map((s, i) => (
-          <div className={`pa-hp ${i ? 'pa-hp-r' : ''}`} key={i} style={{ '--el': EL[s.element].color }}>
-            <div className="pa-hp-name">{EL[s.element].emoji} {s.name}</div>
-            <div className="pa-hp-bar"><i style={{ width: `${(hp[i] / maxHp(s)) * 100}%` }} /></div>
-            <div className={`pa-gauge ${gauge[i] >= 100 ? 'pa-gauge-full' : ''}`}><i style={{ width: `${gauge[i]}%` }} /></div>
+        {teams.map((members, t) => (
+          <div className={`pa-hp ${t ? 'pa-hp-r' : ''}`} key={t}>
+            {members.map((s, k) => {
+              const i = t * half + k
+              return (
+                <div className={hp[i] > 0 ? '' : 'pa-hp-out'} key={k} style={{ '--el': EL[s.element].color }}>
+                  <div className="pa-hp-name">{EL[s.element].emoji} {s.name}</div>
+                  <div className="pa-hp-bar"><i style={{ width: `${(hp[i] / maxHp(s)) * 100}%` }} /></div>
+                </div>
+              )
+            })}
+            <div className={`pa-gauge ${gauge[t] >= 100 ? 'pa-gauge-full' : ''}`}><i style={{ width: `${gauge[t]}%` }} /></div>
           </div>
         ))}
       </div>
 
-      <div className={`pa-stage ${cut !== null ? 'pa-stage-dark' : ''}`} ref={stageRef} style={{ '--ca': EL[a.element].color, '--cb': EL[b.element].color }}>
+      <div className={`pa-stage ${cut !== null ? 'pa-stage-dark' : ''}`} ref={stageRef} style={{ '--ca': EL[teams[0][0].element].color, '--cb': EL[teams[1][0].element].color }}>
         <div className="pa-rays" />
         <div className="pa-glow pa-glow-a" />
         <div className="pa-glow pa-glow-b" />
         <div className="pa-floor" />
-        {sides.map((s, i) => (
-          <div className={`pa-fighter ${i ? 'pa-right' : 'pa-left'}`} key={i} ref={(el) => { figRefs.current[i] = el }} style={{ '--el': EL[s.element].color }}>
+        {S.map((s, i) => (
+          <div className={`pa-fighter ${teamOf(i) ? 'pa-right' : 'pa-left'} pa-s${i % half}`} key={i} ref={(el) => { figRefs.current[i] = el }} style={{ '--el': EL[s.element].color }}>
             <div className="pa-aura" />
             <Figure s={s} className="pa-bob" />
           </div>
@@ -665,7 +706,7 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
         {phase === 'intro' && <div className="pa-vs">VS</div>}
         {phase === 'ko' && winner === null && <div className="pa-ko">K.O.!</div>}
         {cutS && (
-          <div className={`pa-cut ${cut ? 'pa-cut-r' : ''}`} style={{ '--el': EL[cutS.element].color }}>
+          <div className={`pa-cut ${teamOf(cut) ? 'pa-cut-r' : ''}`} style={{ '--el': EL[cutS.element].color }}>
             <div className="pa-cut-lines" />
             <div className="pa-cut-band">
               <div className="pa-cut-fig"><Figure s={cutS} /></div>
@@ -678,7 +719,7 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
         )}
         {winner !== null && (
           <div className="pa-result">
-            <div className="pa-result-title">🏆 {sides[winner].name} 승리!</div>
+            <div className="pa-result-title">🏆 {teamNames(winner)} 승리!</div>
             <div className="pa-result-btns">
               <button className="pa-btn pa-btn-main" onClick={onRematch}>한 번 더!</button>
               <button className="pa-btn" onClick={onExit}>병영으로</button>
@@ -690,11 +731,11 @@ function Battle({ a, b, onExit, onWin, onRematch }) {
       {winner === null && (
         <>
           <div className="pa-cheers">
-            {sides.map((s, i) => (
-              <button key={i} className="pa-cheer" style={{ '--el': EL[s.element].color }} disabled={phase !== 'fight'}
-                onPointerDown={() => cheerRef.current(i)}>
+            {teams.map((members, t) => (
+              <button key={t} className="pa-cheer" style={{ '--el': EL[members[0].element].color }} disabled={phase !== 'fight'}
+                onPointerDown={() => cheerRef.current(t)}>
                 📣 응원!
-                <small>{s.name}</small>
+                <small>{teamNames(t)}</small>
               </button>
             ))}
           </div>
@@ -712,6 +753,7 @@ function PaperArmy() {
   const [mine, setMine] = useState(loadMine)
   const [screen, setScreen] = useState('camp')
   const [picked, setPicked] = useState([])
+  const [size, setSize] = useState(1) // 한 팀 인원: 1이면 1:1, 2면 2:2
   const [detailId, setDetailId] = useState(null)
   const [preview, setPreview] = useState('')
   const [makingLine, setMakingLine] = useState(0)
@@ -746,7 +788,12 @@ function PaperArmy() {
   }
   const togglePick = (id) => {
     sfx.blip()
-    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-2)))
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-size * 2)))
+  }
+  const changeSize = (n) => {
+    sfx.blip()
+    setSize(n)
+    setPicked((p) => p.slice(0, n * 2))
   }
   const patch = (id, change) => setMine((list) => list.map((s) => (s.id === id ? { ...s, ...change } : s)))
   const remove = (id) => {
@@ -820,14 +867,21 @@ function PaperArmy() {
             {error && <p className="pa-warn" role="alert">{error}</p>}
           </section>
 
-          <h2 className="pa-h2">병영 <small>두 명을 골라 전투를 시작하세요</small></h2>
+          <h2 className="pa-h2">병영
+            <span className="pa-modes" role="group" aria-label="전투 방식">
+              {[1, 2].map((n) => (
+                <button key={n} className={size === n ? 'pa-mode-on' : ''} aria-pressed={size === n} onClick={() => changeSize(n)}>{n}:{n}</button>
+              ))}
+            </span>
+            <small>{size === 1 ? '두 명을 골라 전투를 시작하세요' : '네 명을 골라요. 먼저 고른 둘이 한 팀!'}</small>
+          </h2>
           <div className="pa-grid">
             {all.map((s) => {
               const order = picked.indexOf(s.id)
               return (
                 <div className={`pa-card ${order >= 0 ? 'pa-card-on' : ''}`} key={s.id} style={{ '--el': EL[s.element].color }}>
                   <button className="pa-card-main" onClick={() => togglePick(s.id)} aria-pressed={order >= 0}>
-                    {order >= 0 && <span className="pa-order">{order + 1}</span>}
+                    {order >= 0 && <span className={`pa-order ${order >= size ? 'pa-order-b' : ''}`}>{order + 1}</span>}
                     <div className="pa-card-fig"><Figure s={s} /><Sparkles count={4} /></div>
                     <ElementBadge el={s.element} />
                     <strong>{s.name}</strong>
@@ -841,12 +895,12 @@ function PaperArmy() {
           </div>
 
           <div className="pa-dock">
-            <div className="pa-dock-slots">
-              {[0, 1].map((i) => (
-                <div className="pa-slot" key={i}>{fighters[i] ? <Figure s={fighters[i]} /> : '?'}</div>
+            <div className={`pa-dock-slots ${size > 1 ? 'pa-dock-duo' : ''}`}>
+              {Array.from({ length: size * 2 }, (_, i) => (
+                <div className={`pa-slot ${i >= size ? 'pa-slot-b' : ''}`} key={i}>{fighters[i] ? <Figure s={fighters[i]} /> : '?'}</div>
               ))}
             </div>
-            <button className="pa-btn pa-btn-fight" disabled={fighters.length < 2}
+            <button className="pa-btn pa-btn-fight" disabled={fighters.length < size * 2}
               onClick={() => { setRound((r) => r + 1); setScreen('battle') }}>
               ⚔️ 전투 시작!
             </button>
@@ -872,11 +926,11 @@ function PaperArmy() {
         </main>
       )}
 
-      {screen === 'battle' && fighters.length === 2 && (
-        <Battle key={round} a={fighters[0]} b={fighters[1]}
+      {screen === 'battle' && fighters.length === size * 2 && (
+        <Battle key={round} teams={[fighters.slice(0, size), fighters.slice(size)]}
           onExit={() => setScreen('camp')}
           onRematch={() => setRound((r) => r + 1)}
-          onWin={(id) => setMine((list) => list.map((s) => (s.id === id ? { ...s, wins: (s.wins || 0) + 1 } : s)))} />
+          onWin={(ids) => setMine((list) => list.map((s) => (ids.includes(s.id) ? { ...s, wins: (s.wins || 0) + 1 } : s)))} />
       )}
 
       {detail && screen === 'camp' && (
