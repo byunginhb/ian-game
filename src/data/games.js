@@ -2,6 +2,14 @@ export const gameRedirects = { "who-is-there": "hide-and-boom" };
 
 export const games = [
     {
+      id: "paper-army",
+      title: "색종이 용사단",
+      emoji: "🦢",
+      description: "색종이 작품을 사진으로 찍으면 전투 병사로 변신! 둘을 골라 화려한 대결을 펼쳐요.",
+      color: "#ff5a5f",
+      tags: ["new", "hot", "action"],
+    },
+    {
       id: "hide-and-boom",
       title: "숨어서 쾅",
       emoji: "💥",

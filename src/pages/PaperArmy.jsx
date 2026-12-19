@@ -1,0 +1,875 @@
+import { useState, useEffect, useRef } from 'react'
+import { gameClock } from '../lib/gameClock'
+import { removeBackground } from './paperCutout'
+import './PaperArmy.css'
+
+const STORE_KEY = 'paper-army-v1'
+const MAX_MINE = 20 // ponytail: localStorage(약 5MB) 한도 때문. 더 필요하면 IndexedDB로 이전.
+
+// ── 속성: 물 → 불 → 풀 → 땅 → 전기 → 바람 → 물 순서로 앞이 뒤를 이긴다 ──
+const EL = {
+  불: { emoji: '🔥', color: '#ff5a1f', colors: ['#ff3d00', '#ff9100', '#ffea00', '#fff3c4'], shape: 'glow', g: -0.14, beats: '풀', why: '불은 풀을 태워요' },
+  물: { emoji: '💧', color: '#2f9bff', colors: ['#0d6efd', '#39c0ff', '#a5e8ff', '#ffffff'], shape: 'glow', g: 0.32, beats: '불', why: '물은 불을 꺼요' },
+  풀: { emoji: '🌿', color: '#3fbf5a', colors: ['#1f9d3f', '#5fd068', '#b6f09c', '#f4ffd6'], shape: 'leaf', g: 0.06, beats: '땅', why: '뿌리는 땅을 파고들어요' },
+  전기: { emoji: '⚡', color: '#ffd400', colors: ['#fff176', '#ffd400', '#ffffff', '#9be7ff'], shape: 'spark', g: 0, beats: '바람', why: '번개는 바람을 갈라요' },
+  땅: { emoji: '🪨', color: '#b5793a', colors: ['#8d5a2b', '#b5793a', '#d9a066', '#f1d3a8'], shape: 'rock', g: 0.45, beats: '전기', why: '땅은 전기를 삼켜요' },
+  바람: { emoji: '🌪️', color: '#5ee6d0', colors: ['#5ee6d0', '#b8fff3', '#ffffff', '#c9b8ff'], shape: 'arc', g: -0.03, beats: '물', why: '바람은 물을 날려요' },
+}
+const ELEMENT_NAMES = Object.keys(EL)
+const PAPER_COLORS = ['#ff5a5f', '#ffb400', '#00c2a8', '#3d8bff', '#a86bff', '#ff7ac6', '#7ed957']
+
+const STARTERS = [
+  {
+    id: 's-frog', emoji: '🐸', name: '폴짝 개구리 병장', intro: '연습 상대! 통통 튀는 초록 용사예요.', element: '풀',
+    energy: 72, power: 60, skill: 66, ultimate: '폴짝폴짝 잎사귀 폭풍',
+    energyReason: '몸통이 통통해서 잘 버텨요.', powerReason: '뒷다리 점프가 힘차요.', skillReason: '다리 접기가 꽤 까다로워요.', elementReason: '온몸이 풀잎 같은 초록이에요.',
+  },
+  {
+    id: 's-plane', emoji: '✈️', name: '쌩쌩 비행기 대위', intro: '연습 상대! 하늘을 가르는 날쌘 용사예요.', element: '바람',
+    energy: 58, power: 70, skill: 76, ultimate: '회오리 급강하',
+    energyReason: '몸이 얇아서 조금 약해요.', powerReason: '뾰족한 코로 쌩 하고 찔러요.', skillReason: '날개 균형이 아주 정교해요.', elementReason: '바람을 타고 나는 모양이에요.',
+  },
+  {
+    id: 's-boat', emoji: '⛵', name: '둥실 종이배 선장', intro: '연습 상대! 물 위에서는 누구보다 든든해요.', element: '물',
+    energy: 80, power: 62, skill: 58, ultimate: '출렁출렁 큰 파도',
+    energyReason: '바닥이 넓어서 잘 안 넘어져요.', powerReason: '돛으로 힘껏 밀어붙여요.', skillReason: '접는 방법은 쉬운 편이에요.', elementReason: '물 위를 떠다니는 배니까요.',
+  },
+]
+
+const rnd = (a, b) => a + Math.random() * (b - a)
+const pick = (arr) => arr[(Math.random() * arr.length) | 0]
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const maxHp = (s) => 150 + s.energy * 3
+const stars = (s) => {
+  const t = s.energy + s.power + s.skill
+  return t >= 255 ? 5 : t >= 228 ? 4 : t >= 198 ? 3 : 2
+}
+
+// ── 소리 ──────────────────────────────────────────────
+const sfx = (() => {
+  let ctx = null
+  const api = { muted: false }
+  const ac = () => {
+    if (api.muted) return null
+    try {
+      ctx ||= new (window.AudioContext || window.webkitAudioContext)()
+      if (ctx.state === 'suspended') ctx.resume()
+      return ctx
+    } catch { return null }
+  }
+  const tone = (f0, f1, dur, type = 'square', vol = 0.1, delay = 0) => {
+    const c = ac()
+    if (!c) return
+    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + delay
+    o.type = type
+    o.frequency.setValueAtTime(f0, t)
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur)
+    g.gain.setValueAtTime(vol, t)
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur)
+    o.connect(g).connect(c.destination)
+    o.start(t)
+    o.stop(t + dur)
+  }
+  const noise = (dur, vol = 0.25) => {
+    const c = ac()
+    if (!c) return
+    const buf = c.createBuffer(1, c.sampleRate * dur, c.sampleRate), d = buf.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2
+    const src = c.createBufferSource(), g = c.createGain()
+    src.buffer = buf
+    g.gain.value = vol
+    src.connect(g).connect(c.destination)
+    src.start()
+  }
+  api.blip = () => tone(700, 1100, 0.06, 'square', 0.05)
+  api.whoosh = () => tone(260, 900, 0.16, 'sawtooth', 0.05)
+  api.hit = () => { noise(0.16, 0.22); tone(190, 55, 0.18, 'square', 0.12) }
+  api.crit = () => { noise(0.25, 0.3); tone(900, 120, 0.25, 'sawtooth', 0.12) }
+  api.charge = () => { tone(110, 1300, 1.3, 'sawtooth', 0.07); tone(220, 2600, 1.3, 'sine', 0.05) }
+  api.boom = () => { noise(0.8, 0.45); tone(140, 28, 0.8, 'sine', 0.35) }
+  api.ko = () => { noise(1, 0.4); tone(600, 40, 1, 'sawtooth', 0.15) }
+  api.fanfare = () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.24, 'square', 0.09, i * 0.13))
+  api.summon = () => [392, 523, 659, 1047].forEach((f, i) => tone(f, f * 1.02, 0.3, 'triangle', 0.12, i * 0.1))
+  return api
+})()
+
+// ── 저장 ──────────────────────────────────────────────
+function loadMine() {
+  try {
+    const list = JSON.parse(localStorage.getItem(STORE_KEY) || '[]')
+    return Array.isArray(list) ? list.filter((s) => s && s.id && EL[s.element]) : []
+  } catch { return [] }
+}
+
+// ── 사진 처리 ─────────────────────────────────────────
+async function fileToCanvas(file, max) {
+  let bmp
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }) } catch { bmp = await createImageBitmap(file) }
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height))
+  const cv = document.createElement('canvas')
+  cv.width = Math.round(bmp.width * k)
+  cv.height = Math.round(bmp.height * k)
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height)
+  return cv
+}
+
+// AI가 알려 준 영역만 잘라 배경을 지우고, 투명 여백을 다듬어 PNG로 만든다.
+function makeCutout(src, box) {
+  const [t, l, b, r] = box.map((v) => v / 1000)
+  const padX = (r - l) * 0.06, padY = (b - t) * 0.06
+  const sx = Math.max(0, (l - padX) * src.width), sy = Math.max(0, (t - padY) * src.height)
+  const sw = Math.min(src.width, (r + padX) * src.width) - sx, sh = Math.min(src.height, (b + padY) * src.height) - sy
+  const k = Math.min(1, 280 / Math.max(sw, sh))
+  const w = Math.max(8, Math.round(sw * k)), h = Math.max(8, Math.round(sh * k))
+  const cv = document.createElement('canvas')
+  cv.width = w
+  cv.height = h
+  const ctx = cv.getContext('2d', { willReadFrequently: true })
+  ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h)
+  const data = ctx.getImageData(0, 0, w, h)
+
+  if (!removeBackground(data.data, w, h)) {
+    // 배경을 못 가려냈으면 사진을 둥근 딱지 모양으로 쓴다
+    const out = document.createElement('canvas')
+    out.width = w
+    out.height = h
+    const o = out.getContext('2d')
+    o.beginPath()
+    if (o.roundRect) o.roundRect(0, 0, w, h, Math.min(w, h) * 0.18); else o.rect(0, 0, w, h) // 구형 iOS
+    o.clip()
+    o.drawImage(cv, 0, 0)
+    return out.toDataURL('image/png')
+  }
+  ctx.putImageData(data, 0, 0)
+
+  let x0 = w, y0 = h, x1 = 0, y1 = 0
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!data.data[(y * w + x) * 4 + 3]) continue
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+  }
+  const out = document.createElement('canvas')
+  out.width = x1 - x0 + 1
+  out.height = y1 - y0 + 1
+  out.getContext('2d').drawImage(cv, x0, y0, out.width, out.height, 0, 0, out.width, out.height)
+  return out.toDataURL('image/png')
+}
+
+// AI 연결이 안 될 때 쓰는 대체 감정: 사진 가운데 색으로 속성을 정한다.
+function localGuess(src) {
+  const w = src.width, h = src.height
+  const d = src.getContext('2d').getImageData(w * 0.35, h * 0.35, Math.max(1, w * 0.3), Math.max(1, h * 0.3)).data
+  let r = 0, g = 0, b = 0
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2] }
+  const n = d.length / 4
+  r /= n; g /= n; b /= n
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0
+  let hue = 0
+  if (mx !== mn) {
+    hue = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4
+    hue = (hue * 60 + 360) % 360
+  }
+  const element = sat < 0.22 ? (mx < 110 ? '땅' : '바람')
+    : hue < 35 || hue >= 330 ? '불' : hue < 70 ? '전기' : hue < 170 ? '풀' : hue < 260 ? '물' : '바람'
+  const seed = Math.round(r * 3 + g * 5 + b * 7)
+  const st = (k) => 55 + ((seed * k) % 36)
+  const adj = pick(['용감한', '씩씩한', '날쌘', '든든한', '반짝이는', '늠름한'])
+  return {
+    name: `${adj} ${element} 용사`, intro: '색종이에서 태어난 새 용사예요.', element,
+    energy: st(7), power: st(11), skill: st(13),
+    energyReason: '종이가 단단하게 접혀 있어요.', powerReason: '색이 또렷해서 힘이 느껴져요.',
+    skillReason: '접은 선이 반듯해요.', elementReason: `작품 색이 ${element} 속성과 닮았어요.`,
+    ultimate: `${element}의 대폭풍`, box: [0, 0, 1000, 1000],
+  }
+}
+
+// ── 전투 특수효과(캔버스) ────────────────────────────
+function part(fx, x, y, vx, vy, el, o = {}) {
+  const c = EL[el]
+  fx.parts.push({
+    x, y, vx, vy, g: c.g, drag: 0.955, life: 0, max: rnd(26, 58), size: rnd(3, 9),
+    color: pick(c.colors), shape: c.shape, rot: rnd(0, 6.3), vr: rnd(-0.3, 0.3), ...o,
+  })
+}
+function burst(fx, x, y, el, n, power = 1) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, Math.PI * 2), sp = rnd(1, 9) * power
+    part(fx, x, y, Math.cos(a) * sp, Math.sin(a) * sp, el, { size: rnd(3, 9) * (0.7 + power * 0.3) })
+  }
+  // 어떤 속성이든 흰 불꽃을 섞어 타격감을 준다
+  for (let i = 0; i < n / 3; i++) {
+    const a = rnd(0, Math.PI * 2), sp = rnd(4, 14) * power
+    fx.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0, drag: 0.9, life: 0, max: rnd(10, 22), size: 2, color: '#ffffff', shape: 'spark', rot: 0, vr: 0 })
+  }
+  fx.rings.push({ x, y, r: 8, vr: 9 * power, life: 0, max: 26, color: EL[el].color, w: 7 * power })
+}
+function popText(fx, x, y, str, size, color) {
+  fx.parts.push({ x, y, vx: rnd(-0.6, 0.6), vy: -2.2, g: 0.03, drag: 0.97, life: 0, max: 62, size, color, shape: 'text', str, rot: 0, vr: 0 })
+}
+function confetti(fx, W, n) {
+  for (let i = 0; i < n; i++) {
+    fx.parts.push({ x: rnd(0, W), y: -10, vx: rnd(-1.5, 1.5), vy: rnd(1, 4), g: 0.03, drag: 0.99, life: 0, max: rnd(120, 200), size: rnd(5, 10), color: pick(PAPER_COLORS), shape: 'paper', rot: rnd(0, 6), vr: rnd(-0.2, 0.2) })
+  }
+}
+
+function stepFx(fx, W, tick) {
+  fx.emitters = fx.emitters.filter((e) => {
+    e.t++
+    const k = Math.min(1, e.t / e.dur)
+    e.x = e.from.x + (e.to.x - e.from.x) * k
+    e.y = e.from.y + (e.to.y - e.from.y) * k - Math.sin(Math.PI * k) * e.arc
+    for (let i = 0; i < 4; i++) part(fx, e.x + rnd(-6, 6), e.y + rnd(-6, 6), rnd(-1.5, 1.5), rnd(-1.5, 1.5), e.el, { max: rnd(12, 26) })
+    if (k >= 1) { e.done(); return false }
+    return true
+  })
+  fx.bolts = fx.bolts.filter((b) => ++b.life < b.max)
+  fx.pillars = fx.pillars.filter((p) => ++p.life < p.max)
+  fx.rings = fx.rings.filter((r) => { r.r += r.vr; r.vr *= 0.94; return ++r.life < r.max })
+  fx.parts = fx.parts.filter((p) => {
+    p.vx *= p.drag
+    p.vy = p.vy * p.drag + p.g
+    p.x += p.vx
+    p.y += p.vy
+    p.rot += p.vr
+    return ++p.life < p.max
+  })
+  if (fx.parts.length > 900) fx.parts.splice(0, fx.parts.length - 900)
+  if (fx.party && tick % 2 === 0) confetti(fx, W, 3)
+  fx.flash *= 0.88
+}
+
+function drawFx(ctx, fx, W, H) {
+  ctx.clearRect(0, 0, W, H)
+  ctx.globalCompositeOperation = 'lighter'
+  for (const p of fx.pillars) {
+    const a = 1 - p.life / p.max, half = 70 * a + 10
+    const grad = ctx.createLinearGradient(p.x - half, 0, p.x + half, 0)
+    grad.addColorStop(0, 'transparent')
+    grad.addColorStop(0.5, p.color)
+    grad.addColorStop(1, 'transparent')
+    ctx.globalAlpha = a
+    ctx.fillStyle = grad
+    ctx.fillRect(p.x - half, 0, half * 2, H)
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(p.x - half * 0.18, 0, half * 0.36, H)
+  }
+  for (const r of fx.rings) {
+    const a = 1 - r.life / r.max
+    ctx.globalAlpha = a
+    ctx.strokeStyle = r.color
+    ctx.lineWidth = Math.max(1, r.w * a)
+    ctx.beginPath()
+    ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  for (const e of fx.emitters) {
+    ctx.globalAlpha = 0.55
+    ctx.fillStyle = EL[e.el].color
+    ctx.beginPath()
+    ctx.arc(e.x, e.y, 20, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.globalAlpha = 1
+    ctx.fillStyle = '#fff'
+    ctx.beginPath()
+    ctx.arc(e.x, e.y, 8, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  for (const b of fx.bolts) {
+    // 매 프레임 새로 꺾어서 지직거리는 번개
+    const dx = b.b.x - b.a.x, dy = b.b.y - b.a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len
+    ctx.beginPath()
+    ctx.moveTo(b.a.x, b.a.y)
+    for (let i = 1; i < 9; i++) {
+      const j = rnd(-22, 22)
+      ctx.lineTo(b.a.x + (dx * i) / 9 + nx * j, b.a.y + (dy * i) / 9 + ny * j)
+    }
+    ctx.lineTo(b.b.x, b.b.y)
+    ctx.globalAlpha = 0.6 * (1 - b.life / b.max)
+    ctx.strokeStyle = b.color
+    ctx.lineWidth = 12
+    ctx.stroke()
+    ctx.globalAlpha = 1
+    ctx.strokeStyle = '#fff'
+    ctx.lineWidth = 3
+    ctx.stroke()
+  }
+  for (const p of fx.parts) {
+    const a = 1 - p.life / p.max
+    const solid = p.shape === 'leaf' || p.shape === 'rock' || p.shape === 'paper' || p.shape === 'text'
+    ctx.globalCompositeOperation = solid ? 'source-over' : 'lighter'
+    ctx.globalAlpha = p.shape === 'text' ? Math.min(1, a * 3) : a
+    ctx.fillStyle = ctx.strokeStyle = p.color
+    if (p.shape === 'glow') {
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, p.size * a + 1, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.globalAlpha = a * 0.12
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, p.size * 2, 0, Math.PI * 2)
+      ctx.fill()
+    } else if (p.shape === 'spark') {
+      ctx.lineWidth = Math.max(1.5, p.size * 0.4)
+      ctx.beginPath()
+      ctx.moveTo(p.x, p.y)
+      ctx.lineTo(p.x - p.vx * 2.5, p.y - p.vy * 2.5)
+      ctx.stroke()
+    } else if (p.shape === 'arc') {
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, p.size * 2.2, p.rot, p.rot + 1.9)
+      ctx.stroke()
+    } else if (p.shape === 'text') {
+      const s = p.size * (1 + Math.max(0, 8 - p.life) / 8)
+      ctx.font = `900 ${s}px system-ui, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = s / 5
+      ctx.strokeStyle = '#1a0b2e'
+      const half = ctx.measureText(p.str).width / 2 + 8
+      const tx = Math.max(half, Math.min(W - half, p.x)) // 화면 밖으로 잘리지 않게
+      ctx.strokeText(p.str, tx, p.y)
+      ctx.fillText(p.str, tx, p.y)
+    } else {
+      ctx.save()
+      ctx.translate(p.x, p.y)
+      ctx.rotate(p.rot)
+      if (p.shape === 'leaf') {
+        ctx.beginPath()
+        ctx.ellipse(0, 0, p.size * 1.5, p.size * 0.6, 0, 0, Math.PI * 2)
+        ctx.fill()
+      } else if (p.shape === 'paper') {
+        ctx.scale(1, Math.cos(p.rot * 2.5))
+        ctx.fillRect(-p.size, -p.size * 0.6, p.size * 2, p.size * 1.2)
+      } else {
+        ctx.fillRect(-p.size, -p.size, p.size * 2, p.size * 2)
+      }
+      ctx.restore()
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over'
+  if (fx.flash > 0.02) {
+    ctx.globalAlpha = Math.min(1, fx.flash)
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, W, H)
+  }
+  ctx.globalAlpha = 1
+}
+
+// ── 공용 조각 ─────────────────────────────────────────
+function Figure({ s, className = '' }) {
+  return s.img
+    ? <img className={`pa-fig ${className}`} src={s.img} alt={s.name} draggable={false} />
+    : <span className={`pa-fig pa-fig-emoji ${className}`} role="img" aria-label={s.name}>{s.emoji}</span>
+}
+
+function ElementBadge({ el }) {
+  return <span className="pa-el" style={{ '--el': EL[el].color }}>{EL[el].emoji} {el}</span>
+}
+
+function Sheet({ s, onRename }) {
+  const rows = [
+    ['에너지', '❤️', s.energy, s.energyReason, '#ff5a7a'],
+    ['파워', '💪', s.power, s.powerReason, '#ff9f1c'],
+    ['기술', '✨', s.skill, s.skillReason, '#7c5cff'],
+  ]
+  return (
+    <div className="pa-sheet" style={{ '--el': EL[s.element].color }}>
+      <div className="pa-sheet-fig"><Figure s={s} /></div>
+      <div className="pa-stars" aria-label={`별 ${stars(s)}개`}>{'★'.repeat(stars(s))}<span>{'★'.repeat(5 - stars(s))}</span></div>
+      {onRename
+        ? <input className="pa-name-input" value={s.name} maxLength={16} aria-label="병사 이름" onChange={(e) => onRename(e.target.value)} />
+        : <h2 className="pa-sheet-name">{s.name}</h2>}
+      <p className="pa-intro">{s.intro}</p>
+      <div className="pa-el-row">
+        <ElementBadge el={s.element} />
+        <span className="pa-reason">{s.elementReason}</span>
+      </div>
+      {rows.map(([label, icon, v, why, color]) => (
+        <div className="pa-stat" key={label}>
+          <div className="pa-stat-top"><span>{icon} {label}</span><b>{v}</b></div>
+          <div className="pa-bar"><i style={{ width: `${v}%`, background: color }} /></div>
+          <p className="pa-reason">{why}</p>
+        </div>
+      ))}
+      <div className="pa-ult">💥 필살기 <b>{s.ultimate}</b></div>
+      <p className="pa-reason">상성: {EL[s.element].why}</p>
+    </div>
+  )
+}
+
+// ── 전투 ──────────────────────────────────────────────
+const STOP = Symbol('stop')
+
+function Battle({ a, b, onExit, onWin, onRematch }) {
+  const stageRef = useRef(null)
+  const canvasRef = useRef(null)
+  const figRefs = useRef([null, null])
+  const cheerRef = useRef(() => {})
+  const [hp, setHp] = useState([maxHp(a), maxHp(b)])
+  const [gauge, setGauge] = useState([0, 0])
+  const [phase, setPhase] = useState('intro')
+  const [cut, setCut] = useState(null)
+  const [winner, setWinner] = useState(null)
+  const [note, setNote] = useState('')
+
+  useEffect(() => {
+    const S = [a, b]
+    const stage = stageRef.current, cv = canvasRef.current, ctx = cv.getContext('2d')
+    const fx = { parts: [], emitters: [], bolts: [], rings: [], pillars: [], flash: 0, party: false }
+    const hpv = [maxHp(a), maxHp(b)]
+    const gv = [0, 0]
+    let alive = true, fighting = false, raf = 0, last = gameClock.now(), acc = 0, tick = 0, W = 0, H = 0
+
+    // 그리기 루프
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      W = stage.clientWidth
+      H = stage.clientHeight
+      cv.width = W * dpr
+      cv.height = H * dpr
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    }
+    resize()
+    window.addEventListener('resize', resize)
+    const loop = (now) => {
+      acc += Math.min(now - last, 100)
+      last = now
+      while (acc >= 16.6) { stepFx(fx, W, tick++); acc -= 16.6 }
+      drawFx(ctx, fx, W, H)
+      raf = gameClock.requestAnimationFrame(loop)
+    }
+    // 공통 시계를 써서 '잠깐 쉬기' 동안 전투와 효과가 함께 멈춘다
+    raf = gameClock.requestAnimationFrame(loop)
+
+    const wait = async (ms) => { await new Promise((r) => gameClock.setTimeout(r, ms)); if (!alive) throw STOP }
+    const center = (i) => {
+      const r = figRefs.current[i].getBoundingClientRect(), s = stage.getBoundingClientRect()
+      return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 }
+    }
+    const shake = (m, ms = 320) => stage.animate(
+      Array.from({ length: 7 }, (_, i) => ({ transform: i === 6 ? 'none' : `translate(${rnd(-m, m)}px, ${rnd(-m, m)}px)` })),
+      { duration: ms },
+    )
+    const addGauge = (i, v) => {
+      gv[i] = Math.max(0, Math.min(100, gv[i] + v))
+      setGauge([...gv])
+    }
+    cheerRef.current = (i) => {
+      if (!fighting) return
+      addGauge(i, 3)
+      sfx.blip()
+      const c = center(i)
+      for (let k = 0; k < 4; k++) part(fx, c.x + rnd(-40, 40), c.y + rnd(-10, 50), rnd(-1, 1), rnd(-5, -2), S[i].element, { max: 24, size: 4 })
+    }
+
+    // 공격 한 발: 전기는 번개가 바로 꽂히고, 나머지는 날아간다
+    const launch = (i, j, o, done) => {
+      const el = S[i].element, from = center(i), to = center(j)
+      from.y += o.dy || 0
+      if (el === '전기') {
+        fx.bolts.push({ a: from, b: to, life: 0, max: 16, color: EL[el].color })
+        gameClock.setTimeout(() => alive && done(to), 90)
+      } else {
+        fx.emitters.push({ from, to, t: 0, dur: o.dur, arc: o.arc, el, x: from.x, y: from.y, done: () => done(to) })
+      }
+    }
+    const damage = (j, amount, label, size, color) => {
+      const dir = j === 0 ? -1 : 1, c = center(j)
+      hpv[j] = Math.max(0, hpv[j] - amount)
+      setHp([...hpv])
+      popText(fx, c.x, c.y - 50, `-${amount}`, size, color)
+      if (label) popText(fx, c.x, c.y - 50 - size, label, size * 0.55, '#fff')
+      figRefs.current[j].animate([
+        { transform: 'none', filter: 'brightness(4)' },
+        { transform: `translateX(${dir * 26}px) rotate(${dir * 12}deg)`, filter: 'brightness(1.6)' },
+        { transform: 'none', filter: 'none' },
+      ], { duration: 380, easing: 'ease-out' })
+    }
+
+    const act = async (i) => {
+      const j = 1 - i, me = S[i], foe = S[j], el = me.element, dir = i === 0 ? 1 : -1
+      const mul = EL[el].beats === foe.element ? 1.3 : EL[foe.element].beats === el ? 0.8 : 1
+      const edge = mul > 1 ? '상성 우위!' : mul < 1 ? '상성 불리…' : ''
+
+      if (gv[i] >= 100) {
+        // ── 필살기 ──
+        addGauge(i, -100)
+        setNote(`${me.name}의 필살기!`)
+        setCut(i)
+        sfx.charge()
+        const c = center(i)
+        for (let k = 0; k < 90; k++) {
+          const ang = rnd(0, Math.PI * 2), rad = rnd(90, 170)
+          part(fx, c.x + Math.cos(ang) * rad, c.y + Math.sin(ang) * rad, -Math.cos(ang) * rad / 30, -Math.sin(ang) * rad / 30, el, { g: 0, drag: 1, max: 30 + k / 3 })
+        }
+        await wait(1500)
+        setCut(null)
+        for (let k = 0; k < 7; k++) {
+          sfx.whoosh()
+          launch(i, j, { dur: 16, arc: rnd(-70, 110), dy: rnd(-60, 60) }, (to) => {
+            burst(fx, to.x + rnd(-30, 30), to.y + rnd(-30, 30), el, 14, 0.8)
+            shake(5, 140)
+            sfx.hit()
+          })
+          await wait(95)
+        }
+        await wait(420)
+        const dmg = Math.round((me.power * 0.6 + me.skill * 0.7 + rnd(0, 15)) * mul)
+        const to = center(j)
+        sfx.boom()
+        fx.flash = 1
+        fx.pillars.push({ x: to.x, life: 0, max: 40, color: EL[el].color })
+        burst(fx, to.x, to.y, el, 150, 2)
+        if (el === '전기') for (let k = 0; k < 4; k++) fx.bolts.push({ a: { x: to.x + rnd(-120, 120), y: 0 }, b: to, life: 0, max: 26, color: EL[el].color })
+        gameClock.setTimeout(() => alive && burst(fx, to.x, to.y, el, 60, 1.4), 140)
+        gameClock.setTimeout(() => alive && burst(fx, to.x, to.y, el, 40, 1), 300)
+        shake(20, 650)
+        damage(j, dmg, edge || me.ultimate, 54, '#ffe14d')
+        addGauge(j, 20)
+        await wait(1000)
+      } else {
+        // ── 일반 공격 ──
+        setNote(`${me.name}의 공격!`)
+        sfx.whoosh()
+        figRefs.current[i].animate([
+          { transform: 'none' },
+          { transform: `translateX(${dir * 70}px) scale(1.18) rotate(${dir * 9}deg)`, offset: 0.4 },
+          { transform: 'none' },
+        ], { duration: 430, easing: 'ease-out' })
+        await wait(170)
+        // 맞을 때까지 기다린다: 탭이 가려져 그리기가 멈추면 전투도 같이 멈춘다
+        await new Promise((hit) => launch(i, j, { dur: 20, arc: el === '땅' || el === '물' ? 90 : 20 }, (to) => {
+          const crit = Math.random() < me.skill / 400
+          const dmg = Math.round((me.power * 0.45 + rnd(4, 14)) * mul * (crit ? 1.6 : 1))
+          burst(fx, to.x, to.y, el, crit ? 60 : 34, crit ? 1.5 : 1)
+          fx.flash = crit ? 0.55 : 0.22
+          shake(crit ? 12 : 6)
+          if (crit) sfx.crit(); else sfx.hit()
+          damage(j, dmg, crit ? '급소 명중!' : edge, crit ? 44 : 32, crit ? '#ff5a7a' : '#fff')
+          addGauge(i, 25)
+          addGauge(j, 15)
+          hit()
+        }))
+        await wait(480)
+      }
+    }
+
+    ;(async () => {
+      try {
+        setHp([...hpv])
+        setGauge([0, 0])
+        figRefs.current.forEach((el, i) => el.animate(
+          [{ transform: `translateX(${i ? 300 : -300}px) rotate(${i ? 40 : -40}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+          { duration: 600, easing: 'cubic-bezier(.2,1.4,.4,1)' },
+        ))
+        sfx.whoosh()
+        await wait(700)
+        sfx.boom()
+        fx.flash = 0.7
+        shake(10)
+        await wait(1300)
+        setPhase('fight')
+        fighting = true
+        let turn = a.skill >= b.skill ? 0 : 1
+        while (hpv[0] > 0 && hpv[1] > 0) {
+          await act(turn)
+          turn = 1 - turn
+        }
+        // ── K.O. ──
+        fighting = false
+        const w = hpv[0] > 0 ? 0 : 1, l = 1 - w
+        sfx.ko()
+        fx.flash = 1
+        shake(16, 500)
+        setNote('')
+        setPhase('ko')
+        figRefs.current[l].animate(
+          [{ transform: 'none', opacity: 1 }, { transform: `translate(${l ? 260 : -260}px, -300px) rotate(${l ? 900 : -900}deg) scale(.2)`, opacity: 0 }],
+          { duration: 1100, fill: 'forwards', easing: 'cubic-bezier(.2,.7,.4,1)' },
+        )
+        await wait(1300)
+        fx.party = true
+        confetti(fx, W, 80)
+        sfx.fanfare()
+        figRefs.current[w].animate(
+          [{ transform: 'none' }, { transform: 'translateY(-34px) rotate(-6deg) scale(1.1)' }, { transform: 'none' }, { transform: 'translateY(-20px) rotate(6deg) scale(1.06)' }, { transform: 'none' }],
+          { duration: 900, iterations: Infinity },
+        )
+        setWinner(w)
+        onWin(S[w].id)
+      } catch (e) {
+        if (e !== STOP) throw e
+      }
+    })()
+
+    return () => {
+      alive = false
+      gameClock.cancelAnimationFrame(raf)
+      window.removeEventListener('resize', resize)
+    }
+    // 전투는 화면이 뜰 때 한 번만 진행한다(다시 싸울 때는 key로 새로 만든다)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const sides = [a, b]
+  const cutS = cut === null ? null : sides[cut]
+  return (
+    <div className="pa-battle">
+      <div className="pa-hud">
+        {sides.map((s, i) => (
+          <div className={`pa-hp ${i ? 'pa-hp-r' : ''}`} key={i} style={{ '--el': EL[s.element].color }}>
+            <div className="pa-hp-name">{EL[s.element].emoji} {s.name}</div>
+            <div className="pa-hp-bar"><i style={{ width: `${(hp[i] / maxHp(s)) * 100}%` }} /></div>
+            <div className={`pa-gauge ${gauge[i] >= 100 ? 'pa-gauge-full' : ''}`}><i style={{ width: `${gauge[i]}%` }} /></div>
+          </div>
+        ))}
+      </div>
+
+      <div className={`pa-stage ${cut !== null ? 'pa-stage-dark' : ''}`} ref={stageRef} style={{ '--ca': EL[a.element].color, '--cb': EL[b.element].color }}>
+        <div className="pa-rays" />
+        <div className="pa-glow pa-glow-a" />
+        <div className="pa-glow pa-glow-b" />
+        <div className="pa-floor" />
+        {sides.map((s, i) => (
+          <div className={`pa-fighter ${i ? 'pa-right' : 'pa-left'}`} key={i} ref={(el) => { figRefs.current[i] = el }} style={{ '--el': EL[s.element].color }}>
+            <div className="pa-aura" />
+            <Figure s={s} className="pa-bob" />
+          </div>
+        ))}
+        <canvas ref={canvasRef} className="pa-fx" />
+        {note && <div className="pa-note" key={note}>{note}</div>}
+        {phase === 'intro' && <div className="pa-vs">VS</div>}
+        {phase === 'ko' && winner === null && <div className="pa-ko">K.O.!</div>}
+        {cutS && (
+          <div className={`pa-cut ${cut ? 'pa-cut-r' : ''}`} style={{ '--el': EL[cutS.element].color }}>
+            <div className="pa-cut-lines" />
+            <div className="pa-cut-band">
+              <div className="pa-cut-fig"><Figure s={cutS} /></div>
+              <div className="pa-cut-text">
+                <small>{EL[cutS.element].emoji} {cutS.name}</small>
+                <strong>{cutS.ultimate}</strong>
+              </div>
+            </div>
+          </div>
+        )}
+        {winner !== null && (
+          <div className="pa-result">
+            <div className="pa-result-title">🏆 {sides[winner].name} 승리!</div>
+            <div className="pa-result-btns">
+              <button className="pa-btn pa-btn-main" onClick={onRematch}>한 번 더!</button>
+              <button className="pa-btn" onClick={onExit}>병영으로</button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {winner === null && (
+        <>
+          <div className="pa-cheers">
+            {sides.map((s, i) => (
+              <button key={i} className="pa-cheer" style={{ '--el': EL[s.element].color }} disabled={phase !== 'fight'}
+                onPointerDown={() => cheerRef.current(i)}>
+                📣 응원!
+                <small>{s.name}</small>
+              </button>
+            ))}
+          </div>
+          <p className="pa-tip">응원 버튼을 마구 누르면 필살기 게이지가 빨리 차요!</p>
+        </>
+      )}
+    </div>
+  )
+}
+
+// ── 메인 ──────────────────────────────────────────────
+const MAKING_LINES = ['종이 결을 살펴보는 중…', '접은 선을 세어 보는 중…', '숨은 힘을 재는 중…', '어울리는 속성을 찾는 중…', '멋진 이름을 짓는 중…']
+
+function PaperArmy() {
+  const [mine, setMine] = useState(loadMine)
+  const [screen, setScreen] = useState('camp')
+  const [picked, setPicked] = useState([])
+  const [detailId, setDetailId] = useState(null)
+  const [preview, setPreview] = useState('')
+  const [makingLine, setMakingLine] = useState(0)
+  const [newbieId, setNewbieId] = useState(null)
+  const [error, setError] = useState('')
+  const [round, setRound] = useState(0)
+  const [muted, setMuted] = useState(() => {
+    try { return localStorage.getItem('paper-army-muted') === '1' } catch { return false }
+  })
+
+  useEffect(() => { sfx.muted = muted }, [muted])
+  useEffect(() => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(mine)) } catch { /* 아래 저장 실패 안내는 만들 때 처리 */ }
+  }, [mine])
+  useEffect(() => {
+    if (screen !== 'making') return
+    const id = setInterval(() => setMakingLine((n) => (n + 1) % MAKING_LINES.length), 900)
+    return () => clearInterval(id)
+  }, [screen])
+
+  const all = [...mine, ...STARTERS]
+  const byId = (id) => all.find((s) => s.id === id)
+  const detail = byId(detailId)
+  const newbie = byId(newbieId)
+  const fighters = picked.map(byId).filter(Boolean)
+
+  const toggleMute = () => {
+    setMuted((m) => {
+      try { localStorage.setItem('paper-army-muted', m ? '0' : '1') } catch { /* ignore */ }
+      return !m
+    })
+  }
+  const togglePick = (id) => {
+    sfx.blip()
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-2)))
+  }
+  const patch = (id, change) => setMine((list) => list.map((s) => (s.id === id ? { ...s, ...change } : s)))
+  const remove = (id) => {
+    if (!window.confirm('이 병사를 병영에서 내보낼까요?')) return
+    setMine((list) => list.filter((s) => s.id !== id))
+    setPicked((p) => p.filter((x) => x !== id))
+    setDetailId(null)
+  }
+
+  async function onFile(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setError('')
+    setPreview('')
+    setMakingLine(0)
+    setScreen('making')
+    try {
+      const src = await fileToCanvas(file, 768)
+      const jpeg = src.toDataURL('image/jpeg', 0.8)
+      setPreview(jpeg)
+      const ask = fetch('/api/origami', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: jpeg }) })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error('api'))))
+        .catch(() => localGuess(src)) // AI 연결이 안 돼도 병사는 만들어 준다
+      const [info] = await Promise.all([ask, sleep(2200)])
+      const { box, ...stats } = info
+      const soldier = { ...stats, id: `m-${Date.now()}`, img: makeCutout(src, box), wins: 0 }
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify([soldier, ...mine]))
+      } catch {
+        setError('저장 공간이 꽉 찼어요. 병사를 몇 명 내보낸 뒤 다시 해 주세요.')
+        setScreen('camp')
+        return
+      }
+      setMine((list) => [soldier, ...list])
+      setNewbieId(soldier.id)
+      setScreen('reveal')
+      sfx.summon()
+    } catch {
+      setError('사진을 읽지 못했어요. 다른 사진으로 해 볼까요?')
+      setScreen('camp')
+    }
+  }
+
+  const full = mine.length >= MAX_MINE
+
+  return (
+    <div className="pa-page">
+      <header className="pa-top">
+        {screen === 'camp'
+          ? <span />
+          : <button className="pa-nav" disabled={screen === 'making'} onClick={() => setScreen('camp')}>← 병영으로</button>}
+        <button className="pa-mute" onClick={toggleMute} aria-label={muted ? '소리 켜기' : '소리 끄기'}>{muted ? '🔇' : '🔊'}</button>
+      </header>
+
+      {screen === 'camp' && (
+        <main className="pa-camp">
+          <section className="pa-hero">
+            <p>색종이로 만든 작품을 사진으로 찍으면<br /><b>전투 병사</b>로 변신해요!</p>
+            {full ? <p className="pa-warn">병영이 꽉 찼어요 (최대 {MAX_MINE}명). 병사를 내보내면 새로 만들 수 있어요.</p> : (
+              <div className="pa-hero-btns">
+                <label className="pa-btn pa-btn-main">📸 사진 찍기
+                  <input type="file" accept="image/*" capture="environment" onChange={onFile} hidden />
+                </label>
+                <label className="pa-btn">🖼️ 앨범에서 고르기
+                  <input type="file" accept="image/*" onChange={onFile} hidden />
+                </label>
+              </div>
+            )}
+            <p className="pa-fine">단색 책상이나 바닥 위에 작품만 놓고 찍으면 더 깔끔하게 오려져요. 사진은 병사 감정을 위해 AI 서비스로 전송돼요.</p>
+            {error && <p className="pa-warn" role="alert">{error}</p>}
+          </section>
+
+          <h2 className="pa-h2">병영 <small>두 명을 골라 전투를 시작하세요</small></h2>
+          <div className="pa-grid">
+            {all.map((s) => {
+              const order = picked.indexOf(s.id)
+              return (
+                <div className={`pa-card ${order >= 0 ? 'pa-card-on' : ''}`} key={s.id} style={{ '--el': EL[s.element].color }}>
+                  <button className="pa-card-main" onClick={() => togglePick(s.id)} aria-pressed={order >= 0}>
+                    {order >= 0 && <span className="pa-order">{order + 1}</span>}
+                    <div className="pa-card-fig"><Figure s={s} /></div>
+                    <ElementBadge el={s.element} />
+                    <strong>{s.name}</strong>
+                    <span className="pa-mini">❤️{s.energy} 💪{s.power} ✨{s.skill}</span>
+                    {s.wins > 0 && <span className="pa-wins">🏆 {s.wins}승</span>}
+                  </button>
+                  <button className="pa-info" onClick={() => setDetailId(s.id)} aria-label={`${s.name} 자세히 보기`}>자세히</button>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="pa-dock">
+            <div className="pa-dock-slots">
+              {[0, 1].map((i) => (
+                <div className="pa-slot" key={i}>{fighters[i] ? <Figure s={fighters[i]} /> : '?'}</div>
+              ))}
+            </div>
+            <button className="pa-btn pa-btn-fight" disabled={fighters.length < 2}
+              onClick={() => { setRound((r) => r + 1); setScreen('battle') }}>
+              ⚔️ 전투 시작!
+            </button>
+          </div>
+        </main>
+      )}
+
+      {screen === 'making' && (
+        <main className="pa-making">
+          <div className="pa-scan">
+            {preview && <img src={preview} alt="찍은 사진" />}
+            <i />
+          </div>
+          <p className="pa-making-line" key={makingLine}>{MAKING_LINES[makingLine]}</p>
+        </main>
+      )}
+
+      {screen === 'reveal' && newbie && (
+        <main className="pa-reveal">
+          <p className="pa-reveal-title">✨ 새 병사 탄생! ✨</p>
+          <Sheet s={newbie} onRename={(name) => patch(newbie.id, { name })} />
+          <button className="pa-btn pa-btn-main" onClick={() => setScreen('camp')}>병영으로 보내기</button>
+        </main>
+      )}
+
+      {screen === 'battle' && fighters.length === 2 && (
+        <Battle key={round} a={fighters[0]} b={fighters[1]}
+          onExit={() => setScreen('camp')}
+          onRematch={() => setRound((r) => r + 1)}
+          onWin={(id) => setMine((list) => list.map((s) => (s.id === id ? { ...s, wins: (s.wins || 0) + 1 } : s)))} />
+      )}
+
+      {detail && screen === 'camp' && (
+        <div className="pa-modal" onClick={() => setDetailId(null)}>
+          <div className="pa-modal-box" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={detail.name}>
+            <Sheet s={detail} onRename={detail.img ? (name) => patch(detail.id, { name }) : null} />
+            <div className="pa-result-btns">
+              <button className="pa-btn pa-btn-main" onClick={() => setDetailId(null)}>닫기</button>
+              {detail.img && <button className="pa-btn pa-btn-danger" onClick={() => remove(detail.id)}>내보내기</button>}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default PaperArmy

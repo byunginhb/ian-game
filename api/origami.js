@@ -1,0 +1,115 @@
+/* global process */
+// 색종이 용사단: 사진 한 장을 보고 병사 정보(이름·속성·능력치·이유)를 만들어 주는 서버 함수.
+// OpenRouter 키는 여기(서버)에서만 쓰고 브라우저로 내려보내지 않는다.
+
+const ELEMENTS = ['불', '물', '풀', '전기', '땅', '바람']
+const MODEL = 'google/gemini-3.1-flash-lite'
+const MAX_IMAGE_CHARS = 600_000 // 약 450KB JPEG
+const PER_MINUTE = 8
+
+// ponytail: 서버 인스턴스별 메모리 제한이라 느슨하다. 악용이 보이면 공용 저장소(Upstash 등) 기반 제한으로 교체.
+const hits = new Map()
+function tooMany(ip) {
+  const now = Date.now()
+  const recent = (hits.get(ip) || []).filter((t) => now - t < 60_000)
+  recent.push(now)
+  hits.set(ip, recent)
+  if (hits.size > 5000) hits.clear()
+  return recent.length > PER_MINUTE
+}
+
+const SYSTEM_PROMPT = `너는 어린이 게임 "색종이 용사단"의 병사 감정사야.
+아이가 색종이로 접거나 만든 작품 사진을 보고, 그 작품을 전투 병사로 만들어 줘.
+사진에 종이 작품이 없으면 가장 눈에 띄는 물건 하나를 병사로 삼아.
+
+규칙:
+- 모든 글은 초등학생이 읽기 쉬운 한국어 해요체로, 밝고 칭찬하는 말투로 써. 무섭거나 나쁜 말은 쓰지 마.
+- name: 작품의 모양과 색에서 떠올린 멋진 병사 이름 (12자 이내, 예: "번개 종이학 장군").
+- intro: 병사 한 줄 소개 (30자 이내).
+- element: 색과 모양을 보고 고른 속성. 빨강·주황은 불, 파랑은 물, 초록은 풀, 노랑은 전기, 갈색·검정·회색은 땅, 흰색·하늘색·분홍·보라나 날개 달린 모양은 바람이 잘 어울려. 모양이 더 강하게 어울리면 모양을 따라가도 돼.
+- energy(체력): 크고 두툼하고 튼튼해 보일수록 높아.
+- power(공격력): 뾰족하고 날카롭고 색이 강렬할수록 높아.
+- skill(기술): 접는 방법이 어렵고 정교할수록 높아.
+- 세 능력치는 40~100 사이 정수. 작품마다 개성이 드러나게 서로 다르게 줘.
+- energyReason, powerReason, skillReason, elementReason: 사진에서 실제로 보이는 특징을 근거로 한 이유 한 줄씩 (35자 이내).
+- ultimate: 속성과 모양에 어울리는 필살기 이름 (14자 이내).
+- box: 작품이 차지하는 영역. [위, 왼쪽, 아래, 오른쪽] 순서로 0~1000 사이 정수 (사진 전체가 1000).`
+
+const str = { type: 'string' }
+const int = { type: 'integer' }
+const schema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'intro', 'element', 'energy', 'power', 'skill', 'energyReason', 'powerReason', 'skillReason', 'elementReason', 'ultimate', 'box'],
+  properties: {
+    name: str, intro: str, element: { type: 'string', enum: ELEMENTS },
+    energy: int, power: int, skill: int,
+    energyReason: str, powerReason: str, skillReason: str, elementReason: str,
+    ultimate: str, box: { type: 'array', items: int },
+  },
+}
+
+const text = (v, max, fallback) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : fallback)
+const stat = (v) => Math.min(100, Math.max(40, Math.round(Number(v)) || 60))
+
+// 모델이 돌려준 값을 그대로 믿지 않고 게임이 쓸 수 있는 모양으로 다듬는다.
+export function sanitize(raw) {
+  const b = Array.isArray(raw?.box) ? raw.box.map(Number) : []
+  const boxOk = b.length === 4 && b.every((n) => Number.isFinite(n) && n >= 0 && n <= 1000) && b[0] < b[2] && b[1] < b[3]
+  return {
+    name: text(raw?.name, 16, '이름 없는 용사'),
+    intro: text(raw?.intro, 40, '색종이에서 태어난 용사예요.'),
+    element: ELEMENTS.includes(raw?.element) ? raw.element : '바람',
+    energy: stat(raw?.energy), power: stat(raw?.power), skill: stat(raw?.skill),
+    energyReason: text(raw?.energyReason, 50, '튼튼하게 접혀 있어요.'),
+    powerReason: text(raw?.powerReason, 50, '힘이 느껴지는 모양이에요.'),
+    skillReason: text(raw?.skillReason, 50, '정성껏 접은 티가 나요.'),
+    elementReason: text(raw?.elementReason, 50, '색과 모양이 잘 어울려요.'),
+    ultimate: text(raw?.ultimate, 18, '색종이 대폭풍'),
+    box: boxOk ? b : [0, 0, 1000, 1000],
+  }
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'method' })
+
+  // 다른 사이트가 이 주소를 몰래 불러 쓰는 것을 막는다.
+  // 브라우저는 POST에 항상 Origin을 붙이므로, 없거나 다르면 거절한다.
+  let originHost = ''
+  try { originHost = new URL(req.headers.origin).host } catch { /* 없거나 잘못된 origin */ }
+  if (!originHost || originHost !== req.headers.host) return res.status(403).json({ error: 'origin' })
+
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown'
+  if (tooMany(ip)) return res.status(429).json({ error: 'rate' })
+
+  const image = req.body?.image
+  if (typeof image !== 'string' || !image.startsWith('data:image/jpeg;base64,') || image.length > MAX_IMAGE_CHARS) {
+    return res.status(400).json({ error: 'image' })
+  }
+  const key = process.env.OPENROUTER_API_KEY
+  if (!key) return res.status(503).json({ error: 'not-configured' })
+
+  try {
+    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(20_000),
+      body: JSON.stringify({
+        model: MODEL, stream: false, max_tokens: 600, temperature: 0.9, reasoning: { enabled: false },
+        provider: { require_parameters: true, max_price: { prompt: 0.3, completion: 2 } },
+        response_format: { type: 'json_schema', json_schema: { name: 'paper_soldier', strict: true, schema } },
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: [{ type: 'image_url', image_url: { url: image } }] },
+        ],
+      }),
+    })
+    if (!r.ok) return res.status(502).json({ error: 'provider' })
+    const data = await r.json()
+    const content = data?.choices?.[0]?.message?.content
+    if (typeof content !== 'string') return res.status(502).json({ error: 'provider' })
+    return res.status(200).json(sanitize(JSON.parse(content)))
+  } catch {
+    return res.status(502).json({ error: 'provider' })
+  }
+}
