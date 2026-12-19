@@ -3,7 +3,9 @@
 // OpenRouter 키는 여기(서버)에서만 쓰고 브라우저로 내려보내지 않는다.
 
 const ELEMENTS = ['불', '물', '풀', '전기', '땅', '바람']
-const MODEL = 'google/gemini-3.1-flash-lite'
+// 2026-12 실측: 젬마가 호출당 약 $0.0001로 제미나이 플래시 라이트의 1/8 비용, 1초 안팎, 영역·말투 품질은 비슷.
+// 앞 모델이 안 될 때만 뒤 모델로 넘어간다. ORIGAMI_MODEL 환경변수로 첫 모델을 바꿀 수 있다.
+const MODELS = ['google/gemma-4-26b-a4b-it', 'google/gemini-3.1-flash-lite']
 const MAX_IMAGE_CHARS = 600_000 // 약 450KB JPEG
 const PER_MINUTE = 8
 
@@ -95,7 +97,7 @@ export default async function handler(req, res) {
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(20_000),
       body: JSON.stringify({
-        model: MODEL, stream: false, max_tokens: 600, temperature: 0.9, reasoning: { enabled: false },
+        models: process.env.ORIGAMI_MODEL ? [process.env.ORIGAMI_MODEL, ...MODELS] : MODELS, stream: false, max_tokens: 600, temperature: 0.9, reasoning: { enabled: false },
         provider: { require_parameters: true, max_price: { prompt: 0.3, completion: 2 } },
         response_format: { type: 'json_schema', json_schema: { name: 'paper_soldier', strict: true, schema } },
         messages: [
