@@ -12,6 +12,8 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@imgly/background-removal": "1.7.0",
+    "onnxruntime-web": "1.21.0",
     "phaser": "3.90.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

@@ -1,6 +1,7 @@
-// 사진에서 배경을 지워 작품만 남긴다(누끼).
-// ponytail: 가장자리 색을 배경으로 보고 지우는 방식이라 책상·바닥처럼 단순한 배경에서만 깔끔하다.
-// 복잡한 배경까지 필요해지면 브라우저용 분할 모델(@imgly/background-removal 등)로 교체.
+// 사진에서 배경을 지워 주인공만 남긴다(누끼).
+// 평소에는 분할 모델이 만든 결과를 keepMainParts로 다듬어 쓰고,
+// 모델을 못 쓸 때(오프라인·구형 기기)만 가장자리 색 기준의 removeBackground로 대신한다.
+// 후자는 책상·바닥처럼 단순한 배경에서만 깔끔하다.
 
 /**
  * RGBA 픽셀 배열의 배경을 투명하게 만든다. 결과가 믿을 만하면 true,
@@ -43,7 +44,23 @@ export function removeBackground(px, w, h) {
     if (p < n - w) visitBg(p + w)
   }
 
-  // 3) 남은 덩어리 중 큰 것만 작품으로 인정(책상 얼룩 같은 작은 조각 제거)
+  return keepBig(px, w, h, bg, stack, true, 0.3)
+}
+
+/**
+ * 이미 배경이 투명해진 RGBA에서 흐릿한 찌꺼기를 지우고 가장 큰 덩어리 하나만 남긴다.
+ * 장난감이 여러 개 찍혀도 가장 크게(앞에) 나온 주인공만 병사가 된다.
+ */
+export function keepMainParts(px, w, h) {
+  const n = w * h, bg = new Uint8Array(n)
+  for (let p = 0; p < n; p++) if (px[p * 4 + 3] < 96) bg[p] = 1
+  return keepBig(px, w, h, bg, new Int32Array(n), false, 1)
+}
+
+// 배경이 아닌 덩어리 중 가장 큰 것의 ratio배 이상인 것만 남긴다. hardEdge면 경계 한 줄을 반투명으로 부드럽게 한다.
+function keepBig(px, w, h, bg, stack, hardEdge, ratio) {
+  const n = w * h
+  let sp = 0
   const label = new Int32Array(n)
   const sizes = [0]
   for (let start = 0; start < n; start++) {
@@ -67,13 +84,13 @@ export function removeBackground(px, w, h) {
   let kept = 0
   const keep = new Uint8Array(n)
   for (let p = 0; p < n; p++) {
-    if (label[p] && sizes[label[p]] >= biggest * 0.3) { keep[p] = 1; kept++ }
+    if (label[p] && sizes[label[p]] >= biggest * ratio) { keep[p] = 1; kept++ }
   }
   if (kept < n * 0.015 || kept > n * 0.92) return false
 
-  // 4) 투명 처리 + 경계 한 줄은 반투명으로 부드럽게
   for (let p = 0; p < n; p++) {
     if (!keep[p]) { px[p * 4 + 3] = 0; continue }
+    if (!hardEdge) continue
     const x = p % w
     const edge = (x > 0 && !keep[p - 1]) || (x < w - 1 && !keep[p + 1]) || (p >= w && !keep[p - w]) || (p < n - w && !keep[p + w])
     if (edge) px[p * 4 + 3] = 130

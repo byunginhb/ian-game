@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { gameClock } from '../lib/gameClock'
-import { removeBackground } from './paperCutout'
+import { removeBackground, keepMainParts } from './paperCutout'
 import './PaperArmy.css'
 
 const STORE_KEY = 'paper-army-v1'
@@ -177,7 +177,12 @@ function makeCutout(src, box) {
     return out.toDataURL('image/png')
   }
   ctx.putImageData(data, 0, 0)
+  return trimToPng(cv, data)
+}
 
+// 투명 여백을 잘라 내고 저장 크기(긴 쪽 280px)로 줄인 PNG를 만든다.
+function trimToPng(cv, data) {
+  const w = cv.width, h = cv.height
   let x0 = w, y0 = h, x1 = 0, y1 = 0
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (!data.data[(y * w + x) * 4 + 3]) continue
@@ -193,6 +198,24 @@ function makeCutout(src, box) {
   out.getContext('2d').drawImage(cv, x0, y0, cw, ch, 0, 0, out.width, out.height)
   return out.toDataURL('image/png')
 }
+
+// 분할 모델로 앞쪽 주인공만 오려 낸다. 배경이 복잡해도 된다. 사진은 기기 밖으로 나가지 않는다.
+// 처음 한 번은 모델(약 80MB)을 내려받고, 그 뒤에는 브라우저에 저장된 것을 쓴다.
+async function smartCutout(src) {
+  const { removeBackground: segment } = await import('@imgly/background-removal')
+  const photo = await new Promise((r) => src.toBlob(r, 'image/jpeg', 0.92))
+  const bmp = await createImageBitmap(await segment(photo, { model: 'isnet_fp16' }))
+  const cv = document.createElement('canvas')
+  cv.width = bmp.width
+  cv.height = bmp.height
+  const ctx = cv.getContext('2d', { willReadFrequently: true })
+  ctx.drawImage(bmp, 0, 0)
+  const data = ctx.getImageData(0, 0, cv.width, cv.height)
+  if (!keepMainParts(data.data, cv.width, cv.height)) throw new Error('empty')
+  ctx.putImageData(data, 0, 0)
+  return trimToPng(cv, data)
+}
+const CUT_TIMEOUT = 60000 // 모델이 이보다 오래 걸리면 예전 방식(배경색 기준)으로 대신한다
 
 // AI 연결이 안 될 때 쓰는 대체 감정: 사진 가운데 색으로 속성을 정한다.
 function localGuess(src) {
@@ -830,9 +853,10 @@ function PaperArmy() {
       const ask = fetch('/api/origami', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: jpeg }) })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error('api'))))
         .catch(() => localGuess(src)) // AI 연결이 안 돼도 병사는 만들어 준다
-      const [info] = await Promise.all([ask, sleep(2200)])
+      const cut = Promise.race([smartCutout(src), sleep(CUT_TIMEOUT).then(() => null)]).catch(() => null)
+      const [info, smart] = await Promise.all([ask, cut, sleep(2200)])
       const { box, ...stats } = info
-      const soldier = { ...stats, id: `m-${Date.now()}`, img: makeCutout(src, box), wins: 0 }
+      const soldier = { ...stats, id: `m-${Date.now()}`, img: smart || makeCutout(src, box), wins: 0 }
       try {
         localStorage.setItem(STORE_KEY, JSON.stringify([soldier, ...mine]))
       } catch {
@@ -875,7 +899,7 @@ function PaperArmy() {
                 </label>
               </div>
             )}
-            <p className="pa-fine">단색 책상이나 바닥 위에 주인공 하나만 놓고 찍으면 더 깔끔하게 오려져요. 사진은 병사 감정을 위해 AI 서비스로 전송돼요.</p>
+            <p className="pa-fine">주인공이 사진 가운데에 크게 나오게 찍으면 더 깔끔하게 오려져요. 사진은 병사 감정을 위해 AI 서비스로 전송돼요.</p>
             {error && <p className="pa-warn" role="alert">{error}</p>}
           </section>
 
@@ -927,6 +951,7 @@ function PaperArmy() {
             <i />
           </div>
           <p className="pa-making-line" key={makingLine}>{MAKING_LINES[makingLine]}</p>
+          <p className="pa-fine">처음 한 번은 오리기 도구를 내려받느라 조금 더 걸려요.</p>
         </main>
       )}
 

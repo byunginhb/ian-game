@@ -41,3 +41,19 @@ assert.deepEqual(sanitize({ box: [100, 200, 800, 900] }).box, [100, 200, 800, 90
 assert.deepEqual(sanitize({ box: [300, 330, 300, 700] }).box, [0, 330, 1000, 700], '틀린 축만 전체로')
 
 console.log('통과')
+
+// 분할 모델 결과 다듬기: 흐릿한 찌꺼기와 작은 조각은 지우고 큰 덩어리만 남긴다
+{
+  const { keepMainParts } = await import('../src/pages/paperCutout.js')
+  const w = 40, h = 40, px = new Uint8ClampedArray(w * h * 4)
+  const set = (x0, y0, x1, y1, a) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px[(y * w + x) * 4 + 3] = a }
+  set(10, 10, 30, 30, 255) // 주인공
+  set(2, 2, 4, 4, 255)     // 작은 조각
+  set(0, 30, 9, 40, 255)   // 옆에 같이 찍힌 조금 작은 장난감
+  set(32, 32, 38, 38, 50)  // 흐릿한 찌꺼기
+  assert.equal(keepMainParts(px, w, h), true)
+  assert.deepEqual([px[(20 * w + 20) * 4 + 3], px[(3 * w + 3) * 4 + 3], px[(35 * w + 35) * 4 + 3], px[(35 * w + 4) * 4 + 3]], [255, 0, 0, 0])
+  assert.equal(px[(10 * w + 10) * 4 + 3], 255, '모델 결과의 경계는 건드리지 않는다')
+  assert.equal(keepMainParts(new Uint8ClampedArray(w * h * 4), w, h), false)
+  console.log('다듬기 통과')
+}
