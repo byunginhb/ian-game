@@ -231,3 +231,4 @@
 .pr-board b { flex: none; min-width: 30px; }
 .pr-board span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pr-board small { color: #6b5f85; font-weight: 700; }
+.pa-recall { display: block; margin: 14px auto 0; font-size: 14px; }

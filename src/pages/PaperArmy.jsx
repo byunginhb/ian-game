@@ -6,7 +6,7 @@ import Race from './PaperRace'
 import './PaperArmy.css'
 
 const STORE_KEY = 'paper-army-v1'
-const MAX_MINE = 20 // ponytail: localStorage(약 5MB) 한도 때문. 더 필요하면 IndexedDB로 이전.
+const HIDE_KEY = 'paper-army-hidden' // 내보낸 연습 병사 id 목록
 
 const PAPER_COLORS = ['#ff5a5f', '#ffb400', '#00c2a8', '#3d8bff', '#a86bff', '#ff7ac6', '#7ed957']
 
@@ -120,12 +120,22 @@ const sfx = (() => {
 })()
 
 // ── 저장 ──────────────────────────────────────────────
+const cleanList = (list) => (Array.isArray(list) ? list.filter((s) => s && s.id && EL[s.element]).map(fillStats) : [])
+// 예전 저장 자리(localStorage). 용량이 약 5MB라 20명쯤이 한계여서 지금은 아래 IndexedDB로 옮겨 쓴다.
 function loadMine() {
-  try {
-    const list = JSON.parse(localStorage.getItem(STORE_KEY) || '[]')
-    return Array.isArray(list) ? list.filter((s) => s && s.id && EL[s.element]).map(fillStats) : []
-  } catch { return [] }
+  try { return cleanList(JSON.parse(localStorage.getItem(STORE_KEY) || '[]')) } catch { return [] }
 }
+// 병사 목록을 통째로 한 칸('mine')에 넣는다. 인원 제한 없음(기기 저장 공간이 허락하는 만큼).
+const idb = (mode, run) => new Promise((resolve, reject) => {
+  const open = indexedDB.open('paper-army', 1)
+  open.onupgradeneeded = () => open.result.createObjectStore('kv')
+  open.onerror = () => reject(open.error)
+  open.onsuccess = () => {
+    const tx = open.result.transaction('kv', mode), req = run(tx.objectStore('kv'))
+    tx.oncomplete = () => { open.result.close(); resolve(req.result) }
+    tx.onerror = tx.onabort = () => { open.result.close(); reject(tx.error) }
+  }
+})
 
 // ── 사진 처리 ─────────────────────────────────────────
 async function fileToCanvas(file, max) {
@@ -847,6 +857,10 @@ const MAKING_LINES = ['요리조리 살펴보는 중…', '모양과 색을 재�
 
 function PaperArmy() {
   const [mine, setMine] = useState(loadMine)
+  const [ready, setReady] = useState(false)
+  const [hidden, setHidden] = useState(() => {
+    try { const list = JSON.parse(localStorage.getItem(HIDE_KEY) || '[]'); return Array.isArray(list) ? list : [] } catch { return [] }
+  })
   const [screen, setScreen] = useState('camp')
   const [picked, setPicked] = useState([])
   const [size, setSize] = useState(1) // 한 팀 인원: 1:1, 2:2, 3:3. 0이면 여섯 명이 달리는 레이스
@@ -876,15 +890,33 @@ function PaperArmy() {
     return () => { window.removeEventListener('focus', wake); document.removeEventListener('visibilitychange', wake) }
   }, [inBattle])
   useEffect(() => {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(mine)) } catch { /* 아래 저장 실패 안내는 만들 때 처리 */ }
-  }, [mine])
+    // 저장된 병사를 불러온다. 없으면 예전 자리(localStorage)에서 읽은 목록을 그대로 쓰고 아래에서 옮겨 저장한다.
+    let on = true
+    idb('readonly', (st) => st.get('mine'))
+      .then((list) => { if (on && list) setMine((cur) => [...cur.filter((s) => !list.some((x) => x.id === s.id)), ...cleanList(list)]) })
+      .catch(() => {})
+      .finally(() => on && setReady(true))
+    navigator.storage?.persist?.().catch(() => {}) // 브라우저가 공간 부족 때 병사를 지우지 않도록 부탁해 둔다
+    return () => { on = false }
+  }, [])
+  useEffect(() => {
+    if (!ready) return // 불러오기 전에 저장하면 빈 목록으로 덮어쓴다
+    idb('readwrite', (st) => st.put(mine, 'mine'))
+      .then(() => localStorage.removeItem(STORE_KEY))
+      .catch(() => {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(mine)) } catch { setError('저장 공간이 꽉 찼어요. 병사를 몇 명 내보내 주세요.') }
+      })
+  }, [mine, ready])
+  useEffect(() => {
+    try { localStorage.setItem(HIDE_KEY, JSON.stringify(hidden)) } catch { /* ignore */ }
+  }, [hidden])
   useEffect(() => {
     if (screen !== 'making') return
     const id = setInterval(() => setMakingLine((n) => (n + 1) % MAKING_LINES.length), 900)
     return () => clearInterval(id)
   }, [screen])
 
-  const all = [...mine, ...STARTERS]
+  const all = [...mine, ...STARTERS.filter((s) => !hidden.includes(s.id))]
   const byId = (id) => all.find((s) => s.id === id)
   const detail = byId(detailId)
   const newbie = byId(newbieId)
@@ -908,7 +940,8 @@ function PaperArmy() {
   const patch = (id, change) => setMine((list) => list.map((s) => (s.id === id ? { ...s, ...change } : s)))
   const remove = (id) => {
     if (!window.confirm('이 병사를 병영에서 내보낼까요?')) return
-    setMine((list) => list.filter((s) => s.id !== id))
+    if (STARTERS.some((s) => s.id === id)) setHidden((h) => [...h, id])
+    else setMine((list) => list.filter((s) => s.id !== id))
     setPicked((p) => p.filter((x) => x !== id))
     setDetailId(null)
   }
@@ -935,13 +968,6 @@ function PaperArmy() {
       const { box, ...stats } = info
       const soldier = { ...stats, id: `m-${Date.now()}`, img: smart || makeCutout(src, box), wins: 0 }
       if (smart === undefined) cut.then((img) => img && patch(soldier.id, { img }))
-      try {
-        localStorage.setItem(STORE_KEY, JSON.stringify([soldier, ...mine]))
-      } catch {
-        setError('저장 공간이 꽉 찼어요. 병사를 몇 명 내보낸 뒤 다시 해 주세요.')
-        setScreen('camp')
-        return
-      }
       setMine((list) => [soldier, ...list])
       setNewbieId(soldier.id)
       setScreen('reveal')
@@ -951,8 +977,6 @@ function PaperArmy() {
       setScreen('camp')
     }
   }
-
-  const full = mine.length >= MAX_MINE
 
   return (
     <div className="pa-page">
@@ -967,7 +991,7 @@ function PaperArmy() {
         <main className="pa-camp">
           <section className="pa-hero">
             <p>색종이 작품, 인형, 말랑이, 장난감을 사진으로 찍으면<br /><b>전투 병사</b>로 변신해요!</p>
-            {full ? <p className="pa-warn">병영이 꽉 찼어요 (최대 {MAX_MINE}명). 병사를 내보내면 새로 만들 수 있어요.</p> : (
+            {(
               <div className="pa-hero-btns">
                 <label className="pa-btn pa-btn-main">📸 사진 찍기
                   <input type="file" accept="image/*" capture="environment" onChange={onFile} hidden />
@@ -1008,6 +1032,8 @@ function PaperArmy() {
               )
             })}
           </div>
+
+          {hidden.length > 0 && <button className="pa-btn pa-recall" onClick={() => setHidden([])}>연습 병사 다시 부르기</button>}
 
           <div className="pa-dock">
             <div className={`pa-dock-slots ${need > 2 ? 'pa-dock-duo' : ''} ${need === 6 ? 'pa-dock-trio' : ''}`}>
@@ -1061,7 +1087,7 @@ function PaperArmy() {
             <Sheet s={detail} onRename={detail.img ? (name) => patch(detail.id, { name }) : null} />
             <div className="pa-result-btns">
               <button className="pa-btn pa-btn-main" onClick={() => setDetailId(null)}>닫기</button>
-              {detail.img && <button className="pa-btn pa-btn-danger" onClick={() => remove(detail.id)}>내보내기</button>}
+              <button className="pa-btn pa-btn-danger" onClick={() => remove(detail.id)}>내보내기</button>
             </div>
           </div>
         </div>
