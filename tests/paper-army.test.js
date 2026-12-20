@@ -76,3 +76,19 @@ console.log('통과')
     assert.equal(sanitize({ element: n }).element, n)
   }
 }
+
+// 레이스: 연습 병사 여섯이면 1등이 약 25초에 들어오고, 모두 등수를 받는다
+{
+  const { makeTrack, createRace, stepRace } = await import('../src/pages/paperRaceSim.js')
+  const track = makeTrack()
+  const stats = [[72, 60, 64, 78, 66, 70], [58, 70, 48, 92, 76, 62], [80, 62, 78, 55, 58, 66], [60, 74, 52, 84, 70, 74], [66, 76, 56, 80, 72, 64], [88, 58, 92, 42, 62, 68]]
+    .map(([energy, power, defense, speed, skill, luck]) => ({ energy, power, defense, speed, skill, luck }))
+  let seed = 7
+  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (let k = 0; k < 30; k++) {
+    const st = createRace(track, stats, rng)
+    while (!st.done && st.t < 90) stepRace(st, 1 / 60)
+    assert.ok(st.done && st.winTime > 21 && st.winTime < 30, `우승 시간 ${st.winTime}`)
+    assert.deepEqual(st.racers.map((r) => r.place).sort(), [1, 2, 3, 4, 5, 6])
+  }
+}

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { gameClock } from '../lib/gameClock'
 import { removeBackground, keepMainParts } from './paperCutout'
 import { EL, MOVES, ULT_KIND } from './paperElements'
+import Race from './PaperRace'
 import './PaperArmy.css'
 
 const STORE_KEY = 'paper-army-v1'
@@ -848,7 +849,8 @@ function PaperArmy() {
   const [mine, setMine] = useState(loadMine)
   const [screen, setScreen] = useState('camp')
   const [picked, setPicked] = useState([])
-  const [size, setSize] = useState(1) // 한 팀 인원: 1:1, 2:2, 3:3
+  const [size, setSize] = useState(1) // 한 팀 인원: 1:1, 2:2, 3:3. 0이면 여섯 명이 달리는 레이스
+  const race = size === 0, need = race ? 6 : size * 2
   const [detailId, setDetailId] = useState(null)
   const [preview, setPreview] = useState('')
   const [makingLine, setMakingLine] = useState(0)
@@ -864,7 +866,7 @@ function PaperArmy() {
     // 오리기 도구를 미리 받아 둔다(데이터 절약 모드에서는 사진을 고른 뒤에 받는다)
     if (!navigator.connection?.saveData) getCutWorker().postMessage({})
   }, [])
-  const inBattle = screen === 'battle'
+  const inBattle = screen === 'battle' || screen === 'race'
   useEffect(() => {
     // 카메라 앱이나 앨범에 다녀오면 공용 '잠깐 쉬기'가 걸린다. 전투 중이 아니면 멈출 게 없으니 돌아올 때 바로 푼다.
     if (inBattle) return
@@ -896,12 +898,12 @@ function PaperArmy() {
   }
   const togglePick = (id) => {
     sfx.blip()
-    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-size * 2)))
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-need)))
   }
   const changeSize = (n) => {
     sfx.blip()
     setSize(n)
-    setPicked((p) => p.slice(0, n * 2))
+    setPicked((p) => p.slice(0, n ? n * 2 : 6))
   }
   const patch = (id, change) => setMine((list) => list.map((s) => (s.id === id ? { ...s, ...change } : s)))
   const remove = (id) => {
@@ -980,12 +982,13 @@ function PaperArmy() {
           </section>
 
           <h2 className="pa-h2">병영
-            <span className="pa-modes" role="group" aria-label="전투 방식">
+            <span className="pa-modes" role="group" aria-label="놀이 방식">
               {[1, 2, 3].map((n) => (
                 <button key={n} className={size === n ? 'pa-mode-on' : ''} aria-pressed={size === n} onClick={() => changeSize(n)}>{n}:{n}</button>
               ))}
+              <button className={race ? 'pa-mode-on' : ''} aria-pressed={race} onClick={() => changeSize(0)}>🏁 레이스</button>
             </span>
-            <small>{['두 명을 골라 전투를 시작하세요', '네 명을 골라요. 먼저 고른 둘이 한 팀!', '여섯 명을 골라요. 먼저 고른 셋이 한 팀!'][size - 1]}</small>
+            <small>{['여섯 명을 골라요. 코스 한 바퀴를 먼저 도는 병사가 우승!', '두 명을 골라 전투를 시작하세요', '네 명을 골라요. 먼저 고른 둘이 한 팀!', '여섯 명을 골라요. 먼저 고른 셋이 한 팀!'][size]}</small>
           </h2>
           <div className="pa-grid">
             {all.map((s) => {
@@ -993,7 +996,7 @@ function PaperArmy() {
               return (
                 <div className={`pa-card ${order >= 0 ? 'pa-card-on' : ''}`} key={s.id} style={{ '--el': EL[s.element].color }}>
                   <button className="pa-card-main" onClick={() => togglePick(s.id)} aria-pressed={order >= 0}>
-                    {order >= 0 && <span className={`pa-order ${order >= size ? 'pa-order-b' : ''}`}>{order + 1}</span>}
+                    {order >= 0 && <span className={`pa-order ${!race && order >= size ? 'pa-order-b' : ''}`}>{order + 1}</span>}
                     <div className="pa-card-fig"><Figure s={s} /><Sparkles count={4} /></div>
                     <ElementBadge el={s.element} />
                     <strong>{s.name}</strong>
@@ -1007,14 +1010,14 @@ function PaperArmy() {
           </div>
 
           <div className="pa-dock">
-            <div className={`pa-dock-slots ${size > 1 ? 'pa-dock-duo' : ''} ${size === 3 ? 'pa-dock-trio' : ''}`}>
-              {Array.from({ length: size * 2 }, (_, i) => (
-                <div className={`pa-slot ${i >= size ? 'pa-slot-b' : ''}`} key={i}>{fighters[i] ? <Figure s={fighters[i]} /> : '?'}</div>
+            <div className={`pa-dock-slots ${need > 2 ? 'pa-dock-duo' : ''} ${need === 6 ? 'pa-dock-trio' : ''}`}>
+              {Array.from({ length: need }, (_, i) => (
+                <div className={`pa-slot ${!race && i >= size ? 'pa-slot-b' : ''}`} key={i}>{fighters[i] ? <Figure s={fighters[i]} /> : '?'}</div>
               ))}
             </div>
-            <button className="pa-btn pa-btn-fight" disabled={fighters.length < size * 2}
-              onClick={() => { setRound((r) => r + 1); setScreen('battle') }}>
-              ⚔️ 전투 시작!
+            <button className="pa-btn pa-btn-fight" disabled={fighters.length < need}
+              onClick={() => { setRound((r) => r + 1); setScreen(race ? 'race' : 'battle') }}>
+              {race ? '🏁 레이스 출발!' : '⚔️ 전투 시작!'}
             </button>
           </div>
         </main>
@@ -1038,7 +1041,14 @@ function PaperArmy() {
         </main>
       )}
 
-      {screen === 'battle' && fighters.length === size * 2 && (
+      {screen === 'race' && fighters.length === 6 && (
+        <Race key={round} racers={fighters} sfx={sfx}
+          onExit={() => setScreen('camp')}
+          onRematch={() => setRound((r) => r + 1)}
+          onWin={(id) => setMine((list) => list.map((s) => (s.id === id ? { ...s, wins: (s.wins || 0) + 1 } : s)))} />
+      )}
+
+      {screen === 'battle' && !race && fighters.length === size * 2 && (
         <Battle key={round} teams={[fighters.slice(0, size), fighters.slice(size)]}
           onExit={() => setScreen('camp')}
           onRematch={() => setRound((r) => r + 1)}
