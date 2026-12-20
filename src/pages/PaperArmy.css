@@ -50,7 +50,7 @@
 .pa-mini { display: grid; grid-template-columns: repeat(3, auto); gap: 1px 6px; font-size: 11px; font-weight: 700; opacity: .8; }
 .pa-wins { font-size: 11px; font-weight: 800; background: #fff3c4; border-radius: 999px; padding: 2px 8px; }
 .pa-order { position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 900; display: grid; place-items: center; z-index: 1; }
-.pa-info { border: 0; border-top: 2px dashed #d8cfe8; background: #faf6ff; padding: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.pa-info { position: absolute; top: 6px; right: 6px; z-index: 1; width: 26px; height: 26px; padding: 0; border: 2px solid #b9add4; border-radius: 50%; background: #fff; color: #8a7bb0; font: italic 900 14px Georgia, serif; cursor: pointer; }
 
 .pa-fig { max-width: 82%; max-height: 82%; object-fit: contain; user-select: none; -webkit-user-drag: none;
   filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 4px 4px rgba(0, 0, 0, .3)); }

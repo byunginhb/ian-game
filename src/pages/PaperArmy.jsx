@@ -703,7 +703,7 @@ function Battle({ teams, onExit, onWin, onRematch }) {
           { duration: 900, iterations: Infinity, delay: k * 200 },
         ))
         setWinner(w)
-        onWin(teams[w].map((s) => s.id))
+        onWin(teams[w].map((s) => s.id), teams[1 - w].map((s) => s.id))
       } catch (e) {
         if (e !== STOP) throw e
       }
@@ -922,9 +922,9 @@ function PaperArmy() {
                     <ElementBadge el={s.element} />
                     <strong>{s.name}</strong>
                     <span className="pa-mini">{STATS.map(([key, , icon]) => <span key={key}>{icon}{s[key]}</span>)}</span>
-                    {s.wins > 0 && <span className="pa-wins">🏆 {s.wins}승</span>}
+                    {(s.wins > 0 || s.losses > 0) && <span className="pa-wins">🏆 {s.wins || 0}승 {s.losses || 0}패</span>}
                   </button>
-                  <button className="pa-info" onClick={() => setDetailId(s.id)} aria-label={`${s.name} 자세히 보기`}>자세히</button>
+                  <button className="pa-info" onClick={() => setDetailId(s.id)} aria-label={`${s.name} 자세히 보기`}>i</button>
                 </div>
               )
             })}
@@ -967,7 +967,7 @@ function PaperArmy() {
         <Battle key={round} teams={[fighters.slice(0, size), fighters.slice(size)]}
           onExit={() => setScreen('camp')}
           onRematch={() => setRound((r) => r + 1)}
-          onWin={(ids) => setMine((list) => list.map((s) => (ids.includes(s.id) ? { ...s, wins: (s.wins || 0) + 1 } : s)))} />
+          onWin={(won, lost) => setMine((list) => list.map((s) => (won.includes(s.id) ? { ...s, wins: (s.wins || 0) + 1 } : lost.includes(s.id) ? { ...s, losses: (s.losses || 0) + 1 } : s)))} />
       )}
 
       {detail && screen === 'camp' && (
