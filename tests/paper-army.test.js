@@ -57,3 +57,22 @@ console.log('통과')
   assert.equal(keepMainParts(new Uint8ClampedArray(w * h * 4), w, h), false)
   console.log('다듬기 통과')
 }
+
+// 속성표: 모두 둘을 이기고 둘에게 지며, 서로 이기는 짝은 없고, 서버가 같은 속성을 받아들인다
+{
+  const { EL, MOVES, ULT_KIND } = await import('../src/pages/paperElements.js')
+  const names = Object.keys(EL)
+  const KINDS = ['shot', 'bolt', 'whip', 'sky', 'rain', 'sweep', 'erupt', 'swirl', 'dash']
+  for (const n of names) {
+    assert.equal(EL[n].beats.length, 2, n)
+    for (const b of EL[n].beats) {
+      assert.ok(EL[b] && b !== n, `${n}→${b}`)
+      assert.ok(!EL[b].beats.includes(n), `${n}↔${b}`)
+    }
+    assert.equal(names.filter((m) => EL[m].beats.includes(n)).length, 2, `${n}에게 이기는 속성 수`)
+    assert.equal(MOVES[n].length, 3, n)
+    for (const [, kind] of MOVES[n]) assert.ok(KINDS.includes(kind), `${n} ${kind}`)
+    assert.ok(KINDS.includes(ULT_KIND[n]) && ULT_KIND[n] !== 'dash', n)
+    assert.equal(sanitize({ element: n }).element, n)
+  }
+}

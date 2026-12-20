@@ -1,32 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { gameClock } from '../lib/gameClock'
 import { removeBackground, keepMainParts } from './paperCutout'
+import { EL, MOVES, ULT_KIND } from './paperElements'
 import './PaperArmy.css'
 
 const STORE_KEY = 'paper-army-v1'
 const MAX_MINE = 20 // ponytail: localStorage(약 5MB) 한도 때문. 더 필요하면 IndexedDB로 이전.
 
-// ── 속성: 물 → 불 → 풀 → 땅 → 전기 → 바람 → 물 순서로 앞이 뒤를 이긴다 ──
-const EL = {
-  불: { emoji: '🔥', color: '#ff5a1f', colors: ['#ff3d00', '#ff9100', '#ffea00', '#fff3c4'], shape: 'glow', g: -0.14, beats: '풀', why: '불은 풀을 태워요' },
-  물: { emoji: '💧', color: '#2f9bff', colors: ['#0d6efd', '#39c0ff', '#a5e8ff', '#ffffff'], shape: 'glow', g: 0.32, beats: '불', why: '물은 불을 꺼요' },
-  풀: { emoji: '🌿', color: '#3fbf5a', colors: ['#1f9d3f', '#5fd068', '#b6f09c', '#f4ffd6'], shape: 'leaf', g: 0.06, beats: '땅', why: '뿌리는 땅을 파고들어요' },
-  전기: { emoji: '⚡', color: '#ffd400', colors: ['#fff176', '#ffd400', '#ffffff', '#9be7ff'], shape: 'spark', g: 0, beats: '바람', why: '번개는 바람을 갈라요' },
-  땅: { emoji: '🪨', color: '#b5793a', colors: ['#8d5a2b', '#b5793a', '#d9a066', '#f1d3a8'], shape: 'rock', g: 0.45, beats: '전기', why: '땅은 전기를 삼켜요' },
-  바람: { emoji: '🌪️', color: '#5ee6d0', colors: ['#5ee6d0', '#b8fff3', '#ffffff', '#c9b8ff'], shape: 'arc', g: -0.03, beats: '물', why: '바람은 물을 날려요' },
-}
-const ELEMENT_NAMES = Object.keys(EL)
-// 속성별 일반 기술 3종: [이름, 연출 종류, 옵션]. 공격할 때마다 하나를 무작위로 쓴다.
-const MOVES = {
-  불: [['불꽃탄', 'shot', { dur: 20, arc: 20 }], ['화염 기둥', 'erupt', {}], ['불꽃 돌진', 'dash', {}]],
-  물: [['물대포', 'shot', { dur: 13, n: 3 }], ['물방울 소나기', 'rain', {}], ['밀려오는 파도', 'sweep', {}]],
-  풀: [['잎사귀 칼날', 'shot', { dur: 16, arc: 30, n: 3 }], ['덩굴 채찍', 'whip', {}], ['씨앗 폭탄', 'shot', { dur: 30, arc: 170 }]],
-  전기: [['번개 쏘기', 'bolt', {}], ['하늘 벼락', 'sky', {}], ['전기 구슬', 'shot', { dur: 34, zap: true }]],
-  땅: [['바위 던지기', 'shot', { dur: 26, arc: 130 }], ['지진', 'erupt', { quake: true }], ['솟는 돌기둥', 'sweep', {}]],
-  바람: [['바람 칼날', 'shot', { dur: 11, n: 2 }], ['회오리', 'swirl', {}], ['돌풍 돌진', 'dash', {}]],
-}
-// 필살기 때 쏟아붓는 연타의 연출 종류
-const ULT_KIND = { 불: 'rain', 물: 'sweep', 풀: 'swirl', 전기: 'sky', 땅: 'erupt', 바람: 'swirl' }
 const PAPER_COLORS = ['#ff5a5f', '#ffb400', '#00c2a8', '#3d8bff', '#a86bff', '#ff7ac6', '#7ed957']
 
 const STARTERS = [
@@ -649,7 +629,7 @@ function Battle({ teams, onExit, onWin, onRematch }) {
 
     const act = async (i) => {
       const t = teamOf(i), foes = living(1 - t), me = S[i], el = me.element, dir = t ? -1 : 1
-      const mulVs = (k) => (EL[el].beats === S[k].element ? 1.3 : EL[S[k].element].beats === el ? 0.8 : 1)
+      const mulVs = (k) => (EL[el].beats.includes(S[k].element) ? 1.3 : EL[S[k].element].beats.includes(el) ? 0.8 : 1)
       // 방어 40~100 → 피해 10~25% 감소. 여럿이 싸울 때는 전투가 늘어지지 않게 피해를 키운다(2:2 1.3배, 3:3 1.6배)
       const guard = (k) => (1 - S[k].defense / 400) * (0.7 + half * 0.3)
       const edgeVs = (k) => (mulVs(k) > 1 ? '상성 우위!' : mulVs(k) < 1 ? '상성 불리…' : '')
