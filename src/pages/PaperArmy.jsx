@@ -200,11 +200,33 @@ function trimToPng(cv, data) {
 }
 
 // 분할 모델로 앞쪽 주인공만 오려 낸다. 배경이 복잡해도 된다. 사진은 기기 밖으로 나가지 않는다.
-// 처음 한 번은 모델(약 80MB)을 내려받고, 그 뒤에는 브라우저에 저장된 것을 쓴다.
+// 계산은 paperCutWorker.js(별도 작업 스레드)에서 돌아 화면이 멈추지 않는다.
+let cutWorker = null, cutSeq = 0
+const cutJobs = new Map()
+function getCutWorker() {
+  if (cutWorker) return cutWorker
+  cutWorker = new Worker(new URL('./paperCutWorker.js', import.meta.url), { type: 'module' })
+  cutWorker.onmessage = ({ data }) => {
+    const job = cutJobs.get(data.id)
+    cutJobs.delete(data.id)
+    if (job) data.out ? job.resolve(data.out) : job.reject(new Error(data.error))
+  }
+  cutWorker.onerror = () => {
+    cutJobs.forEach((job) => job.reject(new Error('worker')))
+    cutJobs.clear()
+    cutWorker = null
+  }
+  return cutWorker
+}
+const segment = (photo) => new Promise((resolve, reject) => {
+  const id = ++cutSeq
+  cutJobs.set(id, { resolve, reject })
+  getCutWorker().postMessage({ id, photo })
+})
+
 async function smartCutout(src) {
-  const { removeBackground: segment } = await import('@imgly/background-removal')
   const photo = await new Promise((r) => src.toBlob(r, 'image/jpeg', 0.92))
-  const bmp = await createImageBitmap(await segment(photo, { model: 'isnet_fp16' }))
+  const bmp = await createImageBitmap(await segment(photo))
   const cv = document.createElement('canvas')
   cv.width = bmp.width
   cv.height = bmp.height
@@ -215,7 +237,7 @@ async function smartCutout(src) {
   ctx.putImageData(data, 0, 0)
   return trimToPng(cv, data)
 }
-const CUT_TIMEOUT = 60000 // 모델이 이보다 오래 걸리면 예전 방식(배경색 기준)으로 대신한다
+const CUT_WAIT = 800 // 이만큼 기다려도 모델이 안 끝나면 빠른 방식으로 먼저 보여 주고, 끝나는 대로 바꿔 끼운다
 
 // AI 연결이 안 될 때 쓰는 대체 감정: 사진 가운데 색으로 속성을 정한다.
 function localGuess(src) {
@@ -801,6 +823,19 @@ function PaperArmy() {
 
   useEffect(() => { sfx.muted = muted }, [muted])
   useEffect(() => {
+    // 오리기 도구를 미리 받아 둔다(데이터 절약 모드에서는 사진을 고른 뒤에 받는다)
+    if (!navigator.connection?.saveData) getCutWorker().postMessage({})
+  }, [])
+  const inBattle = screen === 'battle'
+  useEffect(() => {
+    // 카메라 앱이나 앨범에 다녀오면 공용 '잠깐 쉬기'가 걸린다. 전투 중이 아니면 멈출 게 없으니 돌아올 때 바로 푼다.
+    if (inBattle) return
+    const wake = () => { if (!document.hidden) gameClock.resume() }
+    window.addEventListener('focus', wake)
+    document.addEventListener('visibilitychange', wake)
+    return () => { window.removeEventListener('focus', wake); document.removeEventListener('visibilitychange', wake) }
+  }, [inBattle])
+  useEffect(() => {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(mine)) } catch { /* 아래 저장 실패 안내는 만들 때 처리 */ }
   }, [mine])
   useEffect(() => {
@@ -841,6 +876,7 @@ function PaperArmy() {
   async function onFile(e) {
     const file = e.target.files?.[0]
     e.target.value = ''
+    gameClock.resume()
     if (!file) return
     setError('')
     setPreview('')
@@ -853,10 +889,12 @@ function PaperArmy() {
       const ask = fetch('/api/origami', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: jpeg }) })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error('api'))))
         .catch(() => localGuess(src)) // AI 연결이 안 돼도 병사는 만들어 준다
-      const cut = Promise.race([smartCutout(src), sleep(CUT_TIMEOUT).then(() => null)]).catch(() => null)
-      const [info, smart] = await Promise.all([ask, cut, sleep(2200)])
+      const cut = smartCutout(src).catch(() => null)
+      const [info] = await Promise.all([ask, sleep(2200)])
+      const smart = await Promise.race([cut, sleep(CUT_WAIT)])
       const { box, ...stats } = info
       const soldier = { ...stats, id: `m-${Date.now()}`, img: smart || makeCutout(src, box), wins: 0 }
+      if (smart === undefined) cut.then((img) => img && patch(soldier.id, { img }))
       try {
         localStorage.setItem(STORE_KEY, JSON.stringify([soldier, ...mine]))
       } catch {
@@ -951,7 +989,6 @@ function PaperArmy() {
             <i />
           </div>
           <p className="pa-making-line" key={makingLine}>{MAKING_LINES[makingLine]}</p>
-          <p className="pa-fine">처음 한 번은 오리기 도구를 내려받느라 조금 더 걸려요.</p>
         </main>
       )}
 
