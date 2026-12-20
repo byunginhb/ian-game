@@ -31,9 +31,12 @@ const SYSTEM_PROMPT = `너는 어린이 게임 "색종이 용사단"의 병사 �
 - element: 색과 모양을 보고 고른 속성. 빨강·주황은 불, 파랑은 물, 초록은 풀, 노랑은 전기, 갈색·검정·회색은 땅, 흰색·하늘색·분홍·보라나 날개 달린 모양은 바람이 잘 어울려. 모양이 더 강하게 어울리면 모양을 따라가도 돼.
 - energy(체력): 크고 두툼하고 튼튼해 보일수록 높아.
 - power(공격력): 뾰족하고 날카롭고 색이 강렬할수록 높아.
+- defense(방어력): 단단하고 두껍거나 껍질·갑옷·방패 같은 부분이 있을수록 높아.
+- speed(스피드): 날씬하고 가볍거나 날개·바퀴·긴 다리가 있을수록 높아. 크고 무거워 보이면 낮아.
+- luck(행운): 웃는 표정, 반짝이, 알록달록한 색, 귀여운 무늬가 있을수록 높아.
 - skill(기술): 만들기 어렵고 정교하거나, 꾸밈과 표정이 섬세할수록 높아. 종이 작품이면 접는 방법이 어려울수록 높아.
-- 세 능력치는 40~100 사이 정수. 병사마다 개성이 드러나게 서로 다르게 줘.
-- energyReason, powerReason, skillReason, elementReason: 사진에서 실제로 보이는 특징을 근거로 한 이유 한 줄씩 (35자 이내). 인형이면 폭신함, 말랑이면 말랑함처럼 재질에 맞는 말을 써. 종이가 아닌데 접었다고 하지 마.
+- 여섯 능력치는 40~100 사이 정수. 전부 비슷하게 주지 말고, 잘하는 것은 높게 못하는 것은 낮게 줘서 개성이 드러나게 해.
+- energyReason, powerReason, defenseReason, speedReason, skillReason, luckReason, elementReason: 사진에서 실제로 보이는 특징을 근거로 한 이유 한 줄씩 (35자 이내). 인형이면 폭신함, 말랑이면 말랑함처럼 재질에 맞는 말을 써. 종이가 아닌데 접었다고 하지 마.
 - ultimate: 속성과 모양에 어울리는 필살기 이름 (14자 이내).
 - box: 주인공이 차지하는 영역. [위, 왼쪽, 아래, 오른쪽] 순서로 0~1000 사이 정수 (사진 전체가 1000).`
 
@@ -42,11 +45,11 @@ const int = { type: 'integer' }
 const schema = {
   type: 'object',
   additionalProperties: false,
-  required: ['name', 'intro', 'element', 'energy', 'power', 'skill', 'energyReason', 'powerReason', 'skillReason', 'elementReason', 'ultimate', 'box'],
+  required: ['name', 'intro', 'element', 'energy', 'power', 'defense', 'speed', 'skill', 'luck', 'energyReason', 'powerReason', 'defenseReason', 'speedReason', 'skillReason', 'luckReason', 'elementReason', 'ultimate', 'box'],
   properties: {
     name: str, intro: str, element: { type: 'string', enum: ELEMENTS },
-    energy: int, power: int, skill: int,
-    energyReason: str, powerReason: str, skillReason: str, elementReason: str,
+    energy: int, power: int, defense: int, speed: int, skill: int, luck: int,
+    energyReason: str, powerReason: str, defenseReason: str, speedReason: str, skillReason: str, luckReason: str, elementReason: str,
     ultimate: str, box: { type: 'array', items: int },
   },
 }
@@ -65,10 +68,13 @@ export function sanitize(raw) {
     name: text(raw?.name, 16, '이름 없는 용사'),
     intro: text(raw?.intro, 40, '사진에서 태어난 용사예요.'),
     element: ELEMENTS.includes(raw?.element) ? raw.element : '바람',
-    energy: stat(raw?.energy), power: stat(raw?.power), skill: stat(raw?.skill),
+    energy: stat(raw?.energy), power: stat(raw?.power), defense: stat(raw?.defense), speed: stat(raw?.speed), skill: stat(raw?.skill), luck: stat(raw?.luck),
     energyReason: text(raw?.energyReason, 50, '튼튼해 보여요.'),
     powerReason: text(raw?.powerReason, 50, '힘이 느껴지는 모양이에요.'),
+    defenseReason: text(raw?.defenseReason, 50, '몸이 단단해 보여요.'),
+    speedReason: text(raw?.speedReason, 50, '가볍고 날쌔 보여요.'),
     skillReason: text(raw?.skillReason, 50, '정성이 가득 느껴져요.'),
+    luckReason: text(raw?.luckReason, 50, '보고 있으면 기분이 좋아져요.'),
     elementReason: text(raw?.elementReason, 50, '색과 모양이 잘 어울려요.'),
     ultimate: text(raw?.ultimate, 18, '반짝반짝 대폭풍'),
     box: [rows[0], cols[0], rows[1], cols[1]],
@@ -100,7 +106,7 @@ export default async function handler(req, res) {
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(20_000),
       body: JSON.stringify({
-        models: process.env.ORIGAMI_MODEL ? [process.env.ORIGAMI_MODEL, ...MODELS] : MODELS, stream: false, max_tokens: 600, temperature: 0.9, reasoning: { enabled: false },
+        models: process.env.ORIGAMI_MODEL ? [process.env.ORIGAMI_MODEL, ...MODELS] : MODELS, stream: false, max_tokens: 900, temperature: 0.9, reasoning: { enabled: false },
         provider: { require_parameters: true, max_price: { prompt: 0.3, completion: 2 } },
         response_format: { type: 'json_schema', json_schema: { name: 'paper_soldier', strict: true, schema } },
         messages: [

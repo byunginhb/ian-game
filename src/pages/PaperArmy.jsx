@@ -21,23 +21,37 @@ const PAPER_COLORS = ['#ff5a5f', '#ffb400', '#00c2a8', '#3d8bff', '#a86bff', '#f
 const STARTERS = [
   {
     id: 's-frog', emoji: '🐸', name: '폴짝 개구리 병장', intro: '연습 상대! 통통 튀는 초록 용사예요.', element: '풀',
-    energy: 72, power: 60, skill: 66, ultimate: '폴짝폴짝 잎사귀 폭풍',
+    energy: 72, power: 60, defense: 64, speed: 78, skill: 66, luck: 70, ultimate: '폴짝폴짝 잎사귀 폭풍',
+    defenseReason: '말랑한 몸이 충격을 받아넘겨요.', speedReason: '폴짝폴짝 뛰어서 빨라요.', luckReason: '웃는 얼굴이 복을 불러요.',
     energyReason: '몸통이 통통해서 잘 버텨요.', powerReason: '뒷다리 점프가 힘차요.', skillReason: '다리 접기가 꽤 까다로워요.', elementReason: '온몸이 풀잎 같은 초록이에요.',
   },
   {
     id: 's-plane', emoji: '✈️', name: '쌩쌩 비행기 대위', intro: '연습 상대! 하늘을 가르는 날쌘 용사예요.', element: '바람',
-    energy: 58, power: 70, skill: 76, ultimate: '회오리 급강하',
+    energy: 58, power: 70, defense: 48, speed: 92, skill: 76, luck: 62, ultimate: '회오리 급강하',
+    defenseReason: '날개가 얇아서 잘 구겨져요.', speedReason: '하늘을 쌩쌩 날아다녀요.', luckReason: '바람이 도와줄 때가 있어요.',
     energyReason: '몸이 얇아서 조금 약해요.', powerReason: '뾰족한 코로 쌩 하고 찔러요.', skillReason: '날개 균형이 아주 정교해요.', elementReason: '바람을 타고 나는 모양이에요.',
   },
   {
     id: 's-boat', emoji: '⛵', name: '둥실 종이배 선장', intro: '연습 상대! 물 위에서는 누구보다 든든해요.', element: '물',
-    energy: 80, power: 62, skill: 58, ultimate: '출렁출렁 큰 파도',
+    energy: 80, power: 62, defense: 78, speed: 55, skill: 58, luck: 66, ultimate: '출렁출렁 큰 파도',
+    defenseReason: '두 겹 바닥이 든든해요.', speedReason: '물결 따라 천천히 가요.', luckReason: '순풍을 자주 만나요.',
     energyReason: '바닥이 넓어서 잘 안 넘어져요.', powerReason: '돛으로 힘껏 밀어붙여요.', skillReason: '접는 방법은 쉬운 편이에요.', elementReason: '물 위를 떠다니는 배니까요.',
   },
   {
     id: 's-star', emoji: '✴️', name: '번쩍 표창 닌자', intro: '연습 상대! 빙글빙글 돌며 번쩍이는 용사예요.', element: '전기',
-    energy: 60, power: 74, skill: 70, ultimate: '빙글빙글 번개 표창',
+    energy: 60, power: 74, defense: 52, speed: 84, skill: 70, luck: 74, ultimate: '빙글빙글 번개 표창',
+    defenseReason: '얇아서 막는 건 서툴러요.', speedReason: '빙글빙글 돌며 날아가요.', luckReason: '별 모양이라 운이 좋아요.',
     energyReason: '납작해서 맞으면 조금 아파요.', powerReason: '뾰족한 끝이 네 개나 있어요.', skillReason: '두 장을 끼워 맞춰야 해요.', elementReason: '번개처럼 뾰족뾰족한 모양이에요.',
+  },
+  {
+    id: 's-fox', emoji: '🦊', name: '활활 여우 중사', intro: '연습 상대! 꼬리에 불꽃을 단 재빠른 용사예요.', element: '불',
+    energy: 66, power: 76, defense: 56, speed: 80, skill: 72, luck: 64, ultimate: '활활 불꽃 꼬리치기',
+    energyReason: '몸집은 작아도 야무져요.', powerReason: '뾰족한 귀와 주둥이로 찔러요.', defenseReason: '몸이 가늘어서 막기는 어려워요.', speedReason: '살금살금 재빨라요.', skillReason: '얼굴 접기가 섬세해요.', luckReason: '꾀가 많아 위기를 잘 넘겨요.', elementReason: '불꽃 같은 주황색이에요.',
+  },
+  {
+    id: 's-turtle', emoji: '🐢', name: '든든 거북 상사', intro: '연습 상대! 느리지만 절대 물러서지 않아요.', element: '땅',
+    energy: 88, power: 58, defense: 92, speed: 42, skill: 62, luck: 68, ultimate: '쿵쿵 바위 등껍질',
+    energyReason: '몸이 묵직해서 오래 버텨요.', powerReason: '천천히 꾹 밀어붙여요.', defenseReason: '단단한 등껍질이 방패예요.', speedReason: '엉금엉금 느려요.', skillReason: '등껍질 무늬가 꼼꼼해요.', luckReason: '오래 살아서 복이 많아요.', elementReason: '바위처럼 단단한 모습이에요.',
   },
 ]
 
@@ -45,10 +59,25 @@ const rnd = (a, b) => a + Math.random() * (b - a)
 const pick = (arr) => arr[(Math.random() * arr.length) | 0]
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const maxHp = (s) => 150 + s.energy * 3
+// 능력치: [키, 이름, 그림, 색, 전투에서 하는 일]
+const STATS = [
+  ['energy', '에너지', '❤️', '#ff5a7a', '체력이 많아져요'],
+  ['power', '파워', '💪', '#ff9f1c', '공격이 세져요'],
+  ['defense', '방어', '🛡️', '#3d8bff', '맞아도 덜 아파요'],
+  ['speed', '스피드', '💨', '#00c2a8', '먼저 공격하고 잘 피해요'],
+  ['skill', '기술', '✨', '#7c5cff', '필살기가 빨리 차고 세져요'],
+  ['luck', '행운', '🍀', '#5bbf3a', '급소를 잘 맞혀요'],
+]
 const stars = (s) => {
-  const t = s.energy + s.power + s.skill
-  return t >= 255 ? 5 : t >= 228 ? 4 : t >= 198 ? 3 : 2
+  const t = STATS.reduce((n, [k]) => n + s[k], 0)
+  return t >= 480 ? 5 : t >= 435 ? 4 : t >= 390 ? 3 : 2
 }
+// 예전에 만든 병사에는 없는 능력치를 기존 값에서 정해 채운다(매번 같은 값)
+const fillStats = (s) => ({
+  defense: 40 + ((s.energy * 7 + s.power * 3) % 51), speed: 40 + ((s.skill * 7 + s.power * 5) % 51), luck: 40 + ((s.energy * 3 + s.skill * 11) % 51),
+  defenseReason: '몸이 단단해 보여요.', speedReason: '가볍고 날쌔 보여요.', luckReason: '보고 있으면 기분이 좋아져요.',
+  ...s,
+})
 
 // ── 소리 ──────────────────────────────────────────────
 const sfx = (() => {
@@ -102,7 +131,7 @@ const sfx = (() => {
 function loadMine() {
   try {
     const list = JSON.parse(localStorage.getItem(STORE_KEY) || '[]')
-    return Array.isArray(list) ? list.filter((s) => s && s.id && EL[s.element]) : []
+    return Array.isArray(list) ? list.filter((s) => s && s.id && EL[s.element]).map(fillStats) : []
   } catch { return [] }
 }
 
@@ -186,7 +215,8 @@ function localGuess(src) {
   const adj = pick(['용감한', '씩씩한', '날쌘', '든든한', '반짝이는', '늠름한'])
   return {
     name: `${adj} ${element} 용사`, intro: '사진에서 태어난 새 용사예요.', element,
-    energy: st(7), power: st(11), skill: st(13),
+    energy: st(7), power: st(11), defense: st(17), speed: st(19), skill: st(13), luck: st(23),
+    defenseReason: '몸이 단단해 보여요.', speedReason: '가볍고 날쌔 보여요.', luckReason: '보고 있으면 기분이 좋아져요.',
     energyReason: '단단하고 튼튼해 보여요.', powerReason: '색이 또렷해서 힘이 느껴져요.',
     skillReason: '모양이 또렷하고 멋져요.', elementReason: `색이 ${element} 속성과 닮았어요.`,
     ultimate: `${element}의 대폭풍`, box: [0, 0, 1000, 1000],
@@ -389,11 +419,6 @@ function ElementBadge({ el }) {
 }
 
 function Sheet({ s, onRename }) {
-  const rows = [
-    ['에너지', '❤️', s.energy, s.energyReason, '#ff5a7a'],
-    ['파워', '💪', s.power, s.powerReason, '#ff9f1c'],
-    ['기술', '✨', s.skill, s.skillReason, '#7c5cff'],
-  ]
   return (
     <div className="pa-sheet" style={{ '--el': EL[s.element].color }}>
       <div className="pa-sheet-fig">
@@ -413,11 +438,11 @@ function Sheet({ s, onRename }) {
         <ElementBadge el={s.element} />
         <span className="pa-reason">{s.elementReason}</span>
       </div>
-      {rows.map(([label, icon, v, why, color]) => (
-        <div className="pa-stat" key={label}>
-          <div className="pa-stat-top"><span>{icon} {label}</span><b>{v}</b></div>
-          <div className="pa-bar"><i style={{ width: `${v}%`, background: color }} /></div>
-          <p className="pa-reason">{why}</p>
+      {STATS.map(([key, label, icon, color, effect]) => (
+        <div className="pa-stat" key={key}>
+          <div className="pa-stat-top"><span>{icon} {label} <small>{effect}</small></span><b>{s[key]}</b></div>
+          <div className="pa-bar"><i style={{ width: `${s[key]}%`, background: color }} /></div>
+          <p className="pa-reason">{s[`${key}Reason`]}</p>
         </div>
       ))}
       <div className="pa-ult">💥 필살기 <b>{s.ultimate}</b></div>
@@ -436,7 +461,6 @@ function Battle({ teams, onExit, onWin, onRematch }) {
   const stageRef = useRef(null)
   const canvasRef = useRef(null)
   const figRefs = useRef([])
-  const cheerRef = useRef(() => {})
   const [hp, setHp] = useState(() => S.map(maxHp))
   const [gauge, setGauge] = useState([0, 0])
   const [phase, setPhase] = useState('intro')
@@ -451,7 +475,7 @@ function Battle({ teams, onExit, onWin, onRematch }) {
     const living = (t) => S.map((_, i) => i).filter((i) => teamOf(i) === t && hpv[i] > 0)
     const fallen = new Set()
     const gv = [0, 0]
-    let alive = true, fighting = false, raf = 0, last = gameClock.now(), acc = 0, tick = 0, W = 0, H = 0
+    let alive = true, raf = 0, last = gameClock.now(), acc = 0, tick = 0, W = 0, H = 0
 
     // 그리기 루프
     const resize = () => {
@@ -486,15 +510,6 @@ function Battle({ teams, onExit, onWin, onRematch }) {
     const addGauge = (i, v) => {
       gv[i] = Math.max(0, Math.min(100, gv[i] + v))
       setGauge([...gv])
-    }
-    cheerRef.current = (t) => {
-      if (!fighting) return
-      addGauge(t, 3)
-      sfx.blip()
-      for (const i of living(t)) {
-        const c = center(i)
-        for (let k = 0; k < 4; k++) part(fx, c.x + rnd(-40, 40), c.y + rnd(-10, 50), rnd(-1, 1), rnd(-5, -2), S[i].element, { max: 24, size: 4 })
-      }
     }
 
     // 공격 한 발: 전기는 번개가 바로 꽂히고, 나머지는 날아간다
@@ -533,6 +548,8 @@ function Battle({ teams, onExit, onWin, onRematch }) {
     const act = async (i) => {
       const t = teamOf(i), foes = living(1 - t), me = S[i], el = me.element, dir = t ? -1 : 1
       const mulVs = (k) => (EL[el].beats === S[k].element ? 1.3 : EL[S[k].element].beats === el ? 0.8 : 1)
+      // 방어 40~100 → 피해 10~25% 감소. 여럿이 싸울 때는 전투가 늘어지지 않게 피해를 키운다(2:2 1.3배, 3:3 1.6배)
+      const guard = (k) => (1 - S[k].defense / 400) * (0.7 + half * 0.3)
       const edgeVs = (k) => (mulVs(k) > 1 ? '상성 우위!' : mulVs(k) < 1 ? '상성 불리…' : '')
       // 상성이 유리한 상대를 먼저 노린다
       const j = foes.reduce((best, k) => (mulVs(k) > mulVs(best) ? k : best), pick(foes))
@@ -564,9 +581,9 @@ function Battle({ teams, onExit, onWin, onRematch }) {
         sfx.boom()
         fx.flash = 1
         shake(20, 650)
-        const spread = foes.length > 1 ? 0.7 : 1 // 둘을 한꺼번에 때릴 때는 조금 약하게
+        const spread = [1, 1, 0.7, 0.55][foes.length] // 여럿을 한꺼번에 때릴 때는 조금 약하게
         for (const k of foes) {
-          const dmg = Math.round((me.power * 0.6 + me.skill * 0.7 + rnd(0, 15)) * mulVs(k) * spread)
+          const dmg = Math.round((me.power * 0.6 + me.skill * 0.7 + rnd(0, 15)) * mulVs(k) * spread * guard(k))
           const to = center(k)
           fx.pillars.push({ x: to.x, life: 0, max: 40, color: EL[el].color })
           burst(fx, to.x, to.y, el, 150 * spread, 2)
@@ -589,14 +606,24 @@ function Battle({ teams, onExit, onWin, onRematch }) {
         await wait(170)
         // 맞을 때까지 기다린다: 탭이 가려져 그리기가 멈추면 전투도 같이 멈춘다
         await new Promise((hit) => launch(i, j, { dur: 20, arc: el === '땅' || el === '물' ? 90 : 20 }, (to) => {
-          const crit = Math.random() < me.skill / 400
-          const dmg = Math.round((me.power * 0.45 + rnd(4, 14)) * mul * (crit ? 1.6 : 1))
+          // 스피드가 더 빠른 상대는 가끔 피한다
+          if (Math.random() < Math.min(0.25, Math.max(0.03, 0.03 + (S[j].speed - me.speed) / 300))) {
+            const d = teamOf(j) ? 1 : -1
+            sfx.whoosh()
+            popText(fx, to.x, to.y - 50, '휙! 피했다', 28, '#b8fff3')
+            figRefs.current[j].animate([{ transform: 'none' }, { transform: `translate(${d * 34}px, -18px) rotate(${d * 14}deg)` }, { transform: 'none' }], { duration: 360, easing: 'ease-out' })
+            addGauge(t, 10)
+            hit()
+            return
+          }
+          const crit = Math.random() < me.luck / 400
+          const dmg = Math.round((me.power * 0.45 + rnd(4, 14)) * mul * (crit ? 1.6 : 1) * guard(j))
           burst(fx, to.x, to.y, el, crit ? 60 : 34, crit ? 1.5 : 1)
           fx.flash = crit ? 0.55 : 0.22
           shake(crit ? 12 : 6)
           if (crit) sfx.crit(); else sfx.hit()
           damage(j, dmg, crit ? '급소 명중!' : edge, crit ? 44 : 32, crit ? '#ff5a7a' : '#fff')
-          addGauge(t, 25)
+          addGauge(t, 12 + me.skill * 0.18) // 기술이 높을수록 필살기가 빨리 찬다
           addGauge(1 - t, 15)
           hit()
         }))
@@ -619,25 +646,24 @@ function Battle({ teams, onExit, onWin, onRematch }) {
         shake(10)
         await wait(1300)
         setPhase('fight')
-        fighting = true
-        const skillSum = (t) => teams[t].reduce((n, s) => n + s.skill, 0)
-        let turn = skillSum(0) >= skillSum(1) ? 0 : 1
-        const next = [0, 0] // 팀 안에서는 살아 있는 병사가 번갈아 나선다
-        while (living(0).length && living(1).length) {
-          const mates = living(turn)
-          await act(mates[next[turn]++ % mates.length])
-          // 팀원이 남아 있는데 쓰러진 병사는 먼저 퇴장한다
-          for (const j of S.keys()) {
-            if (hpv[j] > 0 || fallen.has(j) || !living(teamOf(j)).length) continue
-            sfx.ko()
-            setNote(`${S[j].name} 탈락!`)
-            flyAway(j)
-            await wait(800)
+        const over = () => !living(0).length || !living(1).length
+        while (!over()) {
+          // 한 바퀴마다 스피드가 빠른 병사부터 한 번씩 공격한다(약간의 운 포함)
+          const order = [...living(0), ...living(1)].map((i) => [i, S[i].speed + rnd(0, 12)]).sort((x, y) => y[1] - x[1])
+          for (const [i] of order) {
+            if (hpv[i] <= 0 || over()) continue
+            await act(i)
+            // 팀원이 남아 있는데 쓰러진 병사는 먼저 퇴장한다
+            for (const j of S.keys()) {
+              if (hpv[j] > 0 || fallen.has(j) || !living(teamOf(j)).length) continue
+              sfx.ko()
+              setNote(`${S[j].name} 탈락!`)
+              flyAway(j)
+              await wait(800)
+            }
           }
-          turn = 1 - turn
         }
         // ── K.O. ──
-        fighting = false
         const w = living(0).length ? 0 : 1
         sfx.ko()
         fx.flash = 1
@@ -672,7 +698,7 @@ function Battle({ teams, onExit, onWin, onRematch }) {
   const cutS = cut === null ? null : S[cut]
   const teamNames = (t) => teams[t].map((s) => s.name).join(' & ')
   return (
-    <div className={`pa-battle ${duo ? 'pa-duo' : ''}`}>
+    <div className={`pa-battle ${duo ? 'pa-duo' : ''} ${half === 3 ? 'pa-trio' : ''}`}>
       <div className="pa-hud">
         {teams.map((members, t) => (
           <div className={`pa-hp ${t ? 'pa-hp-r' : ''}`} key={t}>
@@ -728,20 +754,6 @@ function Battle({ teams, onExit, onWin, onRematch }) {
         )}
       </div>
 
-      {winner === null && (
-        <>
-          <div className="pa-cheers">
-            {teams.map((members, t) => (
-              <button key={t} className="pa-cheer" style={{ '--el': EL[members[0].element].color }} disabled={phase !== 'fight'}
-                onPointerDown={() => cheerRef.current(t)}>
-                📣 응원!
-                <small>{teamNames(t)}</small>
-              </button>
-            ))}
-          </div>
-          <p className="pa-tip">응원 버튼을 마구 누르면 필살기 게이지가 빨리 차요!</p>
-        </>
-      )}
     </div>
   )
 }
@@ -753,7 +765,7 @@ function PaperArmy() {
   const [mine, setMine] = useState(loadMine)
   const [screen, setScreen] = useState('camp')
   const [picked, setPicked] = useState([])
-  const [size, setSize] = useState(1) // 한 팀 인원: 1이면 1:1, 2면 2:2
+  const [size, setSize] = useState(1) // 한 팀 인원: 1:1, 2:2, 3:3
   const [detailId, setDetailId] = useState(null)
   const [preview, setPreview] = useState('')
   const [makingLine, setMakingLine] = useState(0)
@@ -869,11 +881,11 @@ function PaperArmy() {
 
           <h2 className="pa-h2">병영
             <span className="pa-modes" role="group" aria-label="전투 방식">
-              {[1, 2].map((n) => (
+              {[1, 2, 3].map((n) => (
                 <button key={n} className={size === n ? 'pa-mode-on' : ''} aria-pressed={size === n} onClick={() => changeSize(n)}>{n}:{n}</button>
               ))}
             </span>
-            <small>{size === 1 ? '두 명을 골라 전투를 시작하세요' : '네 명을 골라요. 먼저 고른 둘이 한 팀!'}</small>
+            <small>{['두 명을 골라 전투를 시작하세요', '네 명을 골라요. 먼저 고른 둘이 한 팀!', '여섯 명을 골라요. 먼저 고른 셋이 한 팀!'][size - 1]}</small>
           </h2>
           <div className="pa-grid">
             {all.map((s) => {
@@ -885,7 +897,7 @@ function PaperArmy() {
                     <div className="pa-card-fig"><Figure s={s} /><Sparkles count={4} /></div>
                     <ElementBadge el={s.element} />
                     <strong>{s.name}</strong>
-                    <span className="pa-mini">❤️{s.energy} 💪{s.power} ✨{s.skill}</span>
+                    <span className="pa-mini">{STATS.map(([key, , icon]) => <span key={key}>{icon}{s[key]}</span>)}</span>
                     {s.wins > 0 && <span className="pa-wins">🏆 {s.wins}승</span>}
                   </button>
                   <button className="pa-info" onClick={() => setDetailId(s.id)} aria-label={`${s.name} 자세히 보기`}>자세히</button>
@@ -895,7 +907,7 @@ function PaperArmy() {
           </div>
 
           <div className="pa-dock">
-            <div className={`pa-dock-slots ${size > 1 ? 'pa-dock-duo' : ''}`}>
+            <div className={`pa-dock-slots ${size > 1 ? 'pa-dock-duo' : ''} ${size === 3 ? 'pa-dock-trio' : ''}`}>
               {Array.from({ length: size * 2 }, (_, i) => (
                 <div className={`pa-slot ${i >= size ? 'pa-slot-b' : ''}`} key={i}>{fighters[i] ? <Figure s={fighters[i]} /> : '?'}</div>
               ))}
