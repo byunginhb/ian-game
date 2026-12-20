@@ -16,6 +16,17 @@ const EL = {
   바람: { emoji: '🌪️', color: '#5ee6d0', colors: ['#5ee6d0', '#b8fff3', '#ffffff', '#c9b8ff'], shape: 'arc', g: -0.03, beats: '물', why: '바람은 물을 날려요' },
 }
 const ELEMENT_NAMES = Object.keys(EL)
+// 속성별 일반 기술 3종: [이름, 연출 종류, 옵션]. 공격할 때마다 하나를 무작위로 쓴다.
+const MOVES = {
+  불: [['불꽃탄', 'shot', { dur: 20, arc: 20 }], ['화염 기둥', 'erupt', {}], ['불꽃 돌진', 'dash', {}]],
+  물: [['물대포', 'shot', { dur: 13, n: 3 }], ['물방울 소나기', 'rain', {}], ['밀려오는 파도', 'sweep', {}]],
+  풀: [['잎사귀 칼날', 'shot', { dur: 16, arc: 30, n: 3 }], ['덩굴 채찍', 'whip', {}], ['씨앗 폭탄', 'shot', { dur: 30, arc: 170 }]],
+  전기: [['번개 쏘기', 'bolt', {}], ['하늘 벼락', 'sky', {}], ['전기 구슬', 'shot', { dur: 34, zap: true }]],
+  땅: [['바위 던지기', 'shot', { dur: 26, arc: 130 }], ['지진', 'erupt', { quake: true }], ['솟는 돌기둥', 'sweep', {}]],
+  바람: [['바람 칼날', 'shot', { dur: 11, n: 2 }], ['회오리', 'swirl', {}], ['돌풍 돌진', 'dash', {}]],
+}
+// 필살기 때 쏟아붓는 연타의 연출 종류
+const ULT_KIND = { 불: 'rain', 물: 'sweep', 풀: 'swirl', 전기: 'sky', 땅: 'erupt', 바람: 'swirl' }
 const PAPER_COLORS = ['#ff5a5f', '#ffb400', '#00c2a8', '#3d8bff', '#a86bff', '#ff7ac6', '#7ed957']
 
 const STARTERS = [
@@ -301,9 +312,17 @@ function stepFx(fx, W, tick) {
   fx.emitters = fx.emitters.filter((e) => {
     e.t++
     const k = Math.min(1, e.t / e.dur)
-    e.x = e.from.x + (e.to.x - e.from.x) * k
-    e.y = e.from.y + (e.to.y - e.from.y) * k - Math.sin(Math.PI * k) * e.arc
-    for (let i = 0; i < 4; i++) part(fx, e.x + rnd(-6, 6), e.y + rnd(-6, 6), rnd(-1.5, 1.5), rnd(-1.5, 1.5), e.el, { max: rnd(12, 26) })
+    if (e.orbit) {
+      // 목표 둘레를 돌며 좁혀 든다(회오리)
+      const a = e.t * 0.5 + e.phase, r = e.orbit * (1 - k * 0.7)
+      e.x = e.to.x + Math.cos(a) * r
+      e.y = e.to.y + Math.sin(a) * r * 0.6
+    } else {
+      e.x = e.from.x + (e.to.x - e.from.x) * k
+      e.y = e.from.y + (e.to.y - e.from.y) * k - Math.sin(Math.PI * k) * e.arc
+    }
+    // rise: 바닥을 훑으며 위로 솟구치는 조각(파도·돌기둥)
+    for (let i = 0; i < 4; i++) part(fx, e.x + rnd(-6, 6), e.y + rnd(-6, 6), rnd(-1.5, 1.5), e.rise ? rnd(-8, -2) : rnd(-1.5, 1.5), e.el, { max: rnd(12, 26) })
     if (k >= 1) { e.done(); return false }
     return true
   })
@@ -365,7 +384,7 @@ function drawFx(ctx, fx, W, H) {
     ctx.beginPath()
     ctx.moveTo(b.a.x, b.a.y)
     for (let i = 1; i < 9; i++) {
-      const j = rnd(-22, 22)
+      const j = rnd(-1, 1) * (b.j || 22)
       ctx.lineTo(b.a.x + (dx * i) / 9 + nx * j, b.a.y + (dy * i) / 9 + ny * j)
     }
     ctx.lineTo(b.b.x, b.b.y)
@@ -557,15 +576,53 @@ function Battle({ teams, onExit, onWin, onRematch }) {
       setGauge([...gv])
     }
 
-    // 공격 한 발: 전기는 번개가 바로 꽂히고, 나머지는 날아간다
-    const launch = (i, j, o, done) => {
-      const el = S[i].element, from = center(i), to = center(j)
-      from.y += o.dy || 0
-      if (el === '전기') {
-        fx.bolts.push({ a: from, b: to, life: 0, max: 16, color: EL[el].color })
-        gameClock.setTimeout(() => alive && done(to), 90)
+    const later = (ms, fn) => gameClock.setTimeout(() => alive && fn(), ms)
+    // 날아가는 덩어리 하나. 도착하면 done(도착점)
+    const emit = (from, to, el, o, done) => fx.emitters.push({
+      from, to, t: 0, dur: o.dur, arc: o.arc || 0, rise: o.rise, orbit: o.orbit, phase: o.phase || 0, el, x: from.x, y: from.y,
+      done: () => done && done(to),
+    })
+    // 기술 연출 한 번: i가 j에게 kind 방식으로 공격하고, 맞는 순간 done(맞은 자리)를 딱 한 번 부른다
+    const cast = (kind, i, j, o, done) => {
+      const el = S[i].element, color = EL[el].color, from = center(i), to = center(j)
+      if (kind === 'bolt') {
+        fx.bolts.push({ a: from, b: to, life: 0, max: 16, color })
+        later(90, () => done(to))
+      } else if (kind === 'whip') {
+        fx.bolts.push({ a: from, b: to, life: 0, max: 22, color, j: 9 })
+        later(140, () => done(to))
+      } else if (kind === 'sky') {
+        for (let k = 0; k < 3; k++) later(k * 70, () => fx.bolts.push({ a: { x: to.x + rnd(-90, 90), y: 0 }, b: to, life: 0, max: 18, color }))
+        later(200, () => done(to))
+      } else if (kind === 'rain') {
+        for (let k = 0; k < 5; k++) later(k * 60, () => emit({ x: to.x + rnd(-110, 110), y: -20 }, { x: to.x + rnd(-24, 24), y: to.y + rnd(-20, 20) }, el, { dur: 14 }, k === 4 ? () => done(to) : (p) => burst(fx, p.x, p.y, el, 8, 0.6)))
+      } else if (kind === 'sweep') {
+        const y = Math.max(from.y, to.y) + 40
+        emit({ x: from.x, y }, { x: to.x, y }, el, { dur: 22, rise: true }, () => done(to))
+      } else if (kind === 'erupt') {
+        fx.pillars.push({ x: to.x, life: 0, max: 26, color })
+        for (let k = 0; k < 5; k++) later(k * 50, () => { for (let n = 0; n < 10; n++) part(fx, to.x + rnd(-30, 30), to.y + 60, rnd(-1.5, 1.5), rnd(-11, -5), el) })
+        if (o.quake) shake(9, 420)
+        later(260, () => done(to))
+      } else if (kind === 'swirl') {
+        emit(to, to, el, { dur: 26, orbit: 70 }, () => done(to))
+        for (const phase of [2.1, 4.2]) emit(to, to, el, { dur: 26, orbit: 70, phase })
+        for (let n = 0; n < 16; n++) part(fx, to.x + rnd(-60, 60), to.y + rnd(-40, 40), rnd(-5, 5), rnd(-3, 3), el)
+      } else if (kind === 'dash') {
+        figRefs.current[i].animate([
+          { transform: 'none' },
+          { transform: `translate(${(to.x - from.x) * 0.8}px, ${(to.y - from.y) * 0.8}px) scale(1.15)`, offset: 0.45 },
+          { transform: 'none' },
+        ], { duration: 520, easing: 'ease-in-out' })
+        emit(from, to, el, { dur: 12 })
+        later(230, () => done(to))
       } else {
-        fx.emitters.push({ from, to, t: 0, dur: o.dur, arc: o.arc, el, x: from.x, y: from.y, done: () => done(to) })
+        // shot: n발을 나란히 쏜다
+        const n = o.n || 1
+        for (let k = 0; k < n; k++) later(k * 70, () => emit({ x: from.x, y: from.y + (k - (n - 1) / 2) * 26 }, to, el, o, k < n - 1 ? (p) => burst(fx, p.x, p.y, el, 8, 0.6) : () => {
+          if (o.zap) for (let b = 0; b < 3; b++) fx.bolts.push({ a: { x: to.x + rnd(-70, 70), y: to.y + rnd(-70, 70) }, b: to, life: 0, max: 14, color })
+          done(to)
+        }))
       }
     }
     const damage = (j, amount, label, size, color) => {
@@ -615,7 +672,7 @@ function Battle({ teams, onExit, onWin, onRematch }) {
         setCut(null)
         for (let k = 0; k < 7; k++) {
           sfx.whoosh()
-          launch(i, pick(foes), { dur: 16, arc: rnd(-70, 110), dy: rnd(-60, 60) }, (to) => {
+          cast(ULT_KIND[el], i, pick(foes), {}, (to) => {
             burst(fx, to.x + rnd(-30, 30), to.y + rnd(-30, 30), el, 14, 0.8)
             shake(5, 140)
             sfx.hit()
@@ -641,16 +698,17 @@ function Battle({ teams, onExit, onWin, onRematch }) {
         await wait(1000)
       } else {
         // ── 일반 공격 ──
-        setNote(`${me.name}의 공격!`)
+        const [moveName, kind, opts] = pick(MOVES[el])
+        setNote(`${me.name}의 ${moveName}!`)
         sfx.whoosh()
-        figRefs.current[i].animate([
+        if (kind !== 'dash') figRefs.current[i].animate([
           { transform: 'none' },
           { transform: `translateX(${dir * (duo ? 44 : 70)}px) scale(1.18) rotate(${dir * 9}deg)`, offset: 0.4 },
           { transform: 'none' },
         ], { duration: 430, easing: 'ease-out' })
         await wait(170)
         // 맞을 때까지 기다린다: 탭이 가려져 그리기가 멈추면 전투도 같이 멈춘다
-        await new Promise((hit) => launch(i, j, { dur: 20, arc: el === '땅' || el === '물' ? 90 : 20 }, (to) => {
+        await new Promise((hit) => cast(kind, i, j, opts, (to) => {
           // 스피드가 더 빠른 상대는 가끔 피한다
           if (Math.random() < Math.min(0.25, Math.max(0.03, 0.03 + (S[j].speed - me.speed) / 300))) {
             const d = teamOf(j) ? 1 : -1
