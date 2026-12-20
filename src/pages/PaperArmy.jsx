@@ -185,10 +185,10 @@ function localGuess(src) {
   const st = (k) => 55 + ((seed * k) % 36)
   const adj = pick(['용감한', '씩씩한', '날쌘', '든든한', '반짝이는', '늠름한'])
   return {
-    name: `${adj} ${element} 용사`, intro: '색종이에서 태어난 새 용사예요.', element,
+    name: `${adj} ${element} 용사`, intro: '사진에서 태어난 새 용사예요.', element,
     energy: st(7), power: st(11), skill: st(13),
-    energyReason: '종이가 단단하게 접혀 있어요.', powerReason: '색이 또렷해서 힘이 느껴져요.',
-    skillReason: '접은 선이 반듯해요.', elementReason: `작품 색이 ${element} 속성과 닮았어요.`,
+    energyReason: '단단하고 튼튼해 보여요.', powerReason: '색이 또렷해서 힘이 느껴져요.',
+    skillReason: '모양이 또렷하고 멋져요.', elementReason: `색이 ${element} 속성과 닮았어요.`,
     ultimate: `${element}의 대폭풍`, box: [0, 0, 1000, 1000],
   }
 }
@@ -747,7 +747,7 @@ function Battle({ teams, onExit, onWin, onRematch }) {
 }
 
 // ── 메인 ──────────────────────────────────────────────
-const MAKING_LINES = ['종이 결을 살펴보는 중…', '접은 선을 세어 보는 중…', '숨은 힘을 재는 중…', '어울리는 속성을 찾는 중…', '멋진 이름을 짓는 중…']
+const MAKING_LINES = ['요리조리 살펴보는 중…', '모양과 색을 재는 중…', '숨은 힘을 재는 중…', '어울리는 속성을 찾는 중…', '멋진 이름을 짓는 중…']
 
 function PaperArmy() {
   const [mine, setMine] = useState(loadMine)
@@ -852,7 +852,7 @@ function PaperArmy() {
       {screen === 'camp' && (
         <main className="pa-camp">
           <section className="pa-hero">
-            <p>색종이로 만든 작품을 사진으로 찍으면<br /><b>전투 병사</b>로 변신해요!</p>
+            <p>색종이 작품, 인형, 말랑이, 장난감을 사진으로 찍으면<br /><b>전투 병사</b>로 변신해요!</p>
             {full ? <p className="pa-warn">병영이 꽉 찼어요 (최대 {MAX_MINE}명). 병사를 내보내면 새로 만들 수 있어요.</p> : (
               <div className="pa-hero-btns">
                 <label className="pa-btn pa-btn-main">📸 사진 찍기
@@ -863,7 +863,7 @@ function PaperArmy() {
                 </label>
               </div>
             )}
-            <p className="pa-fine">단색 책상이나 바닥 위에 작품만 놓고 찍으면 더 깔끔하게 오려져요. 사진은 병사 감정을 위해 AI 서비스로 전송돼요.</p>
+            <p className="pa-fine">단색 책상이나 바닥 위에 주인공 하나만 놓고 찍으면 더 깔끔하게 오려져요. 사진은 병사 감정을 위해 AI 서비스로 전송돼요.</p>
             {error && <p className="pa-warn" role="alert">{error}</p>}
           </section>
 

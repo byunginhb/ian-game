@@ -5,7 +5,7 @@ export const games = [
       id: "paper-army",
       title: "색종이 용사단",
       emoji: "🦢",
-      description: "색종이 작품을 사진으로 찍으면 전투 병사로 변신! 둘을 골라 화려한 대결을 펼쳐요.",
+      description: "색종이 작품이나 인형·장난감을 사진으로 찍으면 전투 병사로 변신! 둘을 골라 화려한 대결을 펼쳐요.",
       color: "#ff5a5f",
       tags: ["new", "hot", "action"],
     },

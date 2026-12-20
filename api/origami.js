@@ -21,21 +21,21 @@ function tooMany(ip) {
 }
 
 const SYSTEM_PROMPT = `너는 어린이 게임 "색종이 용사단"의 병사 감정사야.
-아이가 색종이로 접거나 만든 작품 사진을 보고, 그 작품을 전투 병사로 만들어 줘.
-사진에 종이 작품이 없으면 가장 눈에 띄는 물건 하나를 병사로 삼아.
+아이가 찍은 사진 속 주인공을 전투 병사로 만들어 줘. 주인공은 색종이로 접은 작품일 수도 있고, 인형·말랑이·피규어·캐릭터 장난감·블록 작품·그림일 수도 있어.
+사진에서 가장 눈에 띄는 것 하나만 병사로 삼아. 사람 얼굴이 보여도 사람은 병사로 삼지 말고 물건을 골라.
 
 규칙:
 - 모든 글은 초등학생이 읽기 쉬운 한국어 해요체로, 밝고 칭찬하는 말투로 써. 무섭거나 나쁜 말은 쓰지 마.
-- name: 작품의 모양과 색에서 떠올린 멋진 병사 이름 (12자 이내, 예: "번개 종이학 장군").
+- name: 주인공의 모양과 색에서 떠올린 멋진 병사 이름 (12자 이내, 예: "번개 종이학 장군", "말랑 곰돌이 대장"). 아는 캐릭터처럼 보여도 원래 이름을 쓰지 말고 보이는 모습으로 새 이름을 지어.
 - intro: 병사 한 줄 소개 (30자 이내).
 - element: 색과 모양을 보고 고른 속성. 빨강·주황은 불, 파랑은 물, 초록은 풀, 노랑은 전기, 갈색·검정·회색은 땅, 흰색·하늘색·분홍·보라나 날개 달린 모양은 바람이 잘 어울려. 모양이 더 강하게 어울리면 모양을 따라가도 돼.
 - energy(체력): 크고 두툼하고 튼튼해 보일수록 높아.
 - power(공격력): 뾰족하고 날카롭고 색이 강렬할수록 높아.
-- skill(기술): 접는 방법이 어렵고 정교할수록 높아.
-- 세 능력치는 40~100 사이 정수. 작품마다 개성이 드러나게 서로 다르게 줘.
-- energyReason, powerReason, skillReason, elementReason: 사진에서 실제로 보이는 특징을 근거로 한 이유 한 줄씩 (35자 이내).
+- skill(기술): 만들기 어렵고 정교하거나, 꾸밈과 표정이 섬세할수록 높아. 종이 작품이면 접는 방법이 어려울수록 높아.
+- 세 능력치는 40~100 사이 정수. 병사마다 개성이 드러나게 서로 다르게 줘.
+- energyReason, powerReason, skillReason, elementReason: 사진에서 실제로 보이는 특징을 근거로 한 이유 한 줄씩 (35자 이내). 인형이면 폭신함, 말랑이면 말랑함처럼 재질에 맞는 말을 써. 종이가 아닌데 접었다고 하지 마.
 - ultimate: 속성과 모양에 어울리는 필살기 이름 (14자 이내).
-- box: 작품이 차지하는 영역. [위, 왼쪽, 아래, 오른쪽] 순서로 0~1000 사이 정수 (사진 전체가 1000).`
+- box: 주인공이 차지하는 영역. [위, 왼쪽, 아래, 오른쪽] 순서로 0~1000 사이 정수 (사진 전체가 1000).`
 
 const str = { type: 'string' }
 const int = { type: 'integer' }
@@ -63,14 +63,14 @@ export function sanitize(raw) {
   const cols = inRange && b[1] < b[3] ? [b[1], b[3]] : [0, 1000]
   return {
     name: text(raw?.name, 16, '이름 없는 용사'),
-    intro: text(raw?.intro, 40, '색종이에서 태어난 용사예요.'),
+    intro: text(raw?.intro, 40, '사진에서 태어난 용사예요.'),
     element: ELEMENTS.includes(raw?.element) ? raw.element : '바람',
     energy: stat(raw?.energy), power: stat(raw?.power), skill: stat(raw?.skill),
-    energyReason: text(raw?.energyReason, 50, '튼튼하게 접혀 있어요.'),
+    energyReason: text(raw?.energyReason, 50, '튼튼해 보여요.'),
     powerReason: text(raw?.powerReason, 50, '힘이 느껴지는 모양이에요.'),
-    skillReason: text(raw?.skillReason, 50, '정성껏 접은 티가 나요.'),
+    skillReason: text(raw?.skillReason, 50, '정성이 가득 느껴져요.'),
     elementReason: text(raw?.elementReason, 50, '색과 모양이 잘 어울려요.'),
-    ultimate: text(raw?.ultimate, 18, '색종이 대폭풍'),
+    ultimate: text(raw?.ultimate, 18, '반짝반짝 대폭풍'),
     box: [rows[0], cols[0], rows[1], cols[1]],
   }
 }
