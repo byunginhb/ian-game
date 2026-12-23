@@ -1,11 +1,11 @@
+import { mapUrl } from './treasureTerrain.js'
+import { localize } from './locale.js'
 import Phaser from 'phaser'
-import terrainUrl from '../assets/treasure/terrain.webp'
 import propsUrl from '../assets/treasure/props.webp'
 import heroUrl from '../assets/treasure/hero-walk-v2.webp'
 import actorsUrl from '../assets/treasure/actors.webp'
 import { MAP, WORLDS, bossZones, clampPosition, createExpedition, findWalkPath, hazardsFor, heartsFor, sceneryFor, stepExpedition, treasuresFor } from './treasureKingdom'
 import { createArtCanvas, createHazardCanvas, drawHeart, drawRelic, drawTablet } from './treasureArt'
-import { paintTerrain } from './treasureTerrain'
 import { createCombatVisuals } from './treasureCombat'
 import { gameClock } from './gameClock'
 import { advanceGait } from './treasureGait'
@@ -71,7 +71,7 @@ export function mountTreasureScene(host, worldId, bridge) {
   let scene, destroyed = false, releasePointer = () => {}
   class ExpeditionScene extends Phaser.Scene {
     preload() {
-      this.load.image('terrain', terrainUrl); this.load.image('props', propsUrl); this.load.image('hero', heroUrl); this.load.image('actors', actorsUrl)
+      this.load.image('terrain', mapUrl(world.theme)); this.load.image('props', propsUrl); this.load.image('hero', heroUrl); this.load.image('actors', actorsUrl)
       this.load.on('loaderror', () => bridge.onError?.())
     }
     create() {
@@ -82,8 +82,7 @@ export function mountTreasureScene(host, worldId, bridge) {
       this.footsteps = createFootstepVisuals(this, worldId, reducedMotion)
       for (const key of ['props', 'actors']) atlasFrames(this, key, 4, 3)
       this.heroKey = atlasFrames(this, 'hero', 4, 3, true)
-      this.textures.addCanvas('ground', paintTerrain(worldId, this.textures.get('terrain').getSourceImage()))
-      this.add.image(0, 0, 'ground').setOrigin(0).setDepth(-1000)
+      this.add.image(0, 0, 'terrain').setOrigin(0).setDisplaySize(MAP.width, MAP.height).setDepth(-1000)
       this.makeEffects(); this.buildWorld()
       this.water = this.add.graphics().setDepth(-990)
       const trails = trailsFor(worldId)
@@ -105,7 +104,7 @@ export function mountTreasureScene(host, worldId, bridge) {
         this.hitStop = reducedMotion ? 0 : .1
         if (!reducedMotion) this.cameras.main.flash(tier === 'guardian' ? 180 : 100, 242, 221, 167, false)
       } })
-      this.motes = Array.from({ length: 36 }, (_, i) => this.add.circle((i * 193 + 44) % MAP.width, (i * 109 + 80) % MAP.height, i % 3 === 0 ? 1.8 : .9, worldId === 2 ? 0xa8badb : 0xd6c89f, .4).setDepth(8000))
+      this.motes = Array.from({ length: 90 }, (_, i) => this.add.circle((i * 193 + 44) % MAP.width, (i * 109 + 80) % MAP.height, i % 3 === 0 ? 2.2 : 1.2, worldId === 2 ? 0x99faff : 0xffed83, .4).setDepth(8000))
       this.destination = this.add.ellipse(0, 0, 30, 18).setStrokeStyle(2, 0xe2d49d, .8).setDepth(8001).setVisible(false)
       this.setupPointer()
       this.resize(); bridge.ready = true; bridge.onReady()
@@ -150,13 +149,13 @@ export function mountTreasureScene(host, worldId, bridge) {
         let object, relic, glint, jumpCue, seal
         if (item.type === 'puzzle') object = this.prop(item.x, item.y + 3, 4 + worldId, 135)
         if (item.type === 'hidden') object = this.prop(item.x, item.y + 3, 8, 47)
-        if (item.type === 'explore') object = this.prop(item.x + 8, item.y + 3, 8, 33 + item.index % 3 * 3)
+        if (item.type === 'explore') object = this.add.ellipse(item.x, item.y, 36, 13, 0x085247, .4).setStrokeStyle(2, 0xfff4bd).setDepth(item.y - 1)
         if (item.type === 'jump') object = this.prop(item.x, item.y + 8, 8, 62)
-        if (item.type === 'jump') jumpCue = this.add.text(item.x, item.y - 97, '↑ 점프', { fontSize: '17px', color: '#ffe1a1', stroke: '#152c2b', strokeThickness: 5, padding: { x: 7, y: 4 } }).setOrigin(.5).setDepth(9002).setVisible(false)
+        if (item.type === 'jump') jumpCue = this.add.text(item.x, item.y - 97, localize('↑ 점프', '↑ Jump'), { fontSize: '17px', color: '#ffe1a1', stroke: '#152c2b', strokeThickness: 5, padding: { x: 7, y: 4 } }).setOrigin(.5).setDepth(9002).setVisible(false)
         if (item.type === 'friend') object = this.prop(item.x, item.y, 8 + item.contactIndex, 90, 'actors')
-        if (item.type === 'boss') { object = this.prop(item.x, item.y, item.bossRank === 2 ? 4 + worldId : item.bossRank === 1 ? (worldId + 1) % 4 : worldId, item.bossRank === 2 ? 206 : item.bossRank === 1 ? 182 : 164, item.bossRank === 2 && worldId === 0 ? 'guardian-jungle' : 'actors'); seal = this.add.text(item.x, item.y - (item.bossRank === 2 ? 225 : 195), `${item.required} · 봉인`, { fontSize: '14px', color: '#e0cfa4', stroke: '#15262d', strokeThickness: 4 }).setOrigin(.5).setDepth(9001) }
+        if (item.type === 'boss') { object = this.prop(item.x, item.y, item.bossRank === 2 ? 4 + worldId : item.bossRank === 1 ? (worldId + 1) % 4 : worldId, item.bossRank === 2 ? 206 : item.bossRank === 1 ? 182 : 164, item.bossRank === 2 && worldId === 0 ? 'guardian-jungle' : 'actors'); seal = this.add.text(item.x, item.y - (item.bossRank === 2 ? 225 : 195), localize(`${item.required} · 봉인`, `${item.required} · Seal`), { fontSize: '14px', color: '#e0cfa4', stroke: '#15262d', strokeThickness: 4 }).setOrigin(.5).setDepth(9001) }
         if (['explore', 'hidden', 'jump'].includes(item.type)) {
-          const offsetX = item.type === 'hidden' ? -25 : item.type === 'jump' ? -17 : -10
+          const offsetX = item.type === 'hidden' ? -25 : item.type === 'jump' ? -17 : 0
           const offsetY = item.type === 'jump' ? -44 : -2
           relic = this.add.image(item.x + offsetX, item.y + offsetY, 'relic').setOrigin(.5, 52 / 64).setDepth(item.y - 2).setScale(.88).setRotation((item.index % 3 - 1) * .13)
           glint = this.add.image(item.x + offsetX, item.y + offsetY - 17, 'glint').setOrigin(.5, .4).setDepth(item.y + 4).setVisible(false)
@@ -165,7 +164,7 @@ export function mountTreasureScene(host, worldId, bridge) {
         if (item.type === 'friend') for (const target of item.targets) {
           const sprite = this.add.image(target.x, target.y - 5, 'tablet').setOrigin(.5, 1).setScale(.9).setDepth(target.y + 1).setVisible(false)
           const glow = this.add.image(target.x, target.y - 15, 'glow').setScale(.32).setBlendMode(Phaser.BlendModes.ADD).setVisible(false)
-          const label = this.add.text(target.x, target.y - 57, `${item.targets.indexOf(target) + 1} · 조사`, { fontSize: '12px', color: '#c8eadb', stroke: '#14352d', strokeThickness: 4 }).setOrigin(.5).setDepth(9001).setVisible(false)
+          const label = this.add.text(target.x, target.y - 57, localize(`${item.targets.indexOf(target) + 1} · 조사`, `${item.targets.indexOf(target) + 1} · Inspect`), { fontSize: '12px', color: '#c8eadb', stroke: '#14352d', strokeThickness: 4 }).setOrigin(.5).setDepth(9001).setVisible(false)
           this.questViews.set(target.id, { sprite, glow, label, questId: item.id })
         }
       }
@@ -237,7 +236,7 @@ export function mountTreasureScene(host, worldId, bridge) {
       this.footsteps.update(fxDelta)
       if (advanced) { bridge.input.cancelShot = false; bridge.input.primaryTap = false }
       if (this.previousBoss && !this.simulation.boss) bridge.setInput('jump', false)
-      if (this.previousBoss !== this.simulation.boss?.id) this.game.canvas.setAttribute('aria-label', this.simulation.boss ? `${world.name} 수호자 전투. 스페이스를 짧게 눌러 자동 조준 미사일, 길게 눌러 필살기, 시프트 회피.` : `${world.name} 탐사 지도. 터치·드래그 이동, 스페이스 점프, 시프트 회피, E 조사.`)
+      if (this.previousBoss !== this.simulation.boss?.id) this.game.canvas.setAttribute('aria-label', this.simulation.boss ? localize(`${world.name} 수호자 전투. 스페이스를 짧게 눌러 자동 조준 미사일, 길게 눌러 필살기, 시프트 회피.`, `${world.name} guardian battle. Tap Space to fire, hold for a super shot, Shift to dodge.`) : localize(`${world.name} 탐사 지도. 터치·드래그 이동, 스페이스 점프, 시프트 회피, E 조사.`, `${world.name} map. Tap or drag to move, Space to jump, Shift to dodge, E to inspect.`))
       this.previousBoss = this.simulation.boss?.id
       for (const event of result.events) {
         this.combat.event(event)
@@ -272,13 +271,17 @@ export function mountTreasureScene(host, worldId, bridge) {
           const proximity = Math.max(0, 1 - distance / 200)
           const scanned = scan > 0 && distance < 210
           const known = item.type !== 'hidden' || bridge.progress.revealed.includes(item.id)
-          relic.setVisible(!found).setAlpha(scanned ? .98 : (known ? .61 : .41) + proximity * .23)
-          relic.setTint(scanned ? 0xe5dcc0 : 0xb8c0ad)
+          const lit = known || scanned
+          const lift = lit ? 30 + (reducedMotion ? 0 : Math.sin(time * 2.7 + item.index) * 4) : 0
+          relic.setVisible(!found).setAlpha(lit ? 1 : .35 + proximity * .23)
+          relic.setY(item.y - (item.type === 'jump' ? 44 : 2) - lift).setDepth(item.y + 9)
+          relic.setTint(lit ? 0xffffff : 0x809680)
           const phase = (time + item.index * .73) % 4.8
           const glimmer = scanned ? .65 : !reducedMotion && distance < 185 && phase < .65 ? Math.sin(phase / .65 * Math.PI) * .58 : 0
-          glint.setVisible(!found && glimmer > 0).setAlpha(glimmer)
+          glint.setVisible(!found && lit).setY(relic.y - 22).setAlpha(.6 + glimmer * .6).setScale(1.4 + glimmer)
         }
         if (object) object.setAlpha(1)
+        if (item.type === 'explore') object.setVisible(!found)
         if (object && item.type === 'boss') {
           const scale = object.getData('baseScale')
           if (boss?.id === item.id && boss.phase === 'defeated') {
@@ -313,7 +316,7 @@ export function mountTreasureScene(host, worldId, bridge) {
       this.combat.update(this.simulation, fxDelta)
       this.scanRing.clear()
       if (scan > 1.8) { this.scanRing.lineStyle(2, 0xbcd7cc, (scan - 1.8) / .7 * .55).strokeEllipse(player.x, player.y, (2.5 - scan) / .7 * 420, (2.5 - scan) / .7 * 300) }
-      if (!reducedMotion) this.motes.forEach((mote, i) => { mote.x = ((i * 193 + time * (i % 2 ? 5 : -3)) % MAP.width + MAP.width) % MAP.width; mote.y = (i * 109 + 80 + Math.sin(time * .35 + i) * 18) % MAP.height; mote.alpha = .15 + Math.sin(time + i) ** 2 * .35 })
+      if (!reducedMotion) this.motes.forEach((mote, i) => { mote.x = ((i * 193 + time * (i % 2 ? 5 : -3)) % MAP.width + MAP.width) % MAP.width; mote.y = (i * 109 + 80 + Math.sin(time * .35 + i) * 18) % MAP.height; mote.alpha = .14 + Math.sin(time + i) ** 2 * .77 })
       this.updateParticles(fxDelta)
       this.impact = Math.max(0, this.impact - fxDelta * 2.7)
       const fit = boss ? Math.min(this.baseZoom, (this.scale.width - 45) / (Math.abs(player.x - boss.x) + 185), (this.scale.height - 215) / (Math.abs(player.y - boss.y) + 230)) : this.baseZoom
@@ -366,7 +369,7 @@ export function mountTreasureScene(host, worldId, bridge) {
           floor.lineStyle(1, colors[2], (active ? .9 : .4) * (1 - age)); floor.strokeEllipse(x + Math.cos(angle) * rx * radius, y + Math.sin(angle) * ry * radius, 3 + age * 13, 2 + age * 6)
         }
         if (!boss && (active || warning)) { floor.lineStyle(warning ? 3 : 5, warning ? 0xefb95f : 0xe48c5f, reducedMotion ? .8 : .5 + Math.sin(time * 6) ** 2 * .5); floor.strokeEllipse(x, y, rx * 2 + 8, ry * 2 + 8) }
-        this.hazardViews[index].setPosition(x, y - ry - 15).setText(`⚠ ${hazard.kind}${boss ? ' · 비활성' : active ? ' · 위험' : warning ? ' · 곧 분출' : ''}`)
+        this.hazardViews[index].setPosition(x, y - ry - 15).setText(`⚠ ${hazard.kind}${boss ? localize(' · 비활성', ' · Safe') : active ? localize(' · 위험', ' · Danger') : warning ? localize(' · 곧 분출', ' · Soon') : ''}`)
       })
     }
     burst(x, y, tier) {
@@ -401,7 +404,7 @@ export function mountTreasureScene(host, worldId, bridge) {
       })
     }
   }
-  const game = new Phaser.Game({ type: Phaser.AUTO, parent: host, width: host.clientWidth, height: host.clientHeight, backgroundColor: '#14232b', scene: ExpeditionScene, antialias: true, banner: false, audio: { noAudio: true }, input: { keyboard: false, touch: { capture: false } }, fps: { target: 60 }, callbacks: { postBoot: () => game.canvas.setAttribute('aria-label', `${world.name} 탐사 지도. 터치한 곳으로 이동, 길게 누르거나 드래그해 연속 이동. 방향키 이동, 스페이스 점프, 시프트 회피, E 조사.`) } })
+  const game = new Phaser.Game({ type: Phaser.AUTO, parent: host, width: host.clientWidth, height: host.clientHeight, backgroundColor: '#14232b', scene: ExpeditionScene, antialias: true, banner: false, audio: { noAudio: true }, input: { keyboard: false, touch: { capture: false } }, fps: { target: 60 }, callbacks: { postBoot: () => game.canvas.setAttribute('aria-label', localize(`${world.name} 탐사 지도. 터치한 곳으로 이동, 길게 누르거나 드래그해 연속 이동. 방향키 이동, 스페이스 점프, 시프트 회피, E 조사.`, `${world.name} map. Tap to move, hold or drag to keep moving. Arrow keys move, Space jumps, Shift dodges, E inspects.`)) } })
   const observer = new ResizeObserver(() => scene?.resize()); observer.observe(host)
   return { checkpoint() { if (scene) scene.pointer = null; const player = scene?.simulation?.player; if (player) bridge.onEvent({ type: 'position', position: { x: player.x, y: player.y } }) }, destroy() { destroyed = true; releasePointer(); observer.disconnect(); bridge.resetInput(); bridge.setHandlers({ celebrate: null }); bridge.ready = false; game.destroy(true) } }
 }

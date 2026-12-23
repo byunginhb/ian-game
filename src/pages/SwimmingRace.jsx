@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -9,17 +10,17 @@ const FINISH = 100
 const HUD_UPDATE_INTERVAL = 100
 const FINISH_HOLD_MS = 700
 const ROUND_INFO = [
-  { label: '예선', level: 'ROUND 1' },
-  { label: '준결승', level: 'ROUND 2' },
-  { label: '결승', level: 'FINAL' },
+  { label: localize('예선', 'Heats'), level: 'ROUND 1' },
+  { label: localize('준결승', 'Semifinal'), level: 'ROUND 2' },
+  { label: localize('결승', 'Final'), level: 'FINAL' },
 ]
 
 const PLAYER_TYPES = {
   child: {
-    label: '어린이',
+    label: localize('어린이', 'Kids'),
     shortLabel: 'KIDS',
     icon: '🐬',
-    description: '빠른 가속 · 실수 회복 쉬움',
+    description: localize('빠른 가속 · 실수 회복 쉬움', 'Quick starts · Easy recovery'),
     aiSpeeds: [5.4, 6.2, 7.0],
     aiVariance: 0.9,
     acceleration: 1.22,
@@ -34,10 +35,10 @@ const PLAYER_TYPES = {
     boostDuration: 2100,
   },
   adult: {
-    label: '어른',
+    label: localize('어른', 'Adults'),
     shortLabel: 'PRO',
     icon: '🦈',
-    description: '최강 AI · 실수 감속 매우 큼',
+    description: localize('최강 AI · 실수 감속 매우 큼', 'Faster rivals · Bigger penalties'),
     aiSpeeds: [8.0, 9.1, 10.2],
     aiVariance: 1.25,
     acceleration: 0.82,
@@ -54,12 +55,12 @@ const PLAYER_TYPES = {
 }
 
 const SWIMMERS = [
-  { id: 'coral', name: '코랄', color: '#fb7185', cap: '#ef4444', lane: 1 },
-  { id: 'wave', name: '웨이브', color: '#60a5fa', cap: '#1d4ed8', lane: 2 },
+  { id: 'coral', name: localize('코랄', 'Coral'), color: '#fb7185', cap: '#ef4444', lane: 1 },
+  { id: 'wave', name: localize('웨이브', 'Wave'), color: '#60a5fa', cap: '#1d4ed8', lane: 2 },
   { id: 'ian', name: 'IAN', color: '#facc15', cap: '#fff7a8', lane: 3, player: true },
-  { id: 'turtle', name: '터틀', color: '#4ade80', cap: '#16a34a', lane: 4 },
-  { id: 'shark', name: '샤크', color: '#a78bfa', cap: '#7c3aed', lane: 5 },
-  { id: 'rocket', name: '로켓', color: '#fb923c', cap: '#ea580c', lane: 6 },
+  { id: 'turtle', name: localize('터틀', 'Turtle'), color: '#4ade80', cap: '#16a34a', lane: 4 },
+  { id: 'shark', name: localize('샤크', 'Shark'), color: '#a78bfa', cap: '#7c3aed', lane: 5 },
+  { id: 'rocket', name: localize('로켓', 'Rocket'), color: '#fb923c', cap: '#ea580c', lane: 6 },
 ]
 
 const AI_VARIANCE = [-0.28, 0.02, 0, 0.2, 0.38, 0.52]
@@ -81,7 +82,7 @@ function makeRacers() {
 }
 
 function ordinal(rank) {
-  return `${rank}위`
+  return localize(`${rank}위`, `#${rank}`)
 }
 
 function SwimmingRace() {
@@ -328,7 +329,7 @@ function SwimmingRace() {
       speedRef.current *= difficulty.mistakeMultiplier
       streakRef.current = 0
       setSpeed(speedRef.current)
-      showFeedback('miss', '같은 팔! 속도 DOWN')
+      showFeedback('miss', localize('같은 팔! 속도 DOWN', 'Same arm! Speed DOWN'))
       return
     }
 
@@ -406,25 +407,25 @@ function SwimmingRace() {
     <main ref={containerRef} className={`swim-container${phase === 'racing' ? ' is-racing' : ''}${boosting ? ' is-boosting' : ''}${playerType ? ` is-${playerType}` : ''}`}>
       <div className="swim-shell">
         <header className="swim-topbar">
-          <Link to="/" className="swim-back" aria-label="게임 목록으로 돌아가기">← 게임 목록</Link>
+          <Link to="/" className="swim-back" aria-label={localize("게임 목록으로 돌아가기", "Back to games")}>{localize('← 게임 목록', '← Games')}</Link>
           <div className="swim-title-lockup">
             <span className="swim-title-kicker">IAN AQUATICS</span>
-            <h1>이겨야해. <em>어푸어푸</em></h1>
+            <h1>{localize('이겨야해.', 'Swim')} <em>{localize('어푸어푸', 'Sprint')}</em></h1>
           </div>
-          <div className="swim-trophy" title="결승 우승 횟수">
+          <div className="swim-trophy" title={localize("결승 우승 횟수", "Final wins")}>
             <span>🏆</span>
             <strong>{championCount}</strong>
           </div>
         </header>
 
-        <section className="swim-scoreboard" aria-label="경기 현황">
+        <section className="swim-scoreboard" aria-label={localize("경기 현황", "Race status")}>
           <div className="swim-round-block">
             <small>ROUND {round}/3</small>
             <strong>{roundInfo.label}</strong>
           </div>
           <div
             className="swim-difficulty"
-            aria-label={playerType ? `${difficulty.label} 난이도 ${roundInfo.level}` : `선수 선택 ${roundInfo.level}`}
+            aria-label={playerType ? localize(`${difficulty.label} 난이도 ${roundInfo.level}`, `${difficulty.label} Difficulty ${roundInfo.level}`) : localize(`선수 선택 ${roundInfo.level}`, `Pick a swimmer ${roundInfo.level}`)}
           >
             {ROUND_INFO.map((info, index) => (
               <span key={info.level} className={index < round ? 'is-on' : ''} />
@@ -432,11 +433,11 @@ function SwimmingRace() {
             <b>{playerType ? difficulty.shortLabel : 'PICK'} · {roundInfo.level}</b>
           </div>
           <div className="swim-live-stat">
-            <small>현재 순위</small>
+            <small>{localize('현재 순위', 'Rank')}</small>
             <strong>{phase === 'racing' || phase === 'touching' || phase === 'finished' ? ordinal(liveRank) : '—'}</strong>
           </div>
           <div className="swim-live-stat swim-speed-stat">
-            <small>속도</small>
+            <small>{localize('속도', 'Speed')}</small>
             <strong>{Math.round(speed * 4.2)}<i> km/h</i></strong>
           </div>
         </section>
@@ -482,9 +483,9 @@ function SwimmingRace() {
           {phase === 'menu' && (
             <div className="swim-overlay swim-menu">
               <div className="swim-menu-badge">6 LANES · 50 METERS</div>
-              <h2>물살을 가르고<br /><span>제일 먼저 터치!</span></h2>
-              <p>누가 수영할까요? 선수에 따라 속도와 페널티가 크게 달라져요.</p>
-              <div className="swim-player-types" aria-label="선수 난이도 선택">
+              <h2>{localize('물살을 가르고', 'Cut through the water')}<br /><span>{localize('제일 먼저 터치!', 'and touch first!')}</span></h2>
+              <p>{localize('누가 수영할까요? 선수에 따라 속도와 페널티가 크게 달라져요.', 'Choose a swimmer. Each has different speeds and penalties.')}</p>
+              <div className="swim-player-types" aria-label={localize("선수 난이도 선택", "Choose difficulty")}>
                 {Object.entries(PLAYER_TYPES).map(([type, config]) => (
                   <button
                     key={type}
@@ -496,22 +497,22 @@ function SwimmingRace() {
                     <span>{config.icon}</span>
                     <strong>{config.label}</strong>
                     <small>{config.description}</small>
-                    {type === 'child' && <i>추천</i>}
+                    {type === 'child' && <i>{localize('추천', 'Top pick')}</i>}
                   </button>
                 ))}
               </div>
               <div className="swim-howto">
-                <div><kbd>←</kbd><kbd>→</kbd><span>번갈아 수영</span></div>
-                <div><kbd className="space-key">SPACE</kbd><span>부스터 발사</span></div>
+                <div><kbd>←</kbd><kbd>→</kbd><span>{localize('번갈아 수영', 'Alternate arms')}</span></div>
+                <div><kbd className="space-key">SPACE</kbd><span>{localize('부스터 발사', 'Boost')}</span></div>
               </div>
-              <div className="swim-warning">같은 방향을 두 번 누르면 속도가 느려져요!</div>
+              <div className="swim-warning">{localize('같은 방향을 두 번 누르면 속도가 느려져요!', 'Using the same arm twice slows you down!')}</div>
               <button
                 type="button"
                 className="swim-primary"
                 onClick={() => startRound(1)}
                 disabled={!playerType}
               >
-                {playerType ? `${difficulty.label} 경기 시작` : '선수를 골라주세요'}
+                {playerType ? localize(`${difficulty.label} 경기 시작`, `Start race · ${difficulty.label}`) : localize('선수를 골라주세요', 'Pick a swimmer')}
               </button>
             </div>
           )}
@@ -519,7 +520,7 @@ function SwimmingRace() {
           {phase === 'countdown' && (
             <div className="swim-overlay swim-countdown" aria-live="assertive">
               <small>TAKE YOUR MARKS</small>
-              <strong key={countdown}>{countdown || '출발!'}</strong>
+              <strong key={countdown}>{countdown || localize('출발!', 'Go!')}</strong>
             </div>
           )}
 
@@ -528,8 +529,8 @@ function SwimmingRace() {
               <div className={`swim-result-medal rank-${result.rank}`}>
                 {result.isChampion ? '🏆' : result.won ? '🥇' : result.rank === 2 ? '🥈' : '🏊'}
               </div>
-              <small>{result.isChampion ? 'IAN AQUATICS CHAMPION' : `${roundInfo.label} 결과`}</small>
-              <h2>{result.isChampion ? '완벽한 우승!' : result.won ? '1위! 이겼다!' : `${result.rank}위, 다시 가자!`}</h2>
+              <small>{result.isChampion ? 'IAN AQUATICS CHAMPION' : localize(`${roundInfo.label} 결과`, `${roundInfo.label} results`)}</small>
+              <h2>{result.isChampion ? localize('완벽한 우승!', 'Perfect victory!') : result.won ? localize('1위! 이겼다!', '1st! You win!') : localize(`${result.rank}위, 다시 가자!`, `#${result.rank} · Try again!`)}</h2>
               <div className="swim-podium">
                 {result.ranked.slice(0, 3).map((racer, index) => (
                   <span key={racer.id} className={racer.player ? 'is-you' : ''}>
@@ -538,7 +539,7 @@ function SwimmingRace() {
                 ))}
               </div>
               <button type="button" className="swim-primary" onClick={continueGame}>
-                {result.isChampion ? '처음부터 다시' : result.won ? '다음 경기' : '같은 경기 재도전'}
+                {result.isChampion ? localize('처음부터 다시', 'Start over') : result.won ? localize('다음 경기', 'Next race') : localize('같은 경기 재도전', 'Retry')}
               </button>
             </div>
           )}
@@ -550,7 +551,7 @@ function SwimmingRace() {
           )}
         </section>
 
-        <section className="swim-controls" aria-label="수영 조작 버튼">
+        <section className="swim-controls" aria-label={localize("수영 조작 버튼", "Swim controls")}>
           <button
             type="button"
             className={`swim-stroke-button is-left${lastStroke === 'left' ? ' is-last' : ''}`}
@@ -558,7 +559,7 @@ function SwimmingRace() {
             onClick={(event) => { if (event.detail === 0) stroke('left') }}
             disabled={phase !== 'racing'}
           >
-            <span>←</span><b>왼팔</b><small>LEFT</small>
+            <span>←</span><b>{localize('왼팔', 'Left arm')}</b><small>LEFT</small>
           </button>
 
           <button
@@ -568,7 +569,7 @@ function SwimmingRace() {
             onClick={(event) => { if (event.detail === 0) triggerBoost() }}
             disabled={phase !== 'racing' || boosts <= 0}
           >
-            <span>⚡</span><b>부스터</b><small>SPACE</small>
+            <span>⚡</span><b>{localize('부스터', 'Boost')}</b><small>SPACE</small>
           </button>
 
           <button
@@ -578,7 +579,7 @@ function SwimmingRace() {
             onClick={(event) => { if (event.detail === 0) stroke('right') }}
             disabled={phase !== 'racing'}
           >
-            <span>→</span><b>오른팔</b><small>RIGHT</small>
+            <span>→</span><b>{localize('오른팔', 'Right arm')}</b><small>RIGHT</small>
           </button>
         </section>
       </div>

@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { useEffect, useRef, useState } from 'react'
 import { gameClock } from '../lib/gameClock'
 import { SKINS, STAGE_COUNT, TRACK_HALF, WORLDS, buySkin, createRun, createStage, readProgress, recordResult, saveProgress, stepRun, unlockedStage } from '../lib/numberSquad'
@@ -22,10 +23,10 @@ function supportsWebGL() {
 }
 
 function popFor(event, row) {
-  if (event.type === 'gate') return { text: `${event.label}  →  ${event.after}명`, tone: event.good ? 'good' : 'bad' }
-  if (event.type === 'quiz') return event.good ? { text: `정답!  +${row.bonus}`, tone: 'good' } : { text: `${event.prompt} = ${event.answer}`, tone: 'bad' }
-  if (event.type === 'enemy') return { text: `그림자 군단  −${event.before - event.after}`, tone: 'bad' }
-  if (event.type === 'hazard' && event.hit) return { text: `쿵!  −${event.before - event.after}`, tone: 'bad' }
+  if (event.type === 'gate') return { text: localize(`${event.label}  →  ${event.after}명`, `${event.label}  →  ${event.after}`), tone: event.good ? 'good' : 'bad' }
+  if (event.type === 'quiz') return event.good ? { text: localize(`정답!  +${row.bonus}`, `Correct!  +${row.bonus}`), tone: 'good' } : { text: `${event.prompt} = ${event.answer}`, tone: 'bad' }
+  if (event.type === 'enemy') return { text: localize(`그림자 군단  −${event.before - event.after}`, `Shadow army  −${event.before - event.after}`), tone: 'bad' }
+  if (event.type === 'hazard' && event.hit) return { text: localize(`쿵!  −${event.before - event.after}`, `Boom!  −${event.before - event.after}`), tone: 'bad' }
   return null
 }
 
@@ -192,43 +193,43 @@ export default function NumberSquad() {
   return (
     <div className="ns-container" style={{ '--ns-world': WORLD_COLORS[Math.floor(((screen === 'menu' ? unlocked : stageNum) - 1) / 5)] }}>
       <div ref={hostRef} className="ns-stage-host" />
-      {!webgl && <p className="ns-unsupported" role="alert">이 기기에서는 3D 화면을 켤 수 없어요. 다른 브라우저에서 다시 열어 주세요.</p>}
+      {!webgl && <p className="ns-unsupported" role="alert">{localize('이 기기에서는 3D 화면을 켤 수 없어요. 다른 브라우저에서 다시 열어 주세요.', '3D is unavailable on this device. Try another browser.')}</p>}
 
       {screen === 'menu' && webgl && (
         <div className="ns-menu">
           <div className="ns-menu-inner">
             <header className="ns-title">
-              <span className="ns-title-tag">3D 수학 러너</span>
-              <h1>숫자 특공대</h1>
-              <p>더 좋은 숫자 문을 골라 꼬마 로봇을 모으고, 보스를 물리쳐요!</p>
+              <span className="ns-title-tag">{localize('3D 수학 러너', '3D Math Runner')}</span>
+              <h1>{localize('숫자 특공대', 'Number Squad')}</h1>
+              <p>{localize('더 좋은 숫자 문을 골라 꼬마 로봇을 모으고, 보스를 물리쳐요!', 'Pick the best gates, gather robots and beat the boss!')}</p>
               <div className="ns-wallet">
                 <span><Coin /> {progress.coins}</span>
                 <span><Star on /> {totalStars} / {STAGE_COUNT * 3}</span>
               </div>
               <div className="ns-options">
-                <div className="ns-segment" role="group" aria-label="난이도">
-                  <button aria-pressed={progress.easy} onClick={() => commit({ ...progress, easy: true })}>쉬움<small>천천히 생각해요</small></button>
-                  <button aria-pressed={!progress.easy} onClick={() => commit({ ...progress, easy: false })}>도전<small>빠르고 강한 보스</small></button>
+                <div className="ns-segment" role="group" aria-label={localize("난이도", "Difficulty")}>
+                  <button aria-pressed={progress.easy} onClick={() => commit({ ...progress, easy: true })}>{localize('쉬움', 'Easy')}<small>{localize('천천히 생각해요', 'Take your time')}</small></button>
+                  <button aria-pressed={!progress.easy} onClick={() => commit({ ...progress, easy: false })}>{localize('도전', 'Hard')}<small>{localize('빠르고 강한 보스', 'Faster bosses')}</small></button>
                 </div>
-                <button className="ns-sound" aria-pressed={progress.sound} onClick={() => { audioRef.current?.setEnabled(!progress.sound); commit({ ...progress, sound: !progress.sound }) }}>소리 {progress.sound ? '켜짐' : '꺼짐'}</button>
+                <button className="ns-sound" aria-pressed={progress.sound} onClick={() => { audioRef.current?.setEnabled(!progress.sound); commit({ ...progress, sound: !progress.sound }) }}>{localize('소리', 'Sound')} {progress.sound ? localize('켜짐', 'On') : localize('꺼짐', 'Off')}</button>
               </div>
               <ol className="ns-howto">
-                <li><b>+</b> <b>×</b> 파란 문은 늘어나고 <i>−</i> <i>÷</i> 빨간 문은 줄어요</li>
-                <li>보라색 퀴즈 문은 정답을 통과하면 보너스!</li>
-                <li>좌우 드래그 또는 방향키로 움직여요</li>
-                <li>브레이크를 꾹 누르면 천천히 달리며 계산할 수 있어요</li>
+                <li><b>+</b> <b>×</b> {localize('파란 문은 늘어나고', 'Blue adds robots')} <i>−</i> <i>÷</i> {localize('빨간 문은 줄어요', 'Red takes them away')}</li>
+                <li>{localize('보라색 퀴즈 문은 정답을 통과하면 보너스!', 'Choose the right purple gate for a bonus!')}</li>
+                <li>{localize('좌우 드래그 또는 방향키로 움직여요', 'Drag or use the arrow keys to steer')}</li>
+                <li>{localize('브레이크를 꾹 누르면 천천히 달리며 계산할 수 있어요', 'Hold Brake for more time to think')}</li>
               </ol>
             </header>
 
-            <section className="ns-worlds" aria-label="스테이지 선택">
+            <section className="ns-worlds" aria-label={localize("스테이지 선택", "Choose a stage")}>
               {WORLDS.map((item, w) => (
                 <div key={item.id} className="ns-world" style={{ '--ns-accent': WORLD_COLORS[w] }}>
-                  <h2>{item.name}<small>보스 · {item.boss}</small></h2>
+                  <h2>{item.name}<small>{localize('보스 ·', 'Boss ·')} {item.boss}</small></h2>
                   <div className="ns-stage-row">
                     {[1, 2, 3, 4, 5].map((n) => {
                       const number = w * 5 + n, locked = number > unlocked
                       return (
-                        <button key={number} className={`ns-stage${number === unlocked ? ' is-next' : ''}`} disabled={locked} aria-label={locked ? `${number}탄 잠김` : `${number}탄 출동`} onClick={() => startStage(number)}>
+                        <button key={number} className={`ns-stage${number === unlocked ? ' is-next' : ''}`} disabled={locked} aria-label={locked ? localize(`${number}탄 잠김`, `Stage ${number} locked`) : localize(`${number}탄 출동`, `Start stage ${number}`)} onClick={() => startStage(number)}>
                           {locked ? <Lock /> : <strong>{number}</strong>}
                           <span className="ns-stage-stars">{[1, 2, 3].map((i) => <Star key={i} on={progress.stars[number - 1] >= i} />)}</span>
                         </button>
@@ -237,7 +238,7 @@ export default function NumberSquad() {
                   </div>
                 </div>
               ))}
-              <div className="ns-skins" role="group" aria-label="특공대 꾸미기">
+              <div className="ns-skins" role="group" aria-label={localize("특공대 꾸미기", "Customize squad")}>
                 {SKINS.map((item) => {
                   const owned = progress.skins.includes(item.id), active = progress.skin === item.id
                   return (
@@ -245,7 +246,7 @@ export default function NumberSquad() {
                       onClick={() => { audioRef.current?.unlock(); audioRef.current?.play(owned ? 'tap' : 'buy'); commit(buySkin(progress, item.id)) }}>
                       <span className="ns-skin-dot" style={{ background: `linear-gradient(135deg, ${item.suit} 50%, ${item.robot} 50%)` }} />
                       <span>{item.name}</span>
-                      <small>{owned ? (active ? '사용 중' : '보유') : <><Coin /> {item.cost}</>}</small>
+                      <small>{owned ? (active ? localize('사용 중', 'Active') : localize('보유', 'Owned')) : <><Coin /> {item.cost}</>}</small>
                     </button>
                   )
                 })}
@@ -259,13 +260,13 @@ export default function NumberSquad() {
         <div className="ns-play" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
           <div className="ns-hud" hidden={screen === 'result'}>
             <div className="ns-hud-top">
-              <span className="ns-chip ns-chip-stage">{world.name} {stageNum}탄</span>
+              <span className="ns-chip ns-chip-stage">{world.name} {stageNum}{localize('탄', '')}</span>
               <span className="ns-progress" aria-hidden="true"><i ref={barRef} /></span>
               <span className="ns-chip"><Coin /> {hud.coins}</span>
             </div>
             <div className="ns-hud-row">
-              <span className="ns-chip ns-chip-count" aria-label={`특공대 ${hud.count}명`}>특공대 <b>{hud.count}</b>명</span>
-              {hud.combo >= 2 && <span key={hud.combo} className={`ns-chip ns-combo${hud.fever ? ' is-fever' : ''}`}>{hud.fever ? '피버! 코인 2배' : '콤보'} ×{hud.combo}</span>}
+              <span className="ns-chip ns-chip-count" aria-label={localize(`특공대 ${hud.count}명`, `Squad ${hud.count}`)}>{localize('특공대', 'Squad')} <b>{hud.count}</b>{localize('명', '')}</span>
+              {hud.combo >= 2 && <span key={hud.combo} className={`ns-chip ns-combo${hud.fever ? ' is-fever' : ''}`}>{hud.fever ? localize('피버! 코인 2배', 'Fever! Double coins') : localize('콤보', 'Combo')} ×{hud.combo}</span>}
             </div>
             {boss && (
               <div className="ns-boss" role="status">
@@ -274,12 +275,12 @@ export default function NumberSquad() {
                 <b ref={bossHpRef}>{boss.hp}</b>
               </div>
             )}
-            {quiz && !boss && <div key={quiz.prompt + quiz.answer} className="ns-quiz" role="status"><small>{quiz.kind === 'math' ? '정답 문으로!' : quiz.kind === 'english' ? '영어 숫자는?' : '한자 숫자는?'}</small><strong>{quiz.prompt}{quiz.kind === 'math' ? ' = ?' : ''}</strong></div>}
-            {stageNum === 1 && screen === 'play' && !boss && <p className="ns-tip">좌우로 움직여 <b>더 큰 숫자 문</b>을 골라요. 헷갈리면 <b>브레이크</b>!</p>}
+            {quiz && !boss && <div key={quiz.prompt + quiz.answer} className="ns-quiz" role="status"><small>{quiz.kind === 'math' ? localize('정답 문으로!', 'Find the answer!') : quiz.kind === 'english' ? localize('영어 숫자는?', 'Which number?') : localize('한자 숫자는?', 'Which numeral?')}</small><strong>{quiz.prompt}{quiz.kind === 'math' ? ' = ?' : ''}</strong></div>}
+            {stageNum === 1 && screen === 'play' && !boss && <p className="ns-tip">{localize('좌우로 움직여', 'Aim for the')} <b>{localize('더 큰 숫자 문', 'bigger number')}</b>{localize('을 골라요. 헷갈리면', '. Need time? Hold')} <b>{localize('브레이크', 'Brake')}</b>!</p>}
             {pop && screen === 'play' && <div key={pop.id} className={`ns-pop is-${pop.tone}`}>{pop.text}</div>}
           </div>
           {screen === 'play' && !boss && (
-            <button className={`ns-brake${braking ? ' is-on' : ''}`} data-game-hold-action aria-label="브레이크: 누르고 있으면 천천히 달려요" aria-pressed={braking}
+            <button className={`ns-brake${braking ? ' is-on' : ''}`} data-game-hold-action aria-label={localize("브레이크: 누르고 있으면 천천히 달려요", "Hold Brake to slow down")} aria-pressed={braking}
               onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture?.(event.pointerId); setBrake(true) }}
               onPointerMove={(event) => event.stopPropagation()}
               onPointerUp={() => setBrake(false)} onPointerCancel={() => setBrake(false)} onLostPointerCapture={() => setBrake(false)}
@@ -287,32 +288,32 @@ export default function NumberSquad() {
               onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') setBrake(false) }}
               onContextMenu={(event) => event.preventDefault()}>
               <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="12" y="6" width="24" height="34" rx="8" /><path d="M18 15h12M18 23h12M18 31h12" /></svg>
-              <span>브레이크</span>
+              <span>{localize('브레이크', 'Brake')}</span>
             </button>
           )}
-          {screen === 'play' && <button className="ns-exit" onPointerDown={(event) => event.stopPropagation()} onClick={toMenu}>탄 고르기</button>}
+          {screen === 'play' && <button className="ns-exit" onPointerDown={(event) => event.stopPropagation()} onClick={toMenu}>{localize('탄 고르기', 'Stages')}</button>}
         </div>
       )}
 
       {screen === 'result' && result && (
         <div className="ns-result" role="dialog" aria-labelledby="ns-result-title">
           <div className={`ns-result-card${result.win ? ' is-win' : ''}`}>
-            <span className="ns-title-tag">{world.name} {stageNum}탄</span>
-            <h2 id="ns-result-title">{result.win ? (result.stars === 3 ? '완벽한 승리!' : '보스 격파!') : '아쉬워요!'}</h2>
+            <span className="ns-title-tag">{world.name} {stageNum}{localize('탄', '')}</span>
+            <h2 id="ns-result-title">{result.win ? (result.stars === 3 ? localize('완벽한 승리!', 'Perfect win!') : localize('보스 격파!', 'Boss defeated!')) : localize('아쉬워요!', 'So close!')}</h2>
             <div className="ns-result-stars">{[1, 2, 3].map((i) => <Star key={i} on={result.stars >= i} />)}</div>
             <dl>
-              <div><dt>내 특공대</dt><dd>{result.count}명</dd></div>
-              <div><dt>최고 기록 가능</dt><dd>{result.best}명</dd></div>
-              <div><dt>좋은 선택</dt><dd>{result.goodPicks} / {result.picks}</dd></div>
-              <div><dt>얻은 코인</dt><dd><Coin /> +{result.coins}</dd></div>
+              <div><dt>{localize('내 특공대', 'Your squad')}</dt><dd>{result.count}{localize('명', '')}</dd></div>
+              <div><dt>{localize('최고 기록 가능', 'Best possible')}</dt><dd>{result.best}{localize('명', '')}</dd></div>
+              <div><dt>{localize('좋은 선택', 'Good picks')}</dt><dd>{result.goodPicks} / {result.picks}</dd></div>
+              <div><dt>{localize('얻은 코인', 'Coins earned')}</dt><dd><Coin /> +{result.coins}</dd></div>
             </dl>
             <p>{result.win
-              ? (result.stars === 3 ? '모든 문에서 멋진 선택을 했어요!' : `문마다 계산해 보면 ${result.best}명까지 모을 수 있어요.`)
-              : `${world.boss}의 체력은 ${result.bossHp}! 특공대를 ${result.bossHp}명 넘게 모아 보세요.`}</p>
+              ? (result.stars === 3 ? localize('모든 문에서 멋진 선택을 했어요!', 'You chose the best gate every time!') : localize(`문마다 계산해 보면 ${result.best}명까지 모을 수 있어요.`, `You could collect up to ${result.best} robots.`))
+              : localize(`${world.boss}의 체력은 ${result.bossHp}! 특공대를 ${result.bossHp}명 넘게 모아 보세요.`, `${world.boss} has ${result.bossHp} HP! Collect more than ${result.bossHp} robots.`)}</p>
             <div className="ns-result-actions">
-              {result.win && stageNum < STAGE_COUNT && <button className="ns-primary" onClick={() => startStage(stageNum + 1)}>다음 탄</button>}
-              <button className={result.win ? '' : 'ns-primary'} onClick={() => startStage(stageNum)}>다시 도전</button>
-              <button onClick={toMenu}>탄 고르기</button>
+              {result.win && stageNum < STAGE_COUNT && <button className="ns-primary" onClick={() => startStage(stageNum + 1)}>{localize('다음 탄', 'Next stage')}</button>}
+              <button className={result.win ? '' : 'ns-primary'} onClick={() => startStage(stageNum)}>{localize('다시 도전', 'Try again')}</button>
+              <button onClick={toMenu}>{localize('탄 고르기', 'Stages')}</button>
             </div>
           </div>
         </div>

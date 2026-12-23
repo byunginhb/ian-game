@@ -1,3 +1,4 @@
+import { localize } from './locale.js'
 /** 숫자 특공대: 렌더러와 분리된 순수 게임 규칙 (스테이지 생성, 진행, 저장). */
 export const STAGE_COUNT = 20
 export const MAX_COUNT = 999
@@ -8,19 +9,19 @@ export const SAVE_KEY = 'ian-number-squad-v1'
 const LEADER_LIMIT = TRACK_HALF - 0.8
 
 export const WORLDS = [
-  { id: 'jungle', name: '공룡 정글', boss: '티라노 로봇' },
-  { id: 'ocean', name: '산호 바다', boss: '대왕 문어' },
-  { id: 'lava', name: '용암 화산', boss: '용암 골렘' },
-  { id: 'space', name: '별빛 우주', boss: '우주 해적선' },
+  { id: 'jungle', name: localize('공룡 정글', 'Dino Jungle'), boss: localize('티라노 로봇', 'Robo Rex') },
+  { id: 'ocean', name: localize('산호 바다', 'Coral Sea'), boss: localize('대왕 문어', 'Giant Octopus') },
+  { id: 'lava', name: localize('용암 화산', 'Volcano'), boss: localize('용암 골렘', 'Lava Golem') },
+  { id: 'space', name: localize('별빛 우주', 'Starlight Galaxy'), boss: localize('우주 해적선', 'Pirate Ship') },
 ]
 
 export const SKINS = [
-  { id: 'basic', name: '하늘 특공대', cost: 0, suit: '#2f7bff', robot: '#ffd447', cape: '#ff4d5e' },
-  { id: 'leaf', name: '숲 특공대', cost: 60, suit: '#1f9d55', robot: '#b8f25c', cape: '#ffb020' },
-  { id: 'coral', name: '산호 특공대', cost: 120, suit: '#ff6f91', robot: '#7fe7ff', cape: '#ffffff' },
-  { id: 'ember', name: '불꽃 특공대', cost: 200, suit: '#e8451e', robot: '#ffb347', cape: '#2b2d42' },
-  { id: 'nebula', name: '은하 특공대', cost: 320, suit: '#7b4dff', robot: '#5ef2d0', cape: '#ff7ad9' },
-  { id: 'gold', name: '황금 특공대', cost: 500, suit: '#f2b705', robot: '#fff3b0', cape: '#7b2cbf' },
+  { id: 'basic', name: localize('하늘 특공대', 'Sky Squad'), cost: 0, suit: '#2f7bff', robot: '#ffd447', cape: '#ff4d5e' },
+  { id: 'leaf', name: localize('숲 특공대', 'Forest Squad'), cost: 60, suit: '#1f9d55', robot: '#b8f25c', cape: '#ffb020' },
+  { id: 'coral', name: localize('산호 특공대', 'Coral Squad'), cost: 120, suit: '#ff6f91', robot: '#7fe7ff', cape: '#ffffff' },
+  { id: 'ember', name: localize('불꽃 특공대', 'Flame Squad'), cost: 200, suit: '#e8451e', robot: '#ffb347', cape: '#2b2d42' },
+  { id: 'nebula', name: localize('은하 특공대', 'Galaxy Squad'), cost: 320, suit: '#7b4dff', robot: '#5ef2d0', cape: '#ff7ad9' },
+  { id: 'gold', name: localize('황금 특공대', 'Gold Squad'), cost: 500, suit: '#f2b705', robot: '#fff3b0', cape: '#7b2cbf' },
 ]
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))

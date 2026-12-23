@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -9,10 +10,10 @@ const GAME_W = 400
 const GAME_H = 650
 
 const DIR = {
-  up: { dx: 0, dy: -1, emoji: '⬆️', label: '위' },
-  down: { dx: 0, dy: 1, emoji: '⬇️', label: '아래' },
-  left: { dx: -1, dy: 0, emoji: '⬅️', label: '왼쪽' },
-  right: { dx: 1, dy: 0, emoji: '➡️', label: '오른쪽' },
+  up: { dx: 0, dy: -1, emoji: '⬆️', label: localize('위', "Up") },
+  down: { dx: 0, dy: 1, emoji: '⬇️', label: localize('아래', "Down") },
+  left: { dx: -1, dy: 0, emoji: '⬅️', label: localize('왼쪽', "Left") },
+  right: { dx: 1, dy: 0, emoji: '➡️', label: localize('오른쪽', "Right") },
 }
 
 const CELL_EMPTY = 0
@@ -23,8 +24,8 @@ const CELL_GEM = 3
 const LEVELS = [
   // === 1~5: 튜토리얼 (3x3, 4x4) ===
   {
-    name: '한 칸 이동',
-    hint: '오른쪽 버튼을 한 번 눌러보세요!',
+    name: localize('한 칸 이동', "One step"),
+    hint: localize('오른쪽 버튼을 한 번 눌러보세요!', "Tap right once!"),
     cols: 3, rows: 3,
     start: { x: 0, y: 1 },
     grid: [
@@ -35,8 +36,8 @@ const LEVELS = [
     maxCommands: 2,
   },
   {
-    name: '두 칸 이동',
-    hint: '오른쪽으로 두 번!',
+    name: localize('두 칸 이동', "Two steps"),
+    hint: localize('오른쪽으로 두 번!', "Go right twice!"),
     cols: 3, rows: 3,
     start: { x: 0, y: 1 },
     grid: [
@@ -47,8 +48,8 @@ const LEVELS = [
     maxCommands: 3,
   },
   {
-    name: '위로 가자',
-    hint: '위쪽 버튼을 눌러보세요!',
+    name: localize('위로 가자', "Head up"),
+    hint: localize('위쪽 버튼을 눌러보세요!', "Tap up!"),
     cols: 3, rows: 3,
     start: { x: 1, y: 2 },
     grid: [
@@ -59,8 +60,8 @@ const LEVELS = [
     maxCommands: 3,
   },
   {
-    name: '꺾어 가기',
-    hint: '오른쪽으로 간 다음 위로!',
+    name: localize('꺾어 가기', "Turn"),
+    hint: localize('오른쪽으로 간 다음 위로!', "Go right, then up!"),
     cols: 3, rows: 3,
     start: { x: 0, y: 2 },
     grid: [
@@ -71,8 +72,8 @@ const LEVELS = [
     maxCommands: 4,
   },
   {
-    name: 'ㄱ자 길',
-    hint: '위로 간 다음 오른쪽으로!',
+    name: localize('ㄱ자 길', "Corner path"),
+    hint: localize('위로 간 다음 오른쪽으로!', "Go up, then right!"),
     cols: 4, rows: 4,
     start: { x: 0, y: 3 },
     grid: [
@@ -85,8 +86,8 @@ const LEVELS = [
   },
   // === 6~10: 벽 등장 (4x4) ===
   {
-    name: '첫 번째 벽',
-    hint: '벽을 피해서 가세요!',
+    name: localize('첫 번째 벽', "First wall"),
+    hint: localize('벽을 피해서 가세요!', "Avoid the wall!"),
     cols: 4, rows: 4,
     start: { x: 0, y: 1 },
     grid: [
@@ -98,8 +99,8 @@ const LEVELS = [
     maxCommands: 6,
   },
   {
-    name: '벽 돌아가기',
-    hint: '벽 아래로 돌아가세요!',
+    name: localize('벽 돌아가기', "Detour"),
+    hint: localize('벽 아래로 돌아가세요!', "Go under the wall!"),
     cols: 4, rows: 4,
     start: { x: 0, y: 0 },
     grid: [
@@ -111,8 +112,8 @@ const LEVELS = [
     maxCommands: 8,
   },
   {
-    name: '좁은 통로',
-    hint: '벽 사이로 지나가세요!',
+    name: localize('좁은 통로', "Narrow path"),
+    hint: localize('벽 사이로 지나가세요!', "Go between the walls!"),
     cols: 4, rows: 4,
     start: { x: 0, y: 0 },
     grid: [
@@ -124,8 +125,8 @@ const LEVELS = [
     maxCommands: 8,
   },
   {
-    name: '지그재그',
-    hint: '벽 사이를 지그재그로!',
+    name: localize('지그재그', "Zigzag"),
+    hint: localize('벽 사이를 지그재그로!', "Weave through the walls!"),
     cols: 4, rows: 4,
     start: { x: 0, y: 0 },
     grid: [
@@ -137,8 +138,8 @@ const LEVELS = [
     maxCommands: 8,
   },
   {
-    name: 'ㄴ자 미로',
-    hint: '벽을 따라 길을 찾으세요!',
+    name: localize('ㄴ자 미로', "L-shaped maze"),
+    hint: localize('벽을 따라 길을 찾으세요!', "Follow the wall!"),
     cols: 4, rows: 4,
     start: { x: 0, y: 0 },
     grid: [
@@ -151,8 +152,8 @@ const LEVELS = [
   },
   // === 11~15: 보석 등장 (4x4, 5x5) ===
   {
-    name: '첫 보석',
-    hint: '보석을 모으고 별로 가세요!',
+    name: localize('첫 보석', "First gem"),
+    hint: localize('보석을 모으고 별로 가세요!', "Get the gem, then reach the star!"),
     cols: 4, rows: 4,
     start: { x: 0, y: 1 },
     grid: [
@@ -164,8 +165,8 @@ const LEVELS = [
     maxCommands: 5,
   },
   {
-    name: '보석 두 개',
-    hint: '보석을 다 모아보세요!',
+    name: localize('보석 두 개', "Two gems"),
+    hint: localize('보석을 다 모아보세요!', "Collect both gems!"),
     cols: 4, rows: 4,
     start: { x: 0, y: 3 },
     grid: [
@@ -177,8 +178,8 @@ const LEVELS = [
     maxCommands: 10,
   },
   {
-    name: '보석과 벽',
-    hint: '벽을 피하면서 보석을 모으세요!',
+    name: localize('보석과 벽', "Gems and walls"),
+    hint: localize('벽을 피하면서 보석을 모으세요!', "Avoid walls and collect gems!"),
     cols: 5, rows: 5,
     start: { x: 0, y: 2 },
     grid: [
@@ -191,8 +192,8 @@ const LEVELS = [
     maxCommands: 10,
   },
   {
-    name: '보석 사냥꾼',
-    hint: '보석을 모으고 별까지!',
+    name: localize('보석 사냥꾼', "Gem hunter"),
+    hint: localize('보석을 모으고 별까지!', "Grab the gems, then the star!"),
     cols: 5, rows: 5,
     start: { x: 0, y: 4 },
     grid: [
@@ -205,8 +206,8 @@ const LEVELS = [
     maxCommands: 10,
   },
   {
-    name: '보석 삼총사',
-    hint: '보석 세 개를 다 모으세요!',
+    name: localize('보석 삼총사', "Three gems"),
+    hint: localize('보석 세 개를 다 모으세요!', "Collect all three gems!"),
     cols: 5, rows: 5,
     start: { x: 2, y: 4 },
     grid: [
@@ -220,8 +221,8 @@ const LEVELS = [
   },
   // === 16~20: 5x5 미로 ===
   {
-    name: '방향 전환',
-    hint: '여러 방향을 써보세요!',
+    name: localize('방향 전환', "Change direction"),
+    hint: localize('여러 방향을 써보세요!', "Try different directions!"),
     cols: 5, rows: 5,
     start: { x: 0, y: 4 },
     grid: [
@@ -234,8 +235,8 @@ const LEVELS = [
     maxCommands: 6,
   },
   {
-    name: '벽 미로',
-    hint: '벽을 피해서 별까지!',
+    name: localize('벽 미로', "Wall maze"),
+    hint: localize('벽을 피해서 별까지!', "Avoid walls and reach the star!"),
     cols: 5, rows: 5,
     start: { x: 0, y: 0 },
     grid: [
@@ -248,8 +249,8 @@ const LEVELS = [
     maxCommands: 10,
   },
   {
-    name: 'S자 길',
-    hint: '구불구불 길을 따라가세요!',
+    name: localize('S자 길', "S path"),
+    hint: localize('구불구불 길을 따라가세요!', "Follow the winding path!"),
     cols: 5, rows: 5,
     start: { x: 0, y: 0 },
     grid: [
@@ -262,8 +263,8 @@ const LEVELS = [
     maxCommands: 12,
   },
   {
-    name: '미로 탈출',
-    hint: '출구를 찾으세요!',
+    name: localize('미로 탈출', "Escape"),
+    hint: localize('출구를 찾으세요!', "Find the exit!"),
     cols: 5, rows: 5,
     start: { x: 0, y: 0 },
     grid: [
@@ -276,8 +277,8 @@ const LEVELS = [
     maxCommands: 10,
   },
   {
-    name: '보석 미로',
-    hint: '보석도 모으면서 가세요!',
+    name: localize('보석 미로', "Gem maze"),
+    hint: localize('보석도 모으면서 가세요!', "Get gems along the way!"),
     cols: 5, rows: 5,
     start: { x: 0, y: 0 },
     grid: [
@@ -291,8 +292,8 @@ const LEVELS = [
   },
   // === 21~25: 6x6 고급 ===
   {
-    name: 'ㄹ자 길',
-    hint: '구불구불 길을 따라가세요!',
+    name: localize('ㄹ자 길', "Winding path"),
+    hint: localize('구불구불 길을 따라가세요!', "Follow the winding path!"),
     cols: 6, rows: 6,
     start: { x: 0, y: 0 },
     grid: [
@@ -306,8 +307,8 @@ const LEVELS = [
     maxCommands: 14,
   },
   {
-    name: '보석 대탐험',
-    hint: '보석도 모으면서 가세요!',
+    name: localize('보석 대탐험', "Gem quest"),
+    hint: localize('보석도 모으면서 가세요!', "Get gems along the way!"),
     cols: 6, rows: 6,
     start: { x: 0, y: 0 },
     grid: [
@@ -321,8 +322,8 @@ const LEVELS = [
     maxCommands: 14,
   },
   {
-    name: '이중 미로',
-    hint: '길이 두 갈래! 잘 골라가세요!',
+    name: localize('이중 미로', "Double maze"),
+    hint: localize('길이 두 갈래! 잘 골라가세요!', "Two paths! Choose wisely!"),
     cols: 6, rows: 6,
     start: { x: 0, y: 0 },
     grid: [
@@ -336,8 +337,8 @@ const LEVELS = [
     maxCommands: 14,
   },
   {
-    name: '보석 회전',
-    hint: '가운데 보석을 모아가세요!',
+    name: localize('보석 회전', "Gem spiral"),
+    hint: localize('가운데 보석을 모아가세요!', "Get the center gem!"),
     cols: 6, rows: 6,
     start: { x: 0, y: 5 },
     grid: [
@@ -351,8 +352,8 @@ const LEVELS = [
     maxCommands: 16,
   },
   {
-    name: '보석 고수',
-    hint: '보석을 전부 모아보세요!',
+    name: localize('보석 고수', "Gem expert"),
+    hint: localize('보석을 전부 모아보세요!', "Collect every gem!"),
     cols: 6, rows: 6,
     start: { x: 0, y: 0 },
     grid: [
@@ -367,8 +368,8 @@ const LEVELS = [
   },
   // === 26~30: 7x7 최상급 ===
   {
-    name: '대미로',
-    hint: '끝까지 길을 찾아보세요!',
+    name: localize('대미로', "Grand maze"),
+    hint: localize('끝까지 길을 찾아보세요!', "Find your way to the end!"),
     cols: 7, rows: 7,
     start: { x: 0, y: 0 },
     grid: [
@@ -383,8 +384,8 @@ const LEVELS = [
     maxCommands: 16,
   },
   {
-    name: '보석 대미로',
-    hint: '보석도 챙기면서 탈출!',
+    name: localize('보석 대미로', "Grand gem maze"),
+    hint: localize('보석도 챙기면서 탈출!', "Escape with the gems!"),
     cols: 7, rows: 7,
     start: { x: 0, y: 0 },
     grid: [
@@ -399,8 +400,8 @@ const LEVELS = [
     maxCommands: 18,
   },
   {
-    name: '미로의 왕',
-    hint: '가장 긴 미로에 도전!',
+    name: localize('미로의 왕', "Maze master"),
+    hint: localize('가장 긴 미로에 도전!', "Try the longest maze!"),
     cols: 7, rows: 7,
     start: { x: 0, y: 6 },
     grid: [
@@ -415,8 +416,8 @@ const LEVELS = [
     maxCommands: 20,
   },
   {
-    name: '보석 왕',
-    hint: '보석을 다 모으고 별로!',
+    name: localize('보석 왕', "Gem king"),
+    hint: localize('보석을 다 모으고 별로!', "Get every gem, then the star!"),
     cols: 7, rows: 7,
     start: { x: 3, y: 3 },
     grid: [
@@ -431,8 +432,8 @@ const LEVELS = [
     maxCommands: 20,
   },
   {
-    name: '코딩 마스터',
-    hint: '최종 레벨! 모든 보석과 별!',
+    name: localize('코딩 마스터', "Coding master"),
+    hint: localize('최종 레벨! 모든 보석과 별!', "Final level! Get every gem and the star!"),
     cols: 7, rows: 7,
     start: { x: 0, y: 6 },
     grid: [
@@ -715,11 +716,11 @@ function CodeAdventure() {
   const renderCommands = () => (
     <div className="ca-commands-area">
       <div className="ca-commands-label">
-        명령어 ({commands.length}/{level.maxCommands})
+        {localize("명령어 (", "Commands (")}{commands.length}/{level.maxCommands})
       </div>
       <div className="ca-commands-list">
         {commands.length === 0 && (
-          <span className="ca-commands-empty">방향 버튼을 눌러 명령을 추가하세요</span>
+          <span className="ca-commands-empty">{localize("방향 버튼을 눌러 명령을 추가하세요", "Tap arrows to add commands")}</span>
         )}
         {commands.map((cmd, i) => (
           <span
@@ -745,14 +746,14 @@ function CodeAdventure() {
       </div>
       <div className="ca-action-btns">
         <button className="ca-run-btn" onClick={executeCommands} disabled={executing || commands.length === 0 || !!result}>
-          ▶️ 실행하기
+          {localize("▶️ 실행하기", "▶️ Run")}
         </button>
         <div className="ca-sub-btns">
           <button className="ca-action-btn ca-btn-undo" onClick={removeLastCommand} disabled={executing || commands.length === 0 || !!result}>
-            ↩️ 되돌리기
+            {localize("↩️ 되돌리기", "↩️ Undo")}
           </button>
           <button className="ca-action-btn ca-btn-clear" onClick={clearCommands} disabled={executing}>
-            🗑️ 지우기
+            {localize("🗑️ 지우기", "🗑️ Clear")}
           </button>
         </div>
       </div>
@@ -767,8 +768,8 @@ function CodeAdventure() {
         <div className="ca-overlay ca-overlay-success">
           <div className="ca-overlay-content">
             <span className="ca-overlay-emoji">🎉</span>
-            <h2>레벨 클리어!</h2>
-            <p>{level.name} 완료!</p>
+            <h2>{localize("레벨 클리어!", "Level clear!")}</h2>
+            <p>{level.name} {localize("완료!", "Done!")}</p>
             <div className="ca-stars-display">
               {[1, 2, 3].map(i => (
                 <span key={i} className={`ca-star-icon ${i <= earnedStars ? 'ca-star-earned' : ''}`}>
@@ -777,7 +778,7 @@ function CodeAdventure() {
               ))}
             </div>
             <button className="ca-overlay-btn" onClick={nextLevel}>
-              {levelIdx < LEVELS.length - 1 ? '다음 레벨 →' : '🏆 완료!'}
+              {levelIdx < LEVELS.length - 1 ? localize('다음 레벨 →', "Next level →") : localize('🏆 완료!', "🏆 Done!")}
             </button>
           </div>
         </div>
@@ -788,10 +789,10 @@ function CodeAdventure() {
       <div className="ca-overlay ca-overlay-fail">
         <div className="ca-overlay-content">
           <span className="ca-overlay-emoji">{result === 'crash' ? '💥' : '🤔'}</span>
-          <h2>{result === 'crash' ? '부딪혔어요!' : '별에 도착 못했어요!'}</h2>
-          <p>다시 시도해보세요!</p>
+          <h2>{result === 'crash' ? localize('부딪혔어요!', "You hit a wall!") : localize('별에 도착 못했어요!', "You missed the star!")}</h2>
+          <p>{localize("다시 시도해보세요!", "Try again!")}</p>
           <button className="ca-overlay-btn" onClick={clearCommands}>
-            다시 도전 🔄
+            {localize("다시 도전 🔄", "Retry 🔄")}
           </button>
         </div>
       </div>
@@ -801,25 +802,25 @@ function CodeAdventure() {
   if (gameState === 'menu') {
     return (
       <div ref={containerRef} className="ca-container">
-        <Link to="/" className="ca-back-button">← 홈으로</Link>
+        <Link to="/" className="ca-back-button">{localize("← 홈으로", "← Home")}</Link>
         <div className="ca-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
           <div className="ca-area" style={{ width: GAME_W, height: GAME_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
             <div className="ca-menu">
               <span className="ca-menu-emoji">🐱</span>
-              <h1 className="ca-menu-title">코딩 어드벤처</h1>
+              <h1 className="ca-menu-title">{localize("코딩 어드벤처", "Code Adventure")}</h1>
               <p className="ca-menu-desc">
-                명령어를 만들어서<br />고양이를 별까지 데려가세요!
+                {localize("명령어를 만들어서", "Build a program to")}<br />{localize("고양이를 별까지 데려가세요!", "guide the cat to the star!")}
               </p>
               <div className="ca-menu-features">
-                <div className="ca-feature">🧩 30개 레벨</div>
-                <div className="ca-feature">💎 보석 수집</div>
-                <div className="ca-feature">🧠 코딩 사고력</div>
+                <div className="ca-feature">{localize("🧩 30개 레벨", "🧩 30 levels")}</div>
+                <div className="ca-feature">{localize("💎 보석 수집", "💎 Collect gems")}</div>
+                <div className="ca-feature">{localize("🧠 코딩 사고력", "🧠 Think like a coder")}</div>
               </div>
               <button className="ca-menu-start" onClick={startGame}>
-                시작하기 🚀
+                {localize("시작하기 🚀", "Play 🚀")}
               </button>
               <div className="ca-level-select">
-                <p className="ca-level-select-title">레벨 선택</p>
+                <p className="ca-level-select-title">{localize("레벨 선택", "Pick a level")}</p>
                 <div className="ca-level-btns">
                   {LEVELS.map((lv, i) => (
                     <button
@@ -842,24 +843,24 @@ function CodeAdventure() {
   if (gameState === 'complete') {
     return (
       <div ref={containerRef} className="ca-container">
-        <Link to="/" className="ca-back-button">← 홈으로</Link>
+        <Link to="/" className="ca-back-button">{localize("← 홈으로", "← Home")}</Link>
         <div className="ca-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
           <div className="ca-area" style={{ width: GAME_W, height: GAME_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
             <div className="ca-menu ca-complete">
               <span className="ca-menu-emoji">🏆</span>
-              <h1 className="ca-menu-title">축하해요!</h1>
+              <h1 className="ca-menu-title">{localize("축하해요!", "Well done!")}</h1>
               <p className="ca-menu-desc">
-                모든 레벨을 클리어했어요!<br />
-                당신은 코딩 마스터!
+                {localize("모든 레벨을 클리어했어요!", "You cleared every level!")}<br />
+                {localize("당신은 코딩 마스터!", "You are a coding master!")}
               </p>
               <div className="ca-total-stars">
-                총 ⭐ {totalStars}개
+                {localize("총 ⭐", "Total ⭐")} {totalStars}{localize("개", "")}
               </div>
               <button className="ca-menu-start" onClick={startGame}>
-                다시 도전 🔄
+                {localize("다시 도전 🔄", "Retry 🔄")}
               </button>
               <button className="ca-menu-start ca-menu-home" onClick={() => setGameState('menu')}>
-                메뉴로
+                {localize("메뉴로", "Menu")}
               </button>
             </div>
           </div>
@@ -870,13 +871,13 @@ function CodeAdventure() {
 
   return (
     <div ref={containerRef} className="ca-container">
-      <Link to="/" className="ca-back-button">← 홈으로</Link>
+      <Link to="/" className="ca-back-button">{localize("← 홈으로", "← Home")}</Link>
       <div className="ca-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
         <div className="ca-area" style={{ width: GAME_W, height: GAME_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
           <div className="ca-hud">
             <span className="ca-level-label">Lv.{levelIdx + 1}</span>
             <span className="ca-level-name">{level.name}</span>
-            <button className="ca-menu-btn" aria-label="레벨 선택 메뉴" onClick={() => { gameClock.clearTimeout(execTimerRef.current); setExecuting(false); setExecStep(-1); setGameState('menu') }}>☰</button>
+            <button className="ca-menu-btn" aria-label={localize("레벨 선택 메뉴", "Level menu")} onClick={() => { gameClock.clearTimeout(execTimerRef.current); setExecuting(false); setExecStep(-1); setGameState('menu') }}>☰</button>
           </div>
           <div className="ca-hint">{level.hint}</div>
           <div className="ca-grid-wrapper">
@@ -888,7 +889,7 @@ function CodeAdventure() {
         </div>
       </div>
       <div className="ca-instructions">
-        방향키로 명령 추가 · Enter로 실행 · Backspace로 되돌리기
+        {localize("방향키로 명령 추가 · Enter로 실행 · Backspace로 되돌리기", "Arrows add commands · Enter to run · Backspace to undo")}
       </div>
     </div>
   )

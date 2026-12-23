@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -459,7 +460,7 @@ function HelpMe() {
 
   return (
     <div ref={containerRef} className="hm-container">
-      <Link to="/" className="hm-back">← 홈으로</Link>
+      <Link to="/" className="hm-back">{localize("← 홈으로", "← Home")}</Link>
 
       <div className="hm-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
         <div
@@ -524,7 +525,7 @@ function HelpMe() {
               <button
                 key={germ.id}
                 type="button"
-                aria-label={germ.isBoss ? '보스 세균 공격' : '세균 없애기'}
+                aria-label={germ.isBoss ? localize('보스 세균 공격', "Boss germ attack") : localize('세균 없애기', "Zap germs")}
                 className={`hm-germ hm-germ-${germ.mood}${germ.isBoss ? ' hm-germ-boss' : ''}`}
                 style={{
                   left: germ.x,
@@ -590,9 +591,9 @@ function HelpMe() {
             <div className="hm-overlay">
               <div className="hm-card">
                 <div className="hm-card-icon">🧼</div>
-                <h1>도와줘</h1>
-                <p>손바닥을 깨끗하게 구해 주세요</p>
-                <button className="hm-primary" onClick={() => startLevel(1)}>시작하기</button>
+                <h1>{localize("도와줘", "Scrub Squad")}</h1>
+                <p>{localize("손바닥을 깨끗하게 구해 주세요", "Clean the palm")}</p>
+                <button className="hm-primary" onClick={() => startLevel(1)}>{localize("시작하기", "Play")}</button>
               </div>
             </div>
           )}
@@ -601,9 +602,9 @@ function HelpMe() {
             <div className="hm-overlay hm-overlay-clear">
               <div className="hm-card">
                 <div className="hm-card-icon">✨</div>
-                <h2>깨끗해졌어요!</h2>
-                <p>레벨 {lastClear} 성공</p>
-                <button className="hm-primary" onClick={nextLevel}>다음 레벨</button>
+                <h2>{localize("깨끗해졌어요!", "All clean!")}</h2>
+                <p>{localize("레벨", "Level")} {lastClear} {localize("성공", "Clear")}</p>
+                <button className="hm-primary" onClick={nextLevel}>{localize("다음 레벨", "Next level")}</button>
               </div>
             </div>
           )}
@@ -612,11 +613,11 @@ function HelpMe() {
             <div className="hm-overlay hm-overlay-lost">
               <div className="hm-card hm-card-lost">
                 <div className="hm-card-icon">🏥</div>
-                <h2>세균 승리</h2>
-                <p>손 씻기 작전이 늦었어요</p>
+                <h2>{localize("세균 승리", "Germs win")}</h2>
+                <p>{localize("손 씻기 작전이 늦었어요", "Time ran out")}</p>
                 <div className="hm-overlay-actions">
-                  <button className="hm-primary" onClick={() => startLevel(1)}>다시 도전</button>
-                  <Link to="/" className="hm-secondary-link">홈으로</Link>
+                  <button className="hm-primary" onClick={() => startLevel(1)}>{localize("다시 도전", "Retry")}</button>
+                  <Link to="/" className="hm-secondary-link">{localize("홈으로", "Home")}</Link>
                 </div>
               </div>
             </div>

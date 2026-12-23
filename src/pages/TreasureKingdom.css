@@ -344,3 +344,35 @@
   .tk-mission-grid-puzzle > p { font-size: 12px; }
   .tk-nonogram-column, .tk-nonogram-row { font-size: 12px; }
 }
+
+.tk-kingdom-art > img { filter: saturate(1.26) contrast(1.06); }
+.tk-container .tk-primary {
+  background: linear-gradient(165deg, #fff1bd, #efbc61 70%, #d99845);
+  color: #282110 !important;
+  border: 1px solid #ffeac0;
+  border-radius: 8px;
+  box-shadow: 0 3px 0 #805220, 0 6px 22px #efb44b35;
+  font-weight: 700;
+}
+.tk-container .tk-primary:hover { filter: brightness(1.12); }
+.tk-world-card:not(:disabled) { border-top: 2px solid #ffda85; background: linear-gradient(#ffca621c, transparent); padding-inline: 10px; }
+.tk-world-card:not(:disabled) .tk-world-count { right: 10px; }
+.tk-world-card:not(:disabled) .tk-world-cta { color: #ffdf90; }
+.tk-play-vignette { background: linear-gradient(#04172de6, #04152880 14%, transparent 30%, transparent 73%, #031528d9); }
+.tk-current-world, .tk-field-count, .tk-keyboard-note { text-shadow: 0 1px 3px #03111f, 0 0 8px #03111f; }
+.tk-field-count small, .tk-current-world > span, .tk-keyboard-note span, .tk-survival-hud > small { color: #f8f4de; }
+.tk-container :is(.tk-return, .tk-field-tools button, .tk-small-tools button, .tk-actions button) {
+  background: linear-gradient(150deg, #183c48ed, #081c30f2);
+  border: 1px solid #f7d48c96;
+  color: #fff3ce;
+  border-radius: 9px;
+  box-shadow: inset 0 1px #ffffff24, 0 3px 6px #06172855;
+}
+.tk-container .tk-actions .tk-interact { background: linear-gradient(145deg, #197670, #083144); border-color: #7df6d6; }
+.tk-container .tk-actions button:active { transform: translateY(2px); filter: brightness(1.4); }
+.tk-survival-hud { background: #07192cbd; padding: 9px; border-radius: 9px; pointer-events: none; }
+.tk-stamina > span { background: #60edcf; box-shadow: 0 0 7px #46f9de; }
+@media (min-width: 901px) {
+  .tk-field-tools button, .tk-small-tools button, .tk-actions button span { font-size: 12px; }
+  .tk-survival-hud > small, .tk-field-count small { font-size: 10px; }
+}

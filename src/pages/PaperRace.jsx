@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { useState, useEffect, useRef } from 'react'
 import { gameClock } from '../lib/gameClock'
 import { EL, MOVES } from './paperElements'
@@ -195,7 +196,7 @@ function Race({ racers: S, sfx, onExit, onRematch, onWin }) {
         ctx.font = `900 ${size}px sans-serif`
         ctx.textBaseline = 'middle'
         ctx.fillStyle = '#ffe14d'
-        if (size > 5) ctx.fillText('🏁 결승선 🏁', cx, cy)
+        if (size > 5) ctx.fillText(localize('🏁 결승선 🏁', '🏁 Finish 🏁'), cx, cy)
       }])
       // 아이템 상자
       TRACK.boxes.forEach((s) => [-3.4, 0, 3.4].forEach((lat) => {
@@ -232,7 +233,7 @@ function Race({ racers: S, sfx, onExit, onRematch, onWin }) {
             const place = ord.indexOf(r.i) + 1, fs = Math.max(11, Math.min(20, 0.9 * k)), ty = Y - bob - h - fs * 0.9
             ctx.font = `900 ${fs}px sans-serif`; ctx.textBaseline = 'middle'
             ctx.lineWidth = 4; ctx.strokeStyle = '#1a0b2e'; ctx.fillStyle = place === 1 ? '#ffe14d' : '#ffffff'
-            const label = `${place}등${r.item ? ` ${ITEM_ICON[r.item]}` : ''}`
+            const label = localize(`${place}등${r.item ? ` ${ITEM_ICON[r.item]}` : ''}`, `#${place}${r.item ? ` ${ITEM_ICON[r.item]}` : ''}`)
             ctx.strokeText(label, X, ty); ctx.fillText(label, X, ty)
           }
         })
@@ -280,15 +281,15 @@ function Race({ racers: S, sfx, onExit, onRematch, onWin }) {
     const name = (i) => S[i].name
     const onEvent = (e) => {
       const el = S[e.i].element, to = e.j === undefined ? null : spot(state.racers[e.j])
-      if (e.type === 'boost') { say(`🚀 ${name(e.i)} 부스터 발사!`); sfx.whoosh() }
-      else if (e.type === 'shield') say(`🛡️ ${name(e.i)} 방패 준비!`)
-      else if (e.type === 'shot') { say(`💥 ${name(e.i)}의 ${MOVES[el][0][0]}!`); sfx.whoosh() }
-      else if (e.type === 'hit') { say(`😵 ${name(e.j)} 빙글빙글~`); sfx.hit(); shakeT = 1; puff(to.x, 1.6, to.z, EL[el].color, 40, 2.2) }
-      else if (e.type === 'block') { say(`🛡️ ${name(e.j)} 방패로 막았다!`); sfx.blip(); puff(to.x, 1.6, to.z, '#9be7ff', 22, 1.6) }
-      else if (e.type === 'guard') { say(`💪 ${name(e.j)} 튼튼하게 버텼다!`); sfx.blip(); puff(to.x, 1.6, to.z, '#ffffff', 16, 1.4) }
-      else if (e.type === 'bump') { say(`쿵! ${name(e.i)} 밀어내기!`); sfx.hit(); shakeT = 0.5; puff(to.x, 1.2, to.z, '#ffe14d', 14, 1.4) }
-      else if (e.type === 'finish' && e.place === 1) { say(`🏆 ${name(e.i)} 1등으로 골인!`); sfx.fanfare(); flash = 0.9 }
-      else if (e.type === 'finish') { say(`${name(e.i)} ${e.place}등 골인!`); sfx.blip() }
+      if (e.type === 'boost') { say(localize(`🚀 ${name(e.i)} 부스터 발사!`, `🚀 ${name(e.i)} boosts!`)); sfx.whoosh() }
+      else if (e.type === 'shield') say(localize(`🛡️ ${name(e.i)} 방패 준비!`, `🛡️ ${name(e.i)} Shield ready!`))
+      else if (e.type === 'shot') { say(localize(`💥 ${name(e.i)}의 ${MOVES[el][0][0]}!`, `💥 ${name(e.i)} uses ${MOVES[el][0][0]}!`)); sfx.whoosh() }
+      else if (e.type === 'hit') { say(localize(`😵 ${name(e.j)} 빙글빙글~`, `😵 ${name(e.j)} spins out~`)); sfx.hit(); shakeT = 1; puff(to.x, 1.6, to.z, EL[el].color, 40, 2.2) }
+      else if (e.type === 'block') { say(localize(`🛡️ ${name(e.j)} 방패로 막았다!`, `🛡️ ${name(e.j)} blocked it!`)); sfx.blip(); puff(to.x, 1.6, to.z, '#9be7ff', 22, 1.6) }
+      else if (e.type === 'guard') { say(localize(`💪 ${name(e.j)} 튼튼하게 버텼다!`, `💪 ${name(e.j)} stood firm!`)); sfx.blip(); puff(to.x, 1.6, to.z, '#ffffff', 16, 1.4) }
+      else if (e.type === 'bump') { say(localize(`쿵! ${name(e.i)} 밀어내기!`, `Boom! ${name(e.i)} shoves!`)); sfx.hit(); shakeT = 0.5; puff(to.x, 1.2, to.z, '#ffe14d', 14, 1.4) }
+      else if (e.type === 'finish' && e.place === 1) { say(localize(`🏆 ${name(e.i)} 1등으로 골인!`, `🏆 ${name(e.i)} 1st place!`)); sfx.fanfare(); flash = 0.9 }
+      else if (e.type === 'finish') { say(localize(`${name(e.i)} ${e.place}등 골인!`, `${name(e.i)} finished #${e.place}!`)); sfx.blip() }
     }
 
     // 1/60초씩 진행
@@ -298,8 +299,8 @@ function Race({ racers: S, sfx, onExit, onRematch, onWin }) {
       flash *= 0.9
       if (clock < 0) {
         clock += 1 / 60
-        const c = clock < -2.2 ? '3' : clock < -1.2 ? '2' : clock < -0.2 ? '1' : '출발!'
-        if (c !== shownCount) { shownCount = c; setCount(c); c === '출발!' ? sfx.summon() : sfx.blip() }
+        const c = clock < -2.2 ? '3' : clock < -1.2 ? '2' : clock < -0.2 ? '1' : localize('출발!', 'Go!')
+        if (c !== shownCount) { shownCount = c; setCount(c); c === localize('출발!', 'Go!') ? sfx.summon() : sfx.blip() }
       } else if (!state.done) {
         if (shownCount && clock > 0.8) { shownCount = ''; setCount('') }
         // 1등이 결승선을 넘는 순간은 느리게 보여 준다
@@ -314,7 +315,7 @@ function Race({ racers: S, sfx, onExit, onRematch, onWin }) {
           }
         }
         const ord = ranking(state)
-        if (leadWas >= 0 && ord[0] !== leadWas && state.winTime === null && clock > 2) say(`⚡ ${name(ord[0])} 선두로!`)
+        if (leadWas >= 0 && ord[0] !== leadWas && state.winTime === null && clock > 2) say(localize(`⚡ ${name(ord[0])} 선두로!`, `⚡ ${name(ord[0])} takes the lead!`))
         leadWas = ord[0]
         if (tick % 6 === 0 && ord.join() !== sentOrder) { sentOrder = ord.join(); setOrder(ord) }
         if (state.winTime !== null && tick % 4 === 0) {
@@ -361,25 +362,25 @@ function Race({ racers: S, sfx, onExit, onRematch, onWin }) {
         {note && !result && <div className="pa-note" key={note}>{note}</div>}
         {count && <div className="pr-count" key={count}>{count}</div>}
         {!result && (
-          <ol className="pr-rank" aria-label="지금 순위">
+          <ol className="pr-rank" aria-label={localize("지금 순위", "Standings")}>
             {order.map((i, k) => <li key={i} style={{ '--el': EL[S[i].element].color }}><b>{k + 1}</b>{S[i].name}</li>)}
           </ol>
         )}
         {result && (
           <div className="pa-result pr-result">
-            <div className="pa-result-title">🏁 {S[result[0].i].name} 우승!</div>
+            <div className="pa-result-title">🏁 {S[result[0].i].name} {localize('우승!', 'wins!')}</div>
             <ol className="pr-board">
               {result.map(({ i, time }, k) => (
                 <li key={i} style={{ '--el': EL[S[i].element].color }}>
-                  <b>{['🥇', '🥈', '🥉'][k] || `${k + 1}등`}</b>
+                  <b>{['🥇', '🥈', '🥉'][k] || localize(`${k + 1}등`, `#${k + 1}`)}</b>
                   <span>{EL[S[i].element].emoji} {S[i].name}</span>
-                  <small>{time ? `${time.toFixed(1)}초` : '달리는 중'}</small>
+                  <small>{time ? localize(`${time.toFixed(1)}초`, `${time.toFixed(1)}s`) : localize('달리는 중', 'Racing')}</small>
                 </li>
               ))}
             </ol>
             <div className="pa-result-btns">
-              <button className="pa-btn pa-btn-main" onClick={onRematch}>한 번 더!</button>
-              <button className="pa-btn" onClick={onExit}>병영으로</button>
+              <button className="pa-btn pa-btn-main" onClick={onRematch}>{localize('한 번 더!', 'Again!')}</button>
+              <button className="pa-btn" onClick={onExit}>{localize('병영으로', 'Camp')}</button>
             </div>
           </div>
         )}

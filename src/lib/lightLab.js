@@ -1,10 +1,11 @@
+import { localize } from './locale.js'
 /** 빛 꺾기 실험실: 렌더러와 분리된 순수 규칙 (빛 추적, 판정, 거울 놓기, 저장). */
 export const RED = 1, GREEN = 2, BLUE = 4, WHITE = 7
 export const SAVE_KEY = 'ian-light-lab-v1'
 export const MARK_SOLVED = 1, MARK_MARBLE = 2, MARK_THRIFT = 4
 export const SLASH = 1, BACKSLASH = 2
 
-export const COLOR_NAMES = { 1: '빨강', 2: '초록', 3: '노랑', 4: '파랑', 5: '자홍', 6: '청록', 7: '하양' }
+export const COLOR_NAMES = { 1: localize('빨강', "Red"), 2: localize('초록', "Green"), 3: localize('노랑', "Yellow"), 4: localize('파랑', "Blue"), 5: localize('자홍', "Magenta"), 6: localize('청록', "Cyan"), 7: localize('하양', "White") }
 export const COLOR_HEX = { 1: '#ff3b30', 2: '#22d45f', 3: '#ffd60a', 4: '#2f6bff', 5: '#ff3bd4', 6: '#22d3ee', 7: '#ffffff' }
 const COLOR_CODES = { r: 1, g: 2, y: 3, b: 4, m: 5, c: 6, w: 7 }
 const CODE_OF = Object.fromEntries(Object.entries(COLOR_CODES).map(([code, value]) => [value, code]))
@@ -26,7 +27,7 @@ export function parseLevel(data) {
   const cells = []
   let marble = -1
   rows.forEach((row, y) => {
-    if (row.length !== w) throw new Error(`레벨 ${data.id}: ${y + 1}번째 줄의 칸 수가 다릅니다`)
+    if (row.length !== w) throw new Error(localize(`레벨 ${data.id}: ${y + 1}번째 줄의 칸 수가 다릅니다`, `Level ${data.id}: ${y + 1} row width mismatch`))
     row.forEach((token, x) => {
       const [a, b] = token
       if (token === '..') cells.push({ type: 'empty' })
@@ -36,7 +37,7 @@ export function parseLevel(data) {
       else if (a === '*' && COLOR_CODES[b]) cells.push({ type: 'crystal', need: COLOR_CODES[b] })
       else if (a === 'o' && COLOR_CODES[b]) cells.push({ type: 'filter', color: COLOR_CODES[b] })
       else if (a === 'F' && (b === 'a' || b === 'b')) cells.push({ type: 'fixed', mirror: b === 'a' ? SLASH : BACKSLASH })
-      else throw new Error(`레벨 ${data.id}: 알 수 없는 칸 "${token}"`)
+      else throw new Error(localize(`레벨 ${data.id}: 알 수 없는 칸 "${token}"`, `Level ${data.id}: Unknown tile "${token}"`))
     })
   })
   return { id: data.id, chapter: data.chapter, w, h, cells, marble, mirrors: data.mirrors, par: data.par, solution: data.solution || [] }

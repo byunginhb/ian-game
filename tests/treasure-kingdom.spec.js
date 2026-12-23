@@ -230,3 +230,17 @@ for (const world of WORLDS) {
     await expect(page.locator('.tk-field-count')).toContainText('1/25'); expect(errors).toEqual([])
   })
 }
+
+test('English expedition keeps the same treasure progress and journal', async ({ page }) => {
+  const progress = emptyProgress()
+  progress.collected = ['0-0']
+  await page.addInitScript(() => localStorage.setItem('ian-language', 'en'))
+  await openGame(page, progress)
+  await expect(page.locator('.tk-title-copy h1')).toContainText('Treasure Quest')
+  await page.getByRole('button', { name: 'Dino Jungle Continue' }).click()
+  await expect(page.locator('.tk-canvas-host canvas')).toBeVisible()
+  await expect(page.locator('.tk-scene-loading')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Treasures', exact: true }).click()
+  await expect(page.getByRole('dialog')).toContainText('Found 1 / 25')
+  await expect(page.getByRole('dialog')).not.toContainText(/[가-힣]/)
+})

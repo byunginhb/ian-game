@@ -37,6 +37,10 @@ assert.deepEqual([s.energy, s.power, s.skill, s.defense, s.speed, s.luck], [100,
 assert.ok(s.defenseReason && s.speedReason && s.luckReason)
 assert.deepEqual(s.box, [0, 0, 1000, 1000])
 assert.equal(s.name, '이름 없는 용사')
+const english = sanitize({ element: '물' }, true)
+assert.equal(english.name, 'Mystery Hero')
+assert.equal(english.element, '물')
+assert.doesNotMatch(english.ultimate, /[가-힣]/)
 assert.deepEqual(sanitize({ box: [100, 200, 800, 900] }).box, [100, 200, 800, 900])
 assert.deepEqual(sanitize({ box: [300, 330, 300, 700] }).box, [0, 330, 1000, 700], '틀린 축만 전체로')
 

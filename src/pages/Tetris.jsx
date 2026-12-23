@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -395,7 +396,7 @@ function Tetris() {
 
   return (
     <div ref={containerRef} className="tt-container">
-      <Link to="/" className="tt-back">← 홈으로</Link>
+      <Link to="/" className="tt-back">{localize('← 홈으로', '← Home')}</Link>
 
       <div className="tt-game-wrapper" style={{ width: LAYOUT_W * scale, height: LAYOUT_H * scale }}>
         <div style={{ width: LAYOUT_W, height: LAYOUT_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
@@ -420,10 +421,10 @@ function Tetris() {
                 <div className="tt-overlay">
                   <div className="tt-menu">
                     <div className="tt-menu-icon">🟦</div>
-                    <h2>테트리스</h2>
-                    <p>블록을 쌓아 줄을 없애세요!</p>
-                    <p className="tt-menu-controls">← → 이동 · ↑ 회전 · ↓ 소프트드롭 · Space 하드드롭</p>
-                    <button onClick={startGame}>게임 시작</button>
+                    <h2>{localize('테트리스', 'Tetris')}</h2>
+                    <p>{localize('블록을 쌓아 줄을 없애세요!', 'Fill rows to clear them!')}</p>
+                    <p className="tt-menu-controls">{localize('← → 이동 · ↑ 회전 · ↓ 소프트드롭 · Space 하드드롭', '← → Move · ↑ Rotate · ↓ Soft drop · Space hard drop')}</p>
+                    <button onClick={startGame}>{localize('게임 시작', 'Start')}</button>
                   </div>
                 </div>
               )}
@@ -432,12 +433,12 @@ function Tetris() {
               {gameState === 'gameover' && (
                 <div className="tt-overlay">
                   <div className="tt-gameover">
-                    <h2>게임 오버</h2>
-                    <p>최종 점수: {score}</p>
-                    <p>레벨: {level} · 라인: {lines}</p>
+                    <h2>{localize('게임 오버', 'Game over')}</h2>
+                    <p>{localize('최종 점수:', 'Final score:')} {score}</p>
+                    <p>{localize('레벨:', 'Level:')} {level} {localize('· 라인:', '· Lines:')} {lines}</p>
                     <div className="overlay-btns">
-                      <button onClick={startGame}>다시 시작</button>
-                      <Link to="/" className="overlay-btn-home">홈으로</Link>
+                      <button onClick={startGame}>{localize('다시 시작', 'Restart')}</button>
+                      <Link to="/" className="overlay-btn-home">{localize('홈으로', 'Home')}</Link>
                     </div>
                   </div>
                 </div>
@@ -447,19 +448,19 @@ function Tetris() {
             {/* side panel */}
             <div className="tt-side">
               <div className="tt-side-box">
-                <div className="tt-side-label">점수</div>
+                <div className="tt-side-label">{localize('점수', 'Score')}</div>
                 <div className="tt-side-value">{score}</div>
               </div>
               <div className="tt-side-box">
-                <div className="tt-side-label">레벨</div>
+                <div className="tt-side-label">{localize('레벨', 'Level')}</div>
                 <div className="tt-side-value tt-side-value-sm">{level}</div>
               </div>
               <div className="tt-side-box">
-                <div className="tt-side-label">라인</div>
+                <div className="tt-side-label">{localize('라인', 'Lines')}</div>
                 <div className="tt-side-value tt-side-value-sm">{lines}</div>
               </div>
               <div className="tt-side-box">
-                <div className="tt-side-label">다음</div>
+                <div className="tt-side-label">{localize('다음', 'Next')}</div>
                 <div className="tt-next-grid">{nextCells}</div>
               </div>
             </div>
@@ -467,14 +468,14 @@ function Tetris() {
         </div>
       </div>
 
-      <div className="tt-touch-controls" role="group" aria-label="블록 조작">
-        <button className="tt-touch-btn" disabled={gameState !== 'playing'} aria-label="왼쪽 이동" onClick={() => moveHorizontal(-1)}>←</button>
-        <button className="tt-touch-btn" disabled={gameState !== 'playing'} aria-label="아래로 이동" onClick={() => moveDown(true)}>↓</button>
-        <button className="tt-touch-btn" disabled={gameState !== 'playing'} aria-label="블록 회전" onClick={rotatePiece}>↻</button>
-        <button className="tt-touch-btn" disabled={gameState !== 'playing'} aria-label="오른쪽 이동" onClick={() => moveHorizontal(1)}>→</button>
-        <button className="tt-touch-btn tt-touch-drop" disabled={gameState !== 'playing'} aria-label="바로 떨어뜨리기" onClick={hardDrop}>⤓</button>
+      <div className="tt-touch-controls" role="group" aria-label={localize("블록 조작", "Controls")}>
+        <button className="tt-touch-btn" disabled={gameState !== 'playing'} aria-label={localize("왼쪽 이동", "Move left")} onClick={() => moveHorizontal(-1)}>←</button>
+        <button className="tt-touch-btn" disabled={gameState !== 'playing'} aria-label={localize("아래로 이동", "Move down")} onClick={() => moveDown(true)}>↓</button>
+        <button className="tt-touch-btn" disabled={gameState !== 'playing'} aria-label={localize("블록 회전", "Rotate")} onClick={rotatePiece}>↻</button>
+        <button className="tt-touch-btn" disabled={gameState !== 'playing'} aria-label={localize("오른쪽 이동", "Move right")} onClick={() => moveHorizontal(1)}>→</button>
+        <button className="tt-touch-btn tt-touch-drop" disabled={gameState !== 'playing'} aria-label={localize("바로 떨어뜨리기", "Hard drop")} onClick={hardDrop}>⤓</button>
       </div>
-      <div className="tt-instructions">← → 이동 · ↑ 회전 · Space 하드드롭</div>
+      <div className="tt-instructions">{localize('← → 이동 · ↑ 회전 · Space 하드드롭', '← → Move · ↑ Rotate · Space hard drop')}</div>
     </div>
   )
 }

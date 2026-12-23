@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { gameClock } from '../lib/gameClock'
 import { COLOR_HEX, COLOR_NAMES, MARK_MARBLE, MARK_SOLVED, MARK_THRIFT, cycleCell, emptyBoard, evaluate, isUnlocked, nextHint, parseLevel, readProgress, recordMarks, saveProgress, trace } from '../lib/lightLab'
@@ -8,13 +9,13 @@ import './LightLab.css'
 
 const BOARDS = LEVELS.map(parseLevel)
 const CHAPTERS = [
-  { name: '반사', line: '빛은 곧게 나아가다 거울을 만나면 튕겨 나가요.', note: '빛은 곧게 나아가요. 거울을 만나면 들어온 각도와 똑같은 각도로 튕겨 나가요. 비스듬히 세운 거울은 빛의 방향을 직각으로 꺾어요.' },
-  { name: '빛의 삼원색', line: '빨강·초록·파랑 빛을 겹치면 새 색이 태어나요.', note: '빛은 겹칠수록 밝아져요. 빨강과 초록이 만나면 노랑, 초록과 파랑이 만나면 청록, 빨강과 파랑이 만나면 자홍, 셋이 모두 만나면 하양이 돼요. 색유리는 자기 색에 들어 있는 빛만 통과시켜요.' },
-  { name: '프리즘', line: '흰빛 속에 숨은 색을 프리즘으로 갈라내요.', note: '흰빛에는 여러 색이 섞여 있어요. 프리즘을 지나면 색마다 꺾이는 정도가 달라 갈라져요. 이 실험판의 프리즘은 왼쪽으로 빨강, 가운데로 초록, 오른쪽으로 파랑을 보내요.' },
-  { name: '종합 실험', line: '배운 것을 모두 써서 가장 어려운 판을 풀어요.', note: '광원이 둘이고 장치도 여러 개예요. 수정마다 어떤 색이 필요한지 먼저 살피고, 그 색을 만들 빛을 어디서 데려올지 거꾸로 생각해 보세요.' },
+  { name: localize('반사', "Reflection"), line: localize('빛은 곧게 나아가다 거울을 만나면 튕겨 나가요.', "Light travels in straight lines and bounces off mirrors."), note: localize('빛은 곧게 나아가요. 거울을 만나면 들어온 각도와 똑같은 각도로 튕겨 나가요. 비스듬히 세운 거울은 빛의 방향을 직각으로 꺾어요.', "Light travels in a straight line. It bounces off a mirror at the same angle it comes in. A mirror tilted at 45° turns the beam by 90°.") },
+  { name: localize('빛의 삼원색', "Light colors"), line: localize('빨강·초록·파랑 빛을 겹치면 새 색이 태어나요.', "Mix red, green and blue light to make new colors."), note: localize('빛은 겹칠수록 밝아져요. 빨강과 초록이 만나면 노랑, 초록과 파랑이 만나면 청록, 빨강과 파랑이 만나면 자홍, 셋이 모두 만나면 하양이 돼요. 색유리는 자기 색에 들어 있는 빛만 통과시켜요.', "Overlapping beams get brighter. Red and green make yellow, green and blue make cyan, and red and blue make magenta. All three make white. Colored glass lets only its own colors through.") },
+  { name: localize('프리즘', "Prisms"), line: localize('흰빛 속에 숨은 색을 프리즘으로 갈라내요.', "Split white light into colors."), note: localize('흰빛에는 여러 색이 섞여 있어요. 프리즘을 지나면 색마다 꺾이는 정도가 달라 갈라져요. 이 실험판의 프리즘은 왼쪽으로 빨강, 가운데로 초록, 오른쪽으로 파랑을 보내요.', "White light contains many colors. Each bends differently in a prism. Here, red goes left, green goes straight and blue goes right.") },
+  { name: localize('종합 실험', "Final lab"), line: localize('배운 것을 모두 써서 가장 어려운 판을 풀어요.', "Use everything you learned to solve the toughest puzzles."), note: localize('광원이 둘이고 장치도 여러 개예요. 수정마다 어떤 색이 필요한지 먼저 살피고, 그 색을 만들 빛을 어디서 데려올지 거꾸로 생각해 보세요.', "There are two sources and several tools. Check the color each crystal needs, then work backward to find the right beams.") },
 ]
 const MIXES = [[1, 2, 3], [2, 4, 6], [1, 4, 5]]
-const GOALS = [[MARK_SOLVED, '수정 모두 밝히기'], [MARK_MARBLE, '유리구슬 비추기'], [MARK_THRIFT, '거울 아껴 쓰기']]
+const GOALS = [[MARK_SOLVED, localize('수정 모두 밝히기', "Light every crystal")], [MARK_MARBLE, localize('유리구슬 비추기', "Light the marble")], [MARK_THRIFT, localize('거울 아껴 쓰기', "Use fewer mirrors")]]
 
 function supportsWebGL() {
   try {
@@ -30,7 +31,7 @@ const MirrorIcon = ({ used }) => <svg className={`ll-mirror-icon${used ? ' is-us
 /** 표지 그림: 흰빛이 거울에서 꺾이고, 세 색 빛이 겹치는 모습. */
 function CoverDiagram() {
   return (
-    <svg className="ll-cover" viewBox="0 0 320 200" role="img" aria-label="거울에서 꺾이는 빛과 겹쳐서 색이 바뀌는 세 가지 빛">
+    <svg className="ll-cover" viewBox="0 0 320 200" role="img" aria-label={localize("거울에서 꺾이는 빛과 겹쳐서 색이 바뀌는 세 가지 빛", "Light reflecting off mirrors and three beams mixing colors")}>
       <rect width="320" height="200" rx="3" fill="#0b0e14" />
       <g stroke="#ffffff14" strokeWidth="1">{[40, 80, 120, 160].map((y) => <path key={y} d={`M0 ${y}H320`} />)}{[40, 80, 120, 160, 200, 240, 280].map((x) => <path key={x} d={`M${x} 0V200`} />)}</g>
       <path d="M24 140H120V40" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" className="ll-cover-beam" />
@@ -160,7 +161,7 @@ export default function LightLab() {
     if (index < 0 || notebook) return
     const { placed: next, change } = cycleCell(level, placed, index)
     if (change === 'blocked') { audioRef.current?.play('blocked'); return }
-    if (change === 'empty-tray') { audioRef.current?.play('blocked'); say('거울을 다 썼어요. 놓아 둔 거울을 눌러 치우면 다시 쓸 수 있어요.'); return }
+    if (change === 'empty-tray') { audioRef.current?.play('blocked'); say(localize('거울을 다 썼어요. 놓아 둔 거울을 눌러 치우면 다시 쓸 수 있어요.', "No mirrors left. Tap a placed mirror to remove and reuse it.")); return }
     applyBoard(next, change)
   }
   const undo = () => {
@@ -174,7 +175,7 @@ export default function LightLab() {
     if (!next) return
     audioRef.current?.unlock(); audioRef.current?.play('hint')
     setHint(next)
-    say(next.mirror ? '깜빡이는 자리에 거울을 이 방향으로 놓아 보세요.' : '깜빡이는 거울은 치워 보세요.')
+    say(next.mirror ? localize('깜빡이는 자리에 거울을 이 방향으로 놓아 보세요.', "Place a mirror like this in the flashing spot.") : localize('깜빡이는 거울은 치워 보세요.', "Remove the flashing mirror."))
   }
   const moveCursor = (dx, dy) => {
     const x = cursorIndex < 0 ? 0 : Math.max(0, Math.min(level.w - 1, (cursorIndex % level.w) + dx))
@@ -204,29 +205,29 @@ export default function LightLab() {
   return (
     <div className={`ll-container is-${screen}`}>
       <div ref={hostRef} className="ll-host" />
-      {!webgl && <p className="ll-unsupported" role="alert">이 기기에서는 3D 실험판을 켤 수 없어요. 다른 브라우저에서 다시 열어 주세요.</p>}
+      {!webgl && <p className="ll-unsupported" role="alert">{localize("이 기기에서는 3D 실험판을 켤 수 없어요. 다른 브라우저에서 다시 열어 주세요.", "Cannot start 3D on this device. Try another browser.")}</p>}
 
       {screen === 'menu' && webgl && (
         <div className="ll-menu">
           <div className="ll-menu-page">
             <header className="ll-head">
               <div>
-                <h1>빛 꺾기 실험실</h1>
-                <p>거울을 놓아 빛의 길을 꺾고, 수정마다 꼭 맞는 색의 빛을 보내 주세요.</p>
-                <button className="ll-paper-button" aria-pressed={progress.sound} onClick={() => commit({ ...progress, sound: !progress.sound })}>소리 {progress.sound ? '켜짐' : '꺼짐'}</button>
+                <h1>{localize("빛 꺾기 실험실", "Light Lab")}</h1>
+                <p>{localize("거울을 놓아 빛의 길을 꺾고, 수정마다 꼭 맞는 색의 빛을 보내 주세요.", "Place mirrors to guide the right color to each crystal.")}</p>
+                <button className="ll-paper-button" aria-pressed={progress.sound} onClick={() => commit({ ...progress, sound: !progress.sound })}>{localize("소리", "Sound")} {progress.sound ? localize('켜짐', "On") : localize('꺼짐', "Off")}</button>
               </div>
               <CoverDiagram />
             </header>
             <div className="ll-chapters">
               {CHAPTERS.map((item, c) => (
-                <section key={item.name} className="ll-chapter" aria-label={`${c + 1}장 ${item.name}`}>
-                  <h2><span>{c + 1}장</span>{item.name}</h2>
+                <section key={item.name} className="ll-chapter" aria-label={localize(`${c + 1}장 ${item.name}`, `${c + 1} · ${item.name}`)}>
+                  <h2><span>{c + 1}{localize("장", " ·")}</span>{item.name}</h2>
                   <p>{item.line}</p>
                   <div className="ll-experiments">
                     {[0, 1, 2, 3, 4, 5].map((n) => {
                       const index = c * 6 + n, marks = progress.marks[index], open = isUnlocked(progress, index)
                       return (
-                        <button key={index} className={`ll-experiment${marks === 7 ? ' is-complete' : ''}`} disabled={!open} aria-label={open ? `실험 ${index + 1} 시작` : `실험 ${index + 1} 잠김`} onClick={() => openLevel(index)}>
+                        <button key={index} className={`ll-experiment${marks === 7 ? ' is-complete' : ''}`} disabled={!open} aria-label={open ? localize(`실험 ${index + 1} 시작`, `Lab ${index + 1} Start`) : localize(`실험 ${index + 1} 잠김`, `Lab ${index + 1} Locked`)} onClick={() => openLevel(index)}>
                           <strong>{index + 1}</strong>
                           <span className="ll-marks" aria-hidden="true">{[[MARK_SOLVED, COLOR_HEX[1]], [MARK_MARBLE, COLOR_HEX[2]], [MARK_THRIFT, COLOR_HEX[4]]].map(([mark, color]) => <i key={mark} style={marks & mark ? { background: color, borderColor: color } : undefined} />)}</span>
                         </button>
@@ -236,7 +237,7 @@ export default function LightLab() {
                 </section>
               ))}
             </div>
-            <p className="ll-legend"><Dot color={COLOR_HEX[1]} /> 수정 모두 밝히기 <Dot color={COLOR_HEX[2]} /> 유리구슬 비추기 <Dot color={COLOR_HEX[4]} /> 거울 아껴 쓰기. 세 빛을 모두 모으면 칸이 하얗게 빛나요.</p>
+            <p className="ll-legend"><Dot color={COLOR_HEX[1]} /> {localize("수정 모두 밝히기", "Light every crystal")} <Dot color={COLOR_HEX[2]} /> {localize("유리구슬 비추기", "Light the marble")} <Dot color={COLOR_HEX[4]} /> {localize("거울 아껴 쓰기. 세 빛을 모두 모으면 칸이 하얗게 빛나요.", "Use fewer mirrors. Mix all three colors to make white.")}</p>
           </div>
         </div>
       )}
@@ -245,44 +246,44 @@ export default function LightLab() {
         <div className="ll-play" data-solved={evaluation.solved} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerMove={onPointerMove} onPointerLeave={() => setCursorIndex(-1)}>
           <div ref={topRef} className="ll-top">
             <div className="ll-heading">
-              <h2>실험 {level.id}</h2>
-              <span>{level.chapter + 1}장 {chapter.name}</span>
+              <h2>{localize("실험", "Lab")} {level.id}</h2>
+              <span>{level.chapter + 1}{localize("장", " ·")} {chapter.name}</span>
             </div>
-            <ul className="ll-goals" aria-label="목표">
-              <li className={goalDone[0] ? 'is-done' : ''}><Dot color={COLOR_HEX[1]} />수정 {lit}/{evaluation.crystals.length}</li>
-              <li className={goalDone[1] ? 'is-done' : ''}><Dot color={COLOR_HEX[2]} />유리구슬</li>
-              <li className={goalDone[2] ? 'is-done' : ''}><Dot color={COLOR_HEX[4]} />거울 {level.par}개 이하</li>
+            <ul className="ll-goals" aria-label={localize("목표", "Goal")}>
+              <li className={goalDone[0] ? 'is-done' : ''}><Dot color={COLOR_HEX[1]} />{localize("수정", "Crystals")} {lit}/{evaluation.crystals.length}</li>
+              <li className={goalDone[1] ? 'is-done' : ''}><Dot color={COLOR_HEX[2]} />{localize("유리구슬", "Marble")}</li>
+              <li className={goalDone[2] ? 'is-done' : ''}><Dot color={COLOR_HEX[4]} />{localize("거울", "Mirrors")} {level.par}{localize("개 이하", " or fewer")}</li>
             </ul>
           </div>
-          <p className="ll-status" role="status">수정 {evaluation.crystals.length}개 중 {lit}개가 켜졌어요. 거울 {usedCount}개 사용.{evaluation.solved ? ' 실험 성공!' : ''}</p>
+          <p className="ll-status" role="status">{localize("수정", "Crystals")} {evaluation.crystals.length}{localize("개 중", " total, ")} {lit}{localize("개가 켜졌어요. 거울", " lit. Mirrors")} {usedCount}{localize("개 사용.", " used.")}{evaluation.solved ? localize(' 실험 성공!', " Lab complete!") : ''}</p>
           {toast && <p key={toast.id} className="ll-toast">{toast.text}</p>}
           <div ref={bottomRef} className="ll-bottom" onPointerDown={(event) => event.stopPropagation()} onPointerUp={(event) => event.stopPropagation()}>
-            <div className="ll-tray" aria-label={`남은 거울 ${level.mirrors - usedCount}개`}>
-              <span>거울</span>
+            <div className="ll-tray" aria-label={localize(`남은 거울 ${level.mirrors - usedCount}개`, `Mirrors left ${level.mirrors - usedCount}`)}>
+              <span>{localize("거울", "Mirrors")}</span>
               {Array.from({ length: level.mirrors }, (_, i) => <MirrorIcon key={i} used={i >= level.mirrors - usedCount} />)}
             </div>
             <div className="ll-tools">
-              <button onClick={undo} disabled={!history.length}>되돌리기</button>
-              <button onClick={reset} disabled={!placed.some(Boolean)}>모두 치우기</button>
-              <button onClick={showHint} disabled={evaluation.solved}>힌트</button>
-              <button onClick={() => setNotebook(true)}>실험 노트</button>
-              <button onClick={toMenu}>목록</button>
+              <button onClick={undo} disabled={!history.length}>{localize("되돌리기", "Undo")}</button>
+              <button onClick={reset} disabled={!placed.some(Boolean)}>{localize("모두 치우기", "Reset")}</button>
+              <button onClick={showHint} disabled={evaluation.solved}>{localize("힌트", "Hint")}</button>
+              <button onClick={() => setNotebook(true)}>{localize("실험 노트", "Lab notes")}</button>
+              <button onClick={toMenu}>{localize("목록", "Labs")}</button>
             </div>
           </div>
 
           {notebook && (
             <div className="ll-sheet" role="region" aria-labelledby="ll-note-title" onPointerDown={(event) => event.stopPropagation()} onPointerUp={(event) => event.stopPropagation()}>
               <div className="ll-note">
-                <h3 id="ll-note-title">{level.chapter + 1}장 {chapter.name}</h3>
+                <h3 id="ll-note-title">{level.chapter + 1}{localize("장", " ·")} {chapter.name}</h3>
                 <p>{chapter.note}</p>
                 {level.chapter >= 1 && (
-                  <ul className="ll-mixes" aria-label="빛 섞기 표">
+                  <ul className="ll-mixes" aria-label={localize("빛 섞기 표", "Mixing light")}>
                     {MIXES.map(([a, b, sum]) => <li key={sum}><Dot color={COLOR_HEX[a]} />{COLOR_NAMES[a]} + <Dot color={COLOR_HEX[b]} />{COLOR_NAMES[b]} = <Dot color={COLOR_HEX[sum]} /><b>{COLOR_NAMES[sum]}</b></li>)}
-                    <li><Dot color={COLOR_HEX[1]} /><Dot color={COLOR_HEX[2]} /><Dot color={COLOR_HEX[4]} /> 모두 = <Dot color="#fff" /><b>하양</b></li>
+                    <li><Dot color={COLOR_HEX[1]} /><Dot color={COLOR_HEX[2]} /><Dot color={COLOR_HEX[4]} /> {localize("모두 =", "All =")} <Dot color="#fff" /><b>{localize("하양", "White")}</b></li>
                   </ul>
                 )}
-                <p className="ll-note-how">빈칸을 누르면 거울이 놓이고, 한 번 더 누르면 방향이 바뀌고, 또 누르면 치워져요. 수정 받침의 색 띠가 그 수정에 필요한 빛의 색이에요.</p>
-                <button className="ll-paper-button is-primary" onClick={() => setNotebook(false)}>실험 시작</button>
+                <p className="ll-note-how">{localize("빈칸을 누르면 거울이 놓이고, 한 번 더 누르면 방향이 바뀌고, 또 누르면 치워져요. 수정 받침의 색 띠가 그 수정에 필요한 빛의 색이에요.", "Tap an empty spot to place a mirror. Tap again to rotate it, then again to remove it. The band under each crystal shows the color it needs.")}</p>
+                <button className="ll-paper-button is-primary" onClick={() => setNotebook(false)}>{localize("실험 시작", "Start lab")}</button>
               </div>
             </div>
           )}
@@ -290,16 +291,16 @@ export default function LightLab() {
           {report > 0 && !notebook && (
             <div className="ll-sheet is-report" role="region" aria-labelledby="ll-report-title" onPointerDown={(event) => event.stopPropagation()} onPointerUp={(event) => event.stopPropagation()}>
               <div className="ll-note">
-                <span className="ll-stamp" aria-hidden="true">성공</span>
-                <h3 id="ll-report-title">실험 {level.id} 성공</h3>
+                <span className="ll-stamp" aria-hidden="true">{localize("성공", "Clear")}</span>
+                <h3 id="ll-report-title">{localize("실험", "Lab")} {level.id} {localize("성공", "Clear")}</h3>
                 <ul className="ll-report-goals">
-                  {GOALS.map(([mark, label], i) => <li key={mark} className={report & mark ? 'is-done' : ''}><Dot color={COLOR_HEX[[1, 2, 4][i]]} />{label}<em>{report & mark ? '해냄' : earned & mark ? '전에 해냄' : '아직'}</em></li>)}
+                  {GOALS.map(([mark, label], i) => <li key={mark} className={report & mark ? 'is-done' : ''}><Dot color={COLOR_HEX[[1, 2, 4][i]]} />{label}<em>{report & mark ? localize('해냄', "Done") : earned & mark ? localize('전에 해냄', "Previously done") : localize('아직', "Pending")}</em></li>)}
                 </ul>
-                {(earned | report) !== 7 && <p>{!((earned | report) & MARK_MARBLE) ? '유리구슬은 다른 길로 빛을 돌려야 닿아요. 거울을 하나 더 써 보세요.' : `거울 ${level.par}개만으로도 풀 수 있어요.`}</p>}
+                {(earned | report) !== 7 && <p>{!((earned | report) & MARK_MARBLE) ? localize('유리구슬은 다른 길로 빛을 돌려야 닿아요. 거울을 하나 더 써 보세요.', "Try an extra mirror to redirect light toward the marble.") : localize(`거울 ${level.par}개만으로도 풀 수 있어요.`, `Try using just ${level.par}.`)}</p>}
                 <div className="ll-report-actions">
-                  {levelIndex < BOARDS.length - 1 && <button className="ll-paper-button is-primary" onClick={() => openLevel(levelIndex + 1)}>다음 실험</button>}
-                  <button className="ll-paper-button" onClick={() => setReport(0)}>더 해 보기</button>
-                  <button className="ll-paper-button" onClick={toMenu}>목록</button>
+                  {levelIndex < BOARDS.length - 1 && <button className="ll-paper-button is-primary" onClick={() => openLevel(levelIndex + 1)}>{localize("다음 실험", "Next lab")}</button>}
+                  <button className="ll-paper-button" onClick={() => setReport(0)}>{localize("더 해 보기", "Keep trying")}</button>
+                  <button className="ll-paper-button" onClick={toMenu}>{localize("목록", "Labs")}</button>
                 </div>
               </div>
             </div>

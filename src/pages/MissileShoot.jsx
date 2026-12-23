@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -534,14 +535,14 @@ function MissileShoot() {
 
   return (
     <div ref={containerRef} className="ms-container">
-      <Link to="/" className="ms-back">← 홈으로</Link>
+      <Link to="/" className="ms-back">{localize("← 홈으로", "← Home")}</Link>
 
       <div className="ms-game-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
         <div className="ms-game-area" ref={gameAreaRef} style={{ width: GAME_W, height: GAME_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
         {/* HUD */}
         <div className="ms-hud">
           <div className="ms-hud-left">
-            <span className="ms-hud-score">점수: {score}</span>
+            <span className="ms-hud-score">{localize("점수:", "Score:")} {score}</span>
           </div>
           <div className="ms-hud-right">
             <span className="ms-hud-stage">STAGE {stage}</span>
@@ -560,7 +561,7 @@ function MissileShoot() {
                 />
               </div>
             </div>
-            <div className="ms-core-counts" aria-label="남은 좌우 코어">
+            <div className="ms-core-counts" aria-label={localize("남은 좌우 코어", "Cores remaining on each side")}>
               <span className="ms-core-count-left">◀ LEFT {leftRemaining}</span>
               <span className="ms-core-count-right">RIGHT {rightRemaining} ▶</span>
             </div>
@@ -642,7 +643,7 @@ function MissileShoot() {
             key={it.id}
             className={`ms-item ms-item-${it.type}`}
             style={{ left: it.x, top: it.y, width: ITEM_SIZE, height: ITEM_SIZE }}
-            aria-label={it.type === 'powerup' ? '미사일 강화' : it.type === 'multishot' ? '멀티샷' : 'EMP 폭탄'}
+            aria-label={it.type === 'powerup' ? localize('미사일 강화', "Missile upgrade") : it.type === 'multishot' ? localize('멀티샷', "Multishot") : localize('EMP 폭탄', "EMP bomb")}
           >
             <ItemPickup type={it.type} />
           </div>
@@ -687,18 +688,18 @@ function MissileShoot() {
           <div className="ms-overlay">
             <div className="ms-menu">
               <div className="ms-menu-icon">🐉</div>
-              <h2>미사일 슈팅</h2>
-              <p>양쪽 길의 코어를 모두 추격하세요!</p>
+              <h2>{localize("미사일 슈팅", "Missile Strike")}</h2>
+              <p>{localize("양쪽 길의 코어를 모두 추격하세요!", "Chase the cores down both paths!")}</p>
               <div className="ms-menu-mission">
-                <span className="ms-menu-left">왼쪽 코어 추격</span>
+                <span className="ms-menu-left">{localize("왼쪽 코어 추격", "Left core")}</span>
                 <b>↔</b>
-                <span className="ms-menu-right">오른쪽 코어 추격</span>
+                <span className="ms-menu-right">{localize("오른쪽 코어 추격", "Right core")}</span>
               </div>
-              <p className="ms-menu-warning">코어가 양쪽 길로 흩어져 내려와요</p>
-              <p className="ms-menu-sub">🐉 머리가 바닥에 닿으면 게임 오버</p>
-              <p className="ms-menu-controls">← → 빠르게 이동 · 자동 발사 · Z EMP</p>
-              <button onClick={startGame}>시작하기</button>
-              <p className="ms-menu-hint">Enter / Space로 시작</p>
+              <p className="ms-menu-warning">{localize("코어가 양쪽 길로 흩어져 내려와요", "Cores split between the two paths")}</p>
+              <p className="ms-menu-sub">{localize("🐉 머리가 바닥에 닿으면 게임 오버", "🐉 Keep the head above the bottom edge")}</p>
+              <p className="ms-menu-controls">{localize("← → 빠르게 이동 · 자동 발사 · Z EMP", "← → Move · Auto-fire · Z EMP")}</p>
+              <button onClick={startGame}>{localize("시작하기", "Play")}</button>
+              <p className="ms-menu-hint">{localize("Enter / Space로 시작", "Enter / Space to start")}</p>
             </div>
           </div>
         )}
@@ -708,11 +709,11 @@ function MissileShoot() {
           <div className="ms-overlay">
             <div className="ms-clear">
               <h2>🎉 STAGE {stage} CLEAR!</h2>
-              <p>점수: {score}</p>
+              <p>{localize("점수:", "Score:")} {score}</p>
               <button onClick={() => { const next = stage + 1; setStage(next); startStage(next) }}>
-                다음 스테이지
+                {localize("다음 스테이지", "Next stage")}
               </button>
-              <p className="ms-menu-hint">Enter / Space로 계속</p>
+              <p className="ms-menu-hint">{localize("Enter / Space로 계속", "Enter / Space to continue")}</p>
             </div>
           </div>
         )}
@@ -722,13 +723,13 @@ function MissileShoot() {
           <div className="ms-overlay">
             <div className="ms-gameover">
               <h2>🐉 GAME OVER</h2>
-              <p>스테이지: {stage}</p>
-              <p>최종 점수: {score}</p>
+              <p>{localize("스테이지:", "Stage:")} {stage}</p>
+              <p>{localize("최종 점수:", "Final score:")} {score}</p>
               <div className="overlay-btns">
-                <button onClick={startGame}>다시 시작</button>
-                <Link to="/" className="overlay-btn-home">홈으로</Link>
+                <button onClick={startGame}>{localize("다시 시작", "Restart")}</button>
+                <Link to="/" className="overlay-btn-home">{localize("홈으로", "Home")}</Link>
               </div>
-              <p className="ms-menu-hint">Enter / Space로 재시작</p>
+              <p className="ms-menu-hint">{localize("Enter / Space로 재시작", "Enter / Space to restart")}</p>
             </div>
           </div>
         )}
@@ -739,12 +740,12 @@ function MissileShoot() {
         <button
           className="ms-touch-bomb"
           onClick={() => keysRef.current.add('z')}
-          aria-label="폭탄 사용"
+          aria-label={localize("폭탄 사용", "Use bomb")}
         >
           ✦ EMP ({bombs})
         </button>
       )}
-      <div className="ms-instructions">화면 좌우로 움직여 양쪽 코어를 추격하세요</div>
+      <div className="ms-instructions">{localize("화면 좌우로 움직여 양쪽 코어를 추격하세요", "Move left and right to chase both cores")}</div>
     </div>
   )
 }

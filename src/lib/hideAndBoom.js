@@ -1,10 +1,11 @@
+import { localize } from './locale.js'
 export const LANES = [0, 1, 2]
 export const AMMO_LIMIT = 3
 export const CHARGE_LIMIT = 5
 
 export const MODES = {
-  child: { name: '아이', health: 6, warning: 260, bonusBossEnergy: 0 },
-  adult: { name: '어른', health: 4, warning: 0, bonusBossEnergy: 12 },
+  child: { name: localize('아이', "Kids"), health: 6, warning: 260, bonusBossEnergy: 0 },
+  adult: { name: localize('어른', "Adults"), health: 4, warning: 0, bonusBossEnergy: 12 },
 }
 
 const cover = (art, name, max, tint) => ({ art, name, max, tint })
@@ -12,36 +13,36 @@ const attack = (name, shape, damage, warning, splash = damage) => ({ name, shape
 
 export const ARENAS = [
   {
-    id: 'ice', number: '01', name: '얼음 동굴', icon: '❄', accent: '#9cf1ff', base: '#122939',
-    hint: '얼음 바닥에서는 이동이 조금 느려요. 금이 간 엄폐물부터 피하세요.',
+    id: 'ice', number: '01', name: localize('얼음 동굴', "Ice Cave"), icon: '❄', accent: '#9cf1ff', base: '#122939',
+    hint: localize('얼음 바닥에서는 이동이 조금 느려요. 금이 간 엄폐물부터 피하세요.', "Ice slows you down. Avoid cracked cover."),
     health: 64, travel: 400, rebuild: 4050, rest: 1460,
-    covers: [cover('snow-rock', '눈바위', 3), cover('igloo', '얼음집', 3), cover('glass-ice', '서리 방벽', 2)],
-    attacks: [attack('얼음 탄', 'aimed', 1, 890), attack('얼음 파편', 'wedge', 2, 1080, 1),
-      attack('얼음 탄', 'aimed', 2, 860)],
+    covers: [cover('snow-rock', localize('눈바위', "Snow rock"), 3), cover('igloo', localize('얼음집', "Igloo"), 3), cover('glass-ice', localize('서리 방벽', "Frost wall"), 2)],
+    attacks: [attack(localize('얼음 탄', "Ice shot"), 'aimed', 1, 890), attack(localize('얼음 파편', "Ice shards"), 'wedge', 2, 1080, 1),
+      attack(localize('얼음 탄', "Ice shot"), 'aimed', 2, 860)],
   },
   {
-    id: 'fire', number: '02', name: '불꽃 계곡', icon: '♨', accent: '#ffb388', base: '#382321',
-    hint: '불꽃 물결은 세 곳을 모두 덮어요. 버틸 수 있는 엄폐물을 남겨 두세요.',
+    id: 'fire', number: '02', name: localize('불꽃 계곡', "Fire Valley"), icon: '♨', accent: '#ffb388', base: '#382321',
+    hint: localize('불꽃 물결은 세 곳을 모두 덮어요. 버틸 수 있는 엄폐물을 남겨 두세요.', "Fire waves hit all three spots. Save strong cover."),
     health: 76, travel: 290, rebuild: 4600, rest: 1470,
-    covers: [cover('basalt', '검은 용암석', 4), cover('lava-rock', '불씨 바위', 2), cover('sandstone', '잿빛 바위', 3, 'ash')],
-    attacks: [attack('용암 탄', 'aimed', 2, 910), attack('불꽃 물결', 'all', 1, 1250),
-      attack('불씨 연사', 'split', 1, 900)],
+    covers: [cover('basalt', localize('검은 용암석', "Lava rock"), 4), cover('lava-rock', localize('불씨 바위', "Ember rock"), 2), cover('sandstone', localize('잿빛 바위', "Ash rock"), 3, 'ash')],
+    attacks: [attack(localize('용암 탄', "Lava shot"), 'aimed', 2, 910), attack(localize('불꽃 물결', "Fire wave"), 'all', 1, 1250),
+      attack(localize('불씨 연사', "Ember volley"), 'split', 1, 900)],
   },
   {
-    id: 'wood', number: '03', name: '나무 숲', icon: '✿', accent: '#c7f797', base: '#1c332a',
-    hint: '덩굴은 여러 곳을 동시에 휘감지만, 나무와 덤불은 빠르게 다시 자라요.',
+    id: 'wood', number: '03', name: localize('나무 숲', "Woodlands"), icon: '✿', accent: '#c7f797', base: '#1c332a',
+    hint: localize('덩굴은 여러 곳을 동시에 휘감지만, 나무와 덤불은 빠르게 다시 자라요.', "Vines grab several spots, but trees and bushes grow back quickly."),
     health: 88, travel: 270, rebuild: 3000, rest: 1310,
-    covers: [cover('bush', '가시 덤불', 2), cover('log', '속 빈 통나무', 3), cover('stump', '뿌리 그루터기', 3)],
-    attacks: [attack('씨앗 탄', 'aimed', 2, 870), attack('덩굴 포위', 'split', 2, 1000, 1),
-      attack('돌풍 파편', 'wedge', 2, 1020, 1)],
+    covers: [cover('bush', localize('가시 덤불', "Briars"), 2), cover('log', localize('속 빈 통나무', "Hollow log"), 3), cover('stump', localize('뿌리 그루터기', "Stump"), 3)],
+    attacks: [attack(localize('씨앗 탄', "Seed shot"), 'aimed', 2, 870), attack(localize('덩굴 포위', "Vine trap"), 'split', 2, 1000, 1),
+      attack(localize('돌풍 파편', "Gust shards"), 'wedge', 2, 1020, 1)],
   },
   {
-    id: 'earth', number: '04', name: '흙바위 협곡', icon: '◆', accent: '#ffcf8c', base: '#382d28',
-    hint: '협곡의 쌍바위는 멀리 떨어진 곳도 노려요. 붉은 표시가 없는 곳으로 옮기세요.',
+    id: 'earth', number: '04', name: localize('흙바위 협곡', "Rock Canyon"), icon: '◆', accent: '#ffcf8c', base: '#382d28',
+    hint: localize('협곡의 쌍바위는 멀리 떨어진 곳도 노려요. 붉은 표시가 없는 곳으로 옮기세요.', "Twin rocks hit distant spots. Move away from red targets."),
     health: 104, travel: 310, rebuild: 3850, rest: 1220,
-    covers: [cover('sandstone', '사암 방벽', 4), cover('burrow', '흙굴', 3), cover('pebbles', '겹돌 방벽', 2)],
-    attacks: [attack('낙석', 'aimed', 2, 860), attack('땅울림', 'all', 1, 1110),
-      attack('쌍바위 낙하', 'split', 3, 1130, 1), attack('절벽 파편', 'wedge', 2, 940, 1)],
+    covers: [cover('sandstone', localize('사암 방벽', "Sandstone"), 4), cover('burrow', localize('흙굴', "Burrow"), 3), cover('pebbles', localize('겹돌 방벽', "Stone wall"), 2)],
+    attacks: [attack(localize('낙석', "Rockfall"), 'aimed', 2, 860), attack(localize('땅울림', "Quake"), 'all', 1, 1110),
+      attack(localize('쌍바위 낙하', "Twin rocks"), 'split', 3, 1130, 1), attack(localize('절벽 파편', "Cliff shards"), 'wedge', 2, 940, 1)],
   },
 ]
 

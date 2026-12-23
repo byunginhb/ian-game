@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -53,8 +54,8 @@ const ROUTES = Object.fromEntries(
 
 const WEAPONS = {
   ember: {
-    name: '불씨 발사기', short: '불씨', icon: '🔥', color: '#ff8a32', unlock: 0,
-    description: '빠르고 균형 잡힌 기본 무기',
+    name: localize('불씨 발사기', "Ember Shot"), short: localize('불씨', "Ember"), icon: '🔥', color: '#ff8a32', unlock: 0,
+    description: localize('빠르고 균형 잡힌 기본 무기', "Fast, balanced starter weapon"),
     levels: [
       { damage: 26, radius: 31, dps: 8, duration: 1450, cooldown: 280, upgrade: 120 },
       { damage: 37, radius: 36, dps: 14, duration: 1600, cooldown: 245, upgrade: 270 },
@@ -62,8 +63,8 @@ const WEAPONS = {
     ],
   },
   mortar: {
-    name: '마그마 포', short: '마그마', icon: '🌋', color: '#ffcf4a', unlock: 360,
-    description: '넓은 범위를 오래 불태워요',
+    name: localize('마그마 포', "Magma Cannon"), short: localize('마그마', "Magma"), icon: '🌋', color: '#ffcf4a', unlock: 360,
+    description: localize('넓은 범위를 오래 불태워요', "Burns a wide area over time"),
     levels: [
       { damage: 22, radius: 61, dps: 19, duration: 1800, cooldown: 410, upgrade: 230 },
       { damage: 29, radius: 69, dps: 26, duration: 1900, cooldown: 370, upgrade: 420 },
@@ -71,8 +72,8 @@ const WEAPONS = {
     ],
   },
   lance: {
-    name: '용의 창', short: '용의 창', icon: '🐉', color: '#ff5964', unlock: 560,
-    description: '좁지만 강력한 일격과 치명타',
+    name: localize('용의 창', "Dragon Spear"), short: localize('용의 창', "Dragon Spear"), icon: '🐉', color: '#ff5964', unlock: 560,
+    description: localize('좁지만 강력한 일격과 치명타', "Focused damage and critical hits"),
     levels: [
       { damage: 78, radius: 26, dps: 9, duration: 1100, cooldown: 510, crit: 0.18, upgrade: 330 },
       { damage: 103, radius: 29, dps: 12, duration: 1200, cooldown: 455, crit: 0.24, upgrade: 560 },
@@ -80,8 +81,8 @@ const WEAPONS = {
     ],
   },
   storm: {
-    name: '불벼락 코어', short: '불벼락', icon: '⚡', color: '#71e2ff', unlock: 920,
-    description: '가까운 악당에게 불꽃이 연쇄돼요',
+    name: localize('불벼락 코어', "Storm Core"), short: localize('불벼락', "Storm"), icon: '⚡', color: '#71e2ff', unlock: 920,
+    description: localize('가까운 악당에게 불꽃이 연쇄돼요', "Fire jumps to nearby enemies"),
     levels: [
       { damage: 43, radius: 43, dps: 15, duration: 1450, cooldown: 390, chains: 2, upgrade: 480 },
       { damage: 55, radius: 48, dps: 20, duration: 1600, cooldown: 345, chains: 3, upgrade: 720 },
@@ -92,10 +93,10 @@ const WEAPONS = {
 const WEAPON_ORDER = ['ember', 'mortar', 'lance', 'storm']
 
 const ENEMIES = {
-  goblin: { name: '킥킥 고블린', hp: 44, speed: 54, reward: 13, damage: 1, radius: 21, crop: [0, 50, 305, 430] },
-  brute: { name: '불바위 덩치', hp: 135, speed: 31, reward: 25, damage: 2, radius: 29, crop: [300, 0, 383, 480], armor: 0.12 },
-  shade: { name: '푸른 그림자', hp: 78, speed: 78, reward: 19, damage: 1, radius: 22, crop: [0, 500, 315, 524] },
-  king: { name: '악당왕', hp: 610, speed: 27, reward: 120, damage: 4, radius: 38, crop: [285, 450, 398, 574], armor: 0.08 },
+  goblin: { name: localize('킥킥 고블린', "Giggling Goblin"), hp: 44, speed: 54, reward: 13, damage: 1, radius: 21, crop: [0, 50, 305, 430] },
+  brute: { name: localize('불바위 덩치', "Lava Brute"), hp: 135, speed: 31, reward: 25, damage: 2, radius: 29, crop: [300, 0, 383, 480], armor: 0.12 },
+  shade: { name: localize('푸른 그림자', "Blue Shade"), hp: 78, speed: 78, reward: 19, damage: 1, radius: 22, crop: [0, 500, 315, 524] },
+  king: { name: localize('악당왕', "Villain King"), hp: 610, speed: 27, reward: 120, damage: 4, radius: 38, crop: [285, 450, 398, 574], armor: 0.08 },
 }
 
 const DEFAULT_PROFILE = {
@@ -287,7 +288,7 @@ function LavaCastle() {
     gameRef.current = g
     setStage(nextStage)
     setPhase('playing')
-    setToast(nextStage % 5 === 0 ? '👑 세 갈래 보스 부대 출현!' : nextStage >= 3 ? '⚠️ 세 방향 동시 습격!' : `STAGE ${nextStage} · 세 갈래 방어`)
+    setToast(nextStage % 5 === 0 ? localize('👑 세 갈래 보스 부대 출현!', "👑 Bosses on all three paths!") : nextStage >= 3 ? localize('⚠️ 세 방향 동시 습격!', "⚠️ Attack on all sides!") : localize(`STAGE ${nextStage} · 세 갈래 방어`, `STAGE ${nextStage} · Guard three paths`))
     gameClock.setTimeout(() => setToast(''), 1700)
     syncHud()
   }, [ensureAudio, syncHud])
@@ -521,7 +522,7 @@ function LavaCastle() {
           g.gateHp[enemy.route] -= gateDamage
           g.combo = 0; g.shake = 10; g.flash = 0.35
           const gate = pointOnRoute(enemy.route, ROUTES[enemy.route].length)
-          g.floaters.push({ x: gate.x, y: gate.y - 18, text: `성문 -${gateDamage}`, life: 1.1, color: '#ff6868' })
+          g.floaters.push({ x: gate.x, y: gate.y - 18, text: localize(`성문 -${gateDamage}`, `Gate -${gateDamage}`), life: 1.1, color: '#ff6868' })
           playSound('leak')
           if (g.gateHp[enemy.route] <= 0) loseGame()
         }
@@ -585,10 +586,10 @@ function LavaCastle() {
     targets.forEach((enemy) => damageEnemy(enemy, directDamage, now))
     if (targets.length === 0 && candidates[0] && now - candidates[0].lastShieldHit > 500) {
       candidates[0].lastShieldHit = now
-      g.floaters.push({ x: candidates[0].x, y: candidates[0].y - 25, text: '입구 보호막!', life: 0.85, color: '#8be8ff' })
+      g.floaters.push({ x: candidates[0].x, y: candidates[0].y - 25, text: localize('입구 보호막!', "Entry shield!"), life: 0.85, color: '#8be8ff' })
       addParticles(candidates[0].x, candidates[0].y, 6, '#75ddff')
     }
-    if (critical && targets[0]) g.floaters.push({ x: targets[0].x, y: targets[0].y - 20, text: '치명타!', life: 0.9, color: '#fff072' })
+    if (critical && targets[0]) g.floaters.push({ x: targets[0].x, y: targets[0].y - 20, text: localize('치명타!', "Critical hit!"), life: 0.9, color: '#fff072' })
     if (stats.chains && targets[0]) {
       let current = targets[0]
       const chained = new Set([current.id])
@@ -634,7 +635,7 @@ function LavaCastle() {
     if (current.levels[key] >= 0 || current.coins < def.unlock) return
     const next = { ...current, coins: current.coins - def.unlock, selected: key, levels: { ...current.levels, [key]: 0 } }
     gameRef.current.coins = next.coins; gameRef.current.weapon = key
-    persist(next); syncHud(); setToast(`${def.icon} ${def.name} 해금!`); gameClock.setTimeout(() => setToast(''), 1400)
+    persist(next); syncHud(); setToast(localize(`${def.icon} ${def.name} 해금!`, `${def.icon} ${def.name} unlocked!`)); gameClock.setTimeout(() => setToast(''), 1400)
   }, [persist, syncHud])
 
   const upgradeWeapon = useCallback((key) => {
@@ -654,19 +655,19 @@ function LavaCastle() {
 
   return (
     <div className="lc-container" ref={containerRef}>
-      <Link className="lc-back" to="/">← 게임 목록</Link>
+      <Link className="lc-back" to="/">{localize("← 게임 목록", "← Games")}</Link>
       <div className="lc-shell" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
         <div className="lc-game" style={{ width: GAME_W, height: GAME_H, '--game-scale': scale, transform: `scale(${scale})` }}>
           <header className="lc-hud" style={{ height: TOP_H }}>
-            <div className="lc-brand"><span className="lc-brand-mark">🌋</span><div><b>용암 수호대</b><small>CASTLE GUARD</small></div></div>
-            <div className="lc-stat"><small>세 성문</small><strong className="lc-gate-total">
+            <div className="lc-brand"><span className="lc-brand-mark">🌋</span><div><b>{localize("용암 수호대", "Lava Castle")}</b><small>CASTLE GUARD</small></div></div>
+            <div className="lc-stat"><small>{localize("세 성문", "Gates")}</small><strong className="lc-gate-total">
               {hud.gateHp.map((hp, index) => (
-                <span key={ROUTE_ORDER[index]} style={{ '--route': ROUTE_COLORS[ROUTE_ORDER[index]] }}><i>{index === 0 ? '좌' : index === 1 ? '중' : '우'}</i>{hp}</span>
+                <span key={ROUTE_ORDER[index]} style={{ '--route': ROUTE_COLORS[ROUTE_ORDER[index]] }}><i>{index === 0 ? localize('좌', "L") : index === 1 ? localize('중', "C") : localize('우', "R")}</i>{hp}</span>
               ))}
             </strong></div>
-            <div className="lc-stat"><small>스테이지</small><strong>{stage}<em>/{TOTAL_STAGES}</em></strong></div>
-            <div className="lc-stat lc-coin"><small>보유</small><strong>◆ {hud.coins}</strong></div>
-            <button className="lc-sound" onClick={() => setMuted((value) => !value)} aria-label="소리 켜기/끄기">{muted ? '🔇' : '🔊'}</button>
+            <div className="lc-stat"><small>{localize("스테이지", "Stage")}</small><strong>{stage}<em>/{TOTAL_STAGES}</em></strong></div>
+            <div className="lc-stat lc-coin"><small>{localize("보유", "Coins")}</small><strong>◆ {hud.coins}</strong></div>
+            <button className="lc-sound" onClick={() => setMuted((value) => !value)} aria-label={localize("소리 켜기/끄기", "Toggle sound")}>{muted ? '🔇' : '🔊'}</button>
           </header>
 
           <main
@@ -676,8 +677,8 @@ function LavaCastle() {
             <canvas ref={canvasRef} className="lc-canvas" style={{ width: GAME_W, height: FIELD_H }} onPointerDown={shoot} />
             {phase === 'playing' && (
               <>
-                <div className="lc-wave-chip">남은 <b>{hud.remaining}</b></div>
-                <div className="lc-route-radar" aria-label="길마다 남은 악당 수와 성문 내구도">
+                <div className="lc-wave-chip">{localize("남은", "Left")} <b>{hud.remaining}</b></div>
+                <div className="lc-route-radar" aria-label={localize("길마다 남은 악당 수와 성문 내구도", "Enemies and gate HP by path")}>
                   {ROUTE_ORDER.map((route, index) => (
                     <span key={route} style={{ '--route': ROUTE_COLORS[route] }}>
                       <i>{index === 0 ? '↖' : index === 1 ? '↑' : '↗'}</i>
@@ -688,9 +689,9 @@ function LavaCastle() {
                 </div>
                 {hud.combo > 1 && <div className="lc-combo"><b>{hud.combo}</b> COMBO!</div>}
                 <button className={`lc-eruption${hud.ultimate >= 100 ? ' ready' : ''}`} onClick={useEruption}>
-                  <span>🌋</span><div><b>{hud.ultimate >= 100 ? '대분화!' : '분화 충전'}</b><i><em style={{ width: `${hud.ultimate}%` }} /></i></div>
+                  <span>🌋</span><div><b>{hud.ultimate >= 100 ? localize('대분화!', "Erupt!") : localize('분화 충전', "Charging")}</b><i><em style={{ width: `${hud.ultimate}%` }} /></i></div>
                 </button>
-                <div className="lc-guide">⚠️ 성문 하나라도 무너지면 패배!</div>
+                <div className="lc-guide">{localize("⚠️ 성문 하나라도 무너지면 패배!", "⚠️ Lose one gate and the castle falls!")}</div>
               </>
             )}
 
@@ -700,23 +701,23 @@ function LavaCastle() {
                   {phase === 'menu' && (
                     <>
                       <div className="lc-kicker">IAN'S VOLCANIC DEFENSE</div>
-                      <h1><span>용암</span> 수호대</h1>
-                      <p>서로 만나지 않는 세 길과 세 성문을<br />뜨거운 용암으로 모두 지켜내세요!</p>
-                      <div className="lc-how"><span>🏰<b>3개 성문</b></span><span>🔥<b>터치 발사</b></span><span>◆<b>무기 강화</b></span></div>
+                      <h1><span>{localize("용암", "Lava")}</span> {localize("수호대", "Castle")}</h1>
+                      <p>{localize("서로 만나지 않는 세 길과 세 성문을", "Three paths lead to three gates.")}<br />{localize("뜨거운 용암으로 모두 지켜내세요!", "Use lava to protect them all!")}</p>
+                      <div className="lc-how"><span>🏰<b>{localize("3개 성문", "3 gates")}</b></span><span>🔥<b>{localize("터치 발사", "Tap to fire")}</b></span><span>◆<b>{localize("무기 강화", "Upgrade")}</b></span></div>
                     </>
                   )}
                   {phase === 'clear' && (
-                    <><div className="lc-result-icon">🏆</div><h2>스테이지 {stage} 방어 성공!</h2><p>세 성문을 지키고 <b>◆ {hud.earned}</b>을 모았어요.</p></>
+                    <><div className="lc-result-icon">🏆</div><h2>{localize("스테이지", "Stage")} {stage} {localize("방어 성공!", "clear!")}</h2><p>{localize("세 성문을 지키고", "Gates safe! You earned")} <b>◆ {hud.earned}</b>{localize("을 모았어요.", ".")}</p></>
                   )}
                   {phase === 'gameover' && (
-                    <><div className="lc-result-icon">🚪</div><h2>성문이 뚫렸어요!</h2><p>세 길을 골고루 지키며 스테이지 {stage}에 다시 도전해요.</p></>
+                    <><div className="lc-result-icon">🚪</div><h2>{localize("성문이 뚫렸어요!", "Gate breached!")}</h2><p>{localize("세 길을 골고루 지키며 스테이지", "Guard all three paths in stage")} {stage}{localize("에 다시 도전해요.", " and try again.")}</p></>
                   )}
                   {phase === 'victory' && (
-                    <><div className="lc-result-icon">👑</div><h2>전설의 수호자!</h2><p>모든 악당을 물리치고 화산 왕국을 지켰어요!</p></>
+                    <><div className="lc-result-icon">👑</div><h2>{localize("전설의 수호자!", "Legendary guard!")}</h2><p>{localize("모든 악당을 물리치고 화산 왕국을 지켰어요!", "You saved the volcanic kingdom!")}</p></>
                   )}
 
                   <div className="lc-loadout">
-                    <div className="lc-loadout-head"><span>대장간</span><b>◆ {profile.coins}</b></div>
+                    <div className="lc-loadout-head"><span>{localize("대장간", "Forge")}</span><b>◆ {profile.coins}</b></div>
                     <div className="lc-weapon-tabs">
                       {WEAPON_ORDER.map((key) => {
                         const def = WEAPONS[key]
@@ -730,17 +731,17 @@ function LavaCastle() {
                     </div>
                     <div className="lc-weapon-detail">
                       <div className="lc-weapon-orb" style={{ '--weapon': selectedDef.color }}>{selectedDef.icon}</div>
-                      <div><b>{selectedDef.name} <em>Lv.{selectedLevel + 1}</em></b><p>{selectedDef.description}</p><small>위력 {selectedStats.damage} · 범위 {selectedStats.radius}</small></div>
+                      <div><b>{selectedDef.name} <em>Lv.{selectedLevel + 1}</em></b><p>{selectedDef.description}</p><small>{localize("위력", "Power")} {selectedStats.damage} {localize("· 범위", "· Range")} {selectedStats.radius}</small></div>
                       {selectedStats.upgrade ? (
-                        <button disabled={profile.coins < selectedStats.upgrade} onClick={() => upgradeWeapon(profile.selected)}>강화<br /><b>{selectedStats.upgrade}◆</b></button>
+                        <button disabled={profile.coins < selectedStats.upgrade} onClick={() => upgradeWeapon(profile.selected)}>{localize("강화", "Upgrade")}<br /><b>{selectedStats.upgrade}◆</b></button>
                       ) : <span className="lc-max">MAX</span>}
                     </div>
                   </div>
 
                   <button className="lc-start" onClick={() => startStage(phase === 'clear' ? stage + 1 : phase === 'gameover' ? stage : 1)}>
-                    {phase === 'menu' ? '수호 작전 시작' : phase === 'clear' ? '다음 스테이지' : phase === 'victory' ? '처음부터 다시' : '다시 도전'} <span>→</span>
+                    {phase === 'menu' ? localize('수호 작전 시작', "Play") : phase === 'clear' ? localize('다음 스테이지', "Next stage") : phase === 'victory' ? localize('처음부터 다시', "Start over") : localize('다시 도전', "Retry")} <span>→</span>
                   </button>
-                  {profile.bestScore > 0 && <small className="lc-record">최고 기록 {profile.bestScore.toLocaleString()}점 · 최고 스테이지 {profile.bestStage}</small>}
+                  {profile.bestScore > 0 && <small className="lc-record">{localize("최고 기록", "Best")} {profile.bestScore.toLocaleString()}{localize("점 · 최고 스테이지", " pts · Top stage")} {profile.bestStage}</small>}
                 </section>
               </div>
             )}

@@ -1,3 +1,4 @@
+import { language, localize } from '../lib/locale.js'
 import { useState, useEffect, useRef } from 'react'
 import { gameClock } from '../lib/gameClock'
 import { removeBackground, keepMainParts } from './paperCutout'
@@ -12,38 +13,38 @@ const PAPER_COLORS = ['#ff5a5f', '#ffb400', '#00c2a8', '#3d8bff', '#a86bff', '#f
 
 const STARTERS = [
   {
-    id: 's-frog', emoji: '🐸', name: '폴짝 개구리 병장', intro: '연습 상대! 통통 튀는 초록 용사예요.', element: '풀',
-    energy: 72, power: 60, defense: 64, speed: 78, skill: 66, luck: 70, ultimate: '폴짝폴짝 잎사귀 폭풍',
-    defenseReason: '말랑한 몸이 충격을 받아넘겨요.', speedReason: '폴짝폴짝 뛰어서 빨라요.', luckReason: '웃는 얼굴이 복을 불러요.',
-    energyReason: '몸통이 통통해서 잘 버텨요.', powerReason: '뒷다리 점프가 힘차요.', skillReason: '다리 접기가 꽤 까다로워요.', elementReason: '온몸이 풀잎 같은 초록이에요.',
+    id: 's-frog', emoji: '🐸', name: localize('폴짝 개구리 병장', 'Sgt. Hopper'), intro: localize('연습 상대! 통통 튀는 초록 용사예요.', 'A bouncy green training partner.'), element: '풀',
+    energy: 72, power: 60, defense: 64, speed: 78, skill: 66, luck: 70, ultimate: localize('폴짝폴짝 잎사귀 폭풍', 'Leaf Storm'),
+    defenseReason: localize('말랑한 몸이 충격을 받아넘겨요.', 'A soft body absorbs hits.'), speedReason: localize('폴짝폴짝 뛰어서 빨라요.', 'Long jumps make this frog quick.'), luckReason: localize('웃는 얼굴이 복을 불러요.', 'That smile brings good luck.'),
+    energyReason: localize('몸통이 통통해서 잘 버텨요.', 'A round body can take a hit.'), powerReason: localize('뒷다리 점프가 힘차요.', 'Strong back legs power every jump.'), skillReason: localize('다리 접기가 꽤 까다로워요.', 'The legs take skill to fold.'), elementReason: localize('온몸이 풀잎 같은 초록이에요.', 'Bright green from head to toe.'),
   },
   {
-    id: 's-plane', emoji: '✈️', name: '쌩쌩 비행기 대위', intro: '연습 상대! 하늘을 가르는 날쌘 용사예요.', element: '바람',
-    energy: 58, power: 70, defense: 48, speed: 92, skill: 76, luck: 62, ultimate: '회오리 급강하',
-    defenseReason: '날개가 얇아서 잘 구겨져요.', speedReason: '하늘을 쌩쌩 날아다녀요.', luckReason: '바람이 도와줄 때가 있어요.',
-    energyReason: '몸이 얇아서 조금 약해요.', powerReason: '뾰족한 코로 쌩 하고 찔러요.', skillReason: '날개 균형이 아주 정교해요.', elementReason: '바람을 타고 나는 모양이에요.',
+    id: 's-plane', emoji: '✈️', name: localize('쌩쌩 비행기 대위', 'Captain Jet'), intro: localize('연습 상대! 하늘을 가르는 날쌘 용사예요.', 'A speedy training partner from the skies.'), element: '바람',
+    energy: 58, power: 70, defense: 48, speed: 92, skill: 76, luck: 62, ultimate: localize('회오리 급강하', 'Spiral Dive'),
+    defenseReason: localize('날개가 얇아서 잘 구겨져요.', 'Thin wings crumple easily.'), speedReason: localize('하늘을 쌩쌩 날아다녀요.', 'This plane zips through the air.'), luckReason: localize('바람이 도와줄 때가 있어요.', 'A breeze can lend a hand.'),
+    energyReason: localize('몸이 얇아서 조금 약해요.', 'A thin body is a little fragile.'), powerReason: localize('뾰족한 코로 쌩 하고 찔러요.', 'A pointy nose leads the charge.'), skillReason: localize('날개 균형이 아주 정교해요.', 'The wings balance perfectly.'), elementReason: localize('바람을 타고 나는 모양이에요.', 'Made to ride the wind.'),
   },
   {
-    id: 's-boat', emoji: '⛵', name: '둥실 종이배 선장', intro: '연습 상대! 물 위에서는 누구보다 든든해요.', element: '물',
-    energy: 80, power: 62, defense: 78, speed: 55, skill: 58, luck: 66, ultimate: '출렁출렁 큰 파도',
-    defenseReason: '두 겹 바닥이 든든해요.', speedReason: '물결 따라 천천히 가요.', luckReason: '순풍을 자주 만나요.',
-    energyReason: '바닥이 넓어서 잘 안 넘어져요.', powerReason: '돛으로 힘껏 밀어붙여요.', skillReason: '접는 방법은 쉬운 편이에요.', elementReason: '물 위를 떠다니는 배니까요.',
+    id: 's-boat', emoji: '⛵', name: localize('둥실 종이배 선장', 'Captain Bob'), intro: localize('연습 상대! 물 위에서는 누구보다 든든해요.', 'A trusty training partner on the water.'), element: '물',
+    energy: 80, power: 62, defense: 78, speed: 55, skill: 58, luck: 66, ultimate: localize('출렁출렁 큰 파도', 'Tidal Wave'),
+    defenseReason: localize('두 겹 바닥이 든든해요.', 'A double hull adds strength.'), speedReason: localize('물결 따라 천천히 가요.', 'Drifts slowly with the current.'), luckReason: localize('순풍을 자주 만나요.', 'Often catches a fair wind.'),
+    energyReason: localize('바닥이 넓어서 잘 안 넘어져요.', 'A wide base keeps this boat steady.'), powerReason: localize('돛으로 힘껏 밀어붙여요.', 'The sail gives an extra push.'), skillReason: localize('접는 방법은 쉬운 편이에요.', 'A simple design to fold.'), elementReason: localize('물 위를 떠다니는 배니까요.', 'Built to float on water.'),
   },
   {
-    id: 's-star', emoji: '✴️', name: '번쩍 표창 닌자', intro: '연습 상대! 빙글빙글 돌며 번쩍이는 용사예요.', element: '전기',
-    energy: 60, power: 74, defense: 52, speed: 84, skill: 70, luck: 74, ultimate: '빙글빙글 번개 표창',
-    defenseReason: '얇아서 막는 건 서툴러요.', speedReason: '빙글빙글 돌며 날아가요.', luckReason: '별 모양이라 운이 좋아요.',
-    energyReason: '납작해서 맞으면 조금 아파요.', powerReason: '뾰족한 끝이 네 개나 있어요.', skillReason: '두 장을 끼워 맞춰야 해요.', elementReason: '번개처럼 뾰족뾰족한 모양이에요.',
+    id: 's-star', emoji: '✴️', name: localize('번쩍 표창 닌자', 'Spark Ninja'), intro: localize('연습 상대! 빙글빙글 돌며 번쩍이는 용사예요.', 'A spinning, sparkling training partner.'), element: '전기',
+    energy: 60, power: 74, defense: 52, speed: 84, skill: 70, luck: 74, ultimate: localize('빙글빙글 번개 표창', 'Lightning Star'),
+    defenseReason: localize('얇아서 막는 건 서툴러요.', 'Thin blades offer little cover.'), speedReason: localize('빙글빙글 돌며 날아가요.', 'Spins through the air.'), luckReason: localize('별 모양이라 운이 좋아요.', 'Stars bring good luck.'),
+    energyReason: localize('납작해서 맞으면 조금 아파요.', 'Flat shapes bend easily.'), powerReason: localize('뾰족한 끝이 네 개나 있어요.', 'Four sharp points give extra power.'), skillReason: localize('두 장을 끼워 맞춰야 해요.', 'Two sheets fit together perfectly.'), elementReason: localize('번개처럼 뾰족뾰족한 모양이에요.', 'Sharp angles look like lightning.'),
   },
   {
-    id: 's-fox', emoji: '🦊', name: '활활 여우 중사', intro: '연습 상대! 꼬리에 불꽃을 단 재빠른 용사예요.', element: '불',
-    energy: 66, power: 76, defense: 56, speed: 80, skill: 72, luck: 64, ultimate: '활활 불꽃 꼬리치기',
-    energyReason: '몸집은 작아도 야무져요.', powerReason: '뾰족한 귀와 주둥이로 찔러요.', defenseReason: '몸이 가늘어서 막기는 어려워요.', speedReason: '살금살금 재빨라요.', skillReason: '얼굴 접기가 섬세해요.', luckReason: '꾀가 많아 위기를 잘 넘겨요.', elementReason: '불꽃 같은 주황색이에요.',
+    id: 's-fox', emoji: '🦊', name: localize('활활 여우 중사', 'Sgt. Ember'), intro: localize('연습 상대! 꼬리에 불꽃을 단 재빠른 용사예요.', 'A quick training partner with a fiery tail.'), element: '불',
+    energy: 66, power: 76, defense: 56, speed: 80, skill: 72, luck: 64, ultimate: localize('활활 불꽃 꼬리치기', 'Flame Tail'),
+    energyReason: localize('몸집은 작아도 야무져요.', 'Small but tough.'), powerReason: localize('뾰족한 귀와 주둥이로 찔러요.', 'Sharp ears and a pointy snout.'), defenseReason: localize('몸이 가늘어서 막기는 어려워요.', 'A slim body offers little cover.'), speedReason: localize('살금살금 재빨라요.', 'Quick and quiet.'), skillReason: localize('얼굴 접기가 섬세해요.', 'Folding the face takes care.'), luckReason: localize('꾀가 많아 위기를 잘 넘겨요.', 'Clever tricks save the day.'), elementReason: localize('불꽃 같은 주황색이에요.', 'Orange as a flame.'),
   },
   {
-    id: 's-turtle', emoji: '🐢', name: '든든 거북 상사', intro: '연습 상대! 느리지만 절대 물러서지 않아요.', element: '땅',
-    energy: 88, power: 58, defense: 92, speed: 42, skill: 62, luck: 68, ultimate: '쿵쿵 바위 등껍질',
-    energyReason: '몸이 묵직해서 오래 버텨요.', powerReason: '천천히 꾹 밀어붙여요.', defenseReason: '단단한 등껍질이 방패예요.', speedReason: '엉금엉금 느려요.', skillReason: '등껍질 무늬가 꼼꼼해요.', luckReason: '오래 살아서 복이 많아요.', elementReason: '바위처럼 단단한 모습이에요.',
+    id: 's-turtle', emoji: '🐢', name: localize('든든 거북 상사', 'Major Shell'), intro: localize('연습 상대! 느리지만 절대 물러서지 않아요.', 'A slow but fearless training partner.'), element: '땅',
+    energy: 88, power: 58, defense: 92, speed: 42, skill: 62, luck: 68, ultimate: localize('쿵쿵 바위 등껍질', 'Boulder Shell'),
+    energyReason: localize('몸이 묵직해서 오래 버텨요.', 'A heavy build gives stamina.'), powerReason: localize('천천히 꾹 밀어붙여요.', 'Pushes ahead with steady force.'), defenseReason: localize('단단한 등껍질이 방패예요.', 'A hard shell makes a great shield.'), speedReason: localize('엉금엉금 느려요.', 'Moves at a crawl.'), skillReason: localize('등껍질 무늬가 꼼꼼해요.', 'An intricate shell pattern.'), luckReason: localize('오래 살아서 복이 많아요.', 'A long life brings good luck.'), elementReason: localize('바위처럼 단단한 모습이에요.', 'Solid as a rock.'),
   },
 ]
 
@@ -53,12 +54,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const maxHp = (s) => 150 + s.energy * 3
 // 능력치: [키, 이름, 그림, 색, 전투에서 하는 일]
 const STATS = [
-  ['energy', '에너지', '❤️', '#ff5a7a', '체력이 많아져요'],
-  ['power', '파워', '💪', '#ff9f1c', '공격이 세져요'],
-  ['defense', '방어', '🛡️', '#3d8bff', '맞아도 덜 아파요'],
-  ['speed', '스피드', '💨', '#00c2a8', '먼저 공격하고 잘 피해요'],
-  ['skill', '기술', '✨', '#7c5cff', '필살기가 빨리 차고 세져요'],
-  ['luck', '행운', '🍀', '#5bbf3a', '급소를 잘 맞혀요'],
+  ['energy', localize('에너지', 'Energy'), '❤️', '#ff5a7a', localize('체력이 많아져요', 'More health')],
+  ['power', localize('파워', 'Power'), '💪', '#ff9f1c', localize('공격이 세져요', 'Stronger attacks')],
+  ['defense', localize('방어', 'Defense'), '🛡️', '#3d8bff', localize('맞아도 덜 아파요', 'Take less damage')],
+  ['speed', localize('스피드', 'Speed'), '💨', '#00c2a8', localize('먼저 공격하고 잘 피해요', 'Strike first and dodge')],
+  ['skill', localize('기술', 'Skill'), '✨', '#7c5cff', localize('필살기가 빨리 차고 세져요', 'Stronger specials charge faster')],
+  ['luck', localize('행운', 'Luck'), '🍀', '#5bbf3a', localize('급소를 잘 맞혀요', 'More critical hits')],
 ]
 const stars = (s) => {
   const t = STATS.reduce((n, [k]) => n + s[k], 0)
@@ -67,7 +68,7 @@ const stars = (s) => {
 // 예전에 만든 병사에는 없는 능력치를 기존 값에서 정해 채운다(매번 같은 값)
 const fillStats = (s) => ({
   defense: 40 + ((s.energy * 7 + s.power * 3) % 51), speed: 40 + ((s.skill * 7 + s.power * 5) % 51), luck: 40 + ((s.energy * 3 + s.skill * 11) % 51),
-  defenseReason: '몸이 단단해 보여요.', speedReason: '가볍고 날쌔 보여요.', luckReason: '보고 있으면 기분이 좋아져요.',
+  defenseReason: localize('몸이 단단해 보여요.', 'Looks sturdy.'), speedReason: localize('가볍고 날쌔 보여요.', 'Looks quick and light.'), luckReason: localize('보고 있으면 기분이 좋아져요.', 'A cheerful sight.'),
   ...s,
 })
 
@@ -259,14 +260,14 @@ function localGuess(src) {
     : hue < 35 || hue >= 330 ? '불' : hue < 70 ? '전기' : hue < 170 ? '풀' : hue < 260 ? '물' : '바람'
   const seed = Math.round(r * 3 + g * 5 + b * 7)
   const st = (k) => 55 + ((seed * k) % 36)
-  const adj = pick(['용감한', '씩씩한', '날쌘', '든든한', '반짝이는', '늠름한'])
+  const adj = pick([localize('용감한', 'Brave'), localize('씩씩한', 'Bold'), localize('날쌘', 'Quick'), localize('든든한', 'Stout'), localize('반짝이는', 'Bright'), localize('늠름한', 'Noble')])
   return {
-    name: `${adj} ${element} 용사`, intro: '사진에서 태어난 새 용사예요.', element,
+    name: localize(`${adj} ${element} 용사`, `${adj} ${EL[element].label} Hero`), intro: localize('사진에서 태어난 새 용사예요.', 'A new hero from your photo.'), element,
     energy: st(7), power: st(11), defense: st(17), speed: st(19), skill: st(13), luck: st(23),
-    defenseReason: '몸이 단단해 보여요.', speedReason: '가볍고 날쌔 보여요.', luckReason: '보고 있으면 기분이 좋아져요.',
-    energyReason: '단단하고 튼튼해 보여요.', powerReason: '색이 또렷해서 힘이 느껴져요.',
-    skillReason: '모양이 또렷하고 멋져요.', elementReason: `색이 ${element} 속성과 닮았어요.`,
-    ultimate: `${element}의 대폭풍`, box: [0, 0, 1000, 1000],
+    defenseReason: localize('몸이 단단해 보여요.', 'Looks sturdy.'), speedReason: localize('가볍고 날쌔 보여요.', 'Looks quick and light.'), luckReason: localize('보고 있으면 기분이 좋아져요.', 'A cheerful sight.'),
+    energyReason: localize('단단하고 튼튼해 보여요.', 'Looks tough and strong.'), powerReason: localize('색이 또렷해서 힘이 느껴져요.', 'Bold colors show power.'),
+    skillReason: localize('모양이 또렷하고 멋져요.', 'A striking shape.'), elementReason: localize(`색이 ${element} 속성과 닮았어요.`, `Its colors match ${EL[element].label}.`),
+    ultimate: localize(`${element}의 대폭풍`, `${EL[element].label} Storm`), box: [0, 0, 1000, 1000],
   }
 }
 
@@ -470,7 +471,7 @@ function Sparkles({ count = SPARKS.length }) {
 }
 
 function ElementBadge({ el }) {
-  return <span className="pa-el" style={{ '--el': EL[el].color }}>{EL[el].emoji} {el}</span>
+  return <span className="pa-el" style={{ '--el': EL[el].color }}>{EL[el].emoji} {EL[el].label}</span>
 }
 
 function Sheet({ s, onRename }) {
@@ -484,9 +485,9 @@ function Sheet({ s, onRename }) {
         </span>
         <Sparkles />
       </div>
-      <div className="pa-stars" aria-label={`별 ${stars(s)}개`}>{'★'.repeat(stars(s))}<span>{'★'.repeat(5 - stars(s))}</span></div>
+      <div className="pa-stars" aria-label={localize(`별 ${stars(s)}개`, `Stars ${stars(s)}`)}>{'★'.repeat(stars(s))}<span>{'★'.repeat(5 - stars(s))}</span></div>
       {onRename
-        ? <input className="pa-name-input" value={s.name} maxLength={16} aria-label="병사 이름" onChange={(e) => onRename(e.target.value)} />
+        ? <input className="pa-name-input" value={s.name} maxLength={16} aria-label={localize("병사 이름", "Hero name")} onChange={(e) => onRename(e.target.value)} />
         : <h2 className="pa-sheet-name">{s.name}</h2>}
       <p className="pa-intro">{s.intro}</p>
       <div className="pa-el-row">
@@ -500,8 +501,8 @@ function Sheet({ s, onRename }) {
           <p className="pa-reason">{s[`${key}Reason`]}</p>
         </div>
       ))}
-      <div className="pa-ult">💥 필살기 <b>{s.ultimate}</b></div>
-      <p className="pa-reason">상성: {EL[s.element].why}</p>
+      <div className="pa-ult">{localize('💥 필살기', '💥 Special')} <b>{s.ultimate}</b></div>
+      <p className="pa-reason">{localize('상성:', 'Matchup:')} {EL[s.element].why}</p>
     </div>
   )
 }
@@ -643,7 +644,7 @@ function Battle({ teams, onExit, onWin, onRematch }) {
       const mulVs = (k) => (EL[el].beats.includes(S[k].element) ? 1.3 : EL[S[k].element].beats.includes(el) ? 0.8 : 1)
       // 방어 40~100 → 피해 10~25% 감소. 여럿이 싸울 때는 전투가 늘어지지 않게 피해를 키운다(2:2 1.3배, 3:3 1.6배)
       const guard = (k) => (1 - S[k].defense / 400) * (0.7 + half * 0.3)
-      const edgeVs = (k) => (mulVs(k) > 1 ? '상성 우위!' : mulVs(k) < 1 ? '상성 불리…' : '')
+      const edgeVs = (k) => (mulVs(k) > 1 ? localize('상성 우위!', 'Advantage!') : mulVs(k) < 1 ? localize('상성 불리…', 'Disadvantage…') : '')
       // 상성이 유리한 상대를 먼저 노린다
       const j = foes.reduce((best, k) => (mulVs(k) > mulVs(best) ? k : best), pick(foes))
       const mul = mulVs(j), edge = edgeVs(j)
@@ -651,7 +652,7 @@ function Battle({ teams, onExit, onWin, onRematch }) {
       if (gv[t] >= 100) {
         // ── 필살기: 살아 있는 상대 모두를 때린다 ──
         addGauge(t, -100)
-        setNote(`${me.name}의 필살기!`)
+        setNote(localize(`${me.name}의 필살기!`, `${me.name} uses a special!`))
         setCut(i)
         sfx.charge()
         const c = center(i)
@@ -690,7 +691,7 @@ function Battle({ teams, onExit, onWin, onRematch }) {
       } else {
         // ── 일반 공격 ──
         const [moveName, kind, opts] = pick(MOVES[el])
-        setNote(`${me.name}의 ${moveName}!`)
+        setNote(localize(`${me.name}의 ${moveName}!`, `${me.name} uses ${moveName}!`))
         sfx.whoosh()
         if (kind !== 'dash') figRefs.current[i].animate([
           { transform: 'none' },
@@ -704,7 +705,7 @@ function Battle({ teams, onExit, onWin, onRematch }) {
           if (Math.random() < Math.min(0.25, Math.max(0.03, 0.03 + (S[j].speed - me.speed) / 300))) {
             const d = teamOf(j) ? 1 : -1
             sfx.whoosh()
-            popText(fx, to.x, to.y - 50, '휙! 피했다', 28, '#b8fff3')
+            popText(fx, to.x, to.y - 50, localize('휙! 피했다', 'Dodged'), 28, '#b8fff3')
             figRefs.current[j].animate([{ transform: 'none' }, { transform: `translate(${d * 34}px, -18px) rotate(${d * 14}deg)` }, { transform: 'none' }], { duration: 360, easing: 'ease-out' })
             addGauge(t, 10)
             hit()
@@ -716,7 +717,7 @@ function Battle({ teams, onExit, onWin, onRematch }) {
           fx.flash = crit ? 0.55 : 0.22
           shake(crit ? 12 : 6)
           if (crit) sfx.crit(); else sfx.hit()
-          damage(j, dmg, crit ? '급소 명중!' : edge, crit ? 44 : 32, crit ? '#ff5a7a' : '#fff')
+          damage(j, dmg, crit ? localize('급소 명중!', 'Critical hit!') : edge, crit ? 44 : 32, crit ? '#ff5a7a' : '#fff')
           addGauge(t, 12 + me.skill * 0.18) // 기술이 높을수록 필살기가 빨리 찬다
           addGauge(1 - t, 15)
           hit()
@@ -751,7 +752,7 @@ function Battle({ teams, onExit, onWin, onRematch }) {
             for (const j of S.keys()) {
               if (hpv[j] > 0 || fallen.has(j) || !living(teamOf(j)).length) continue
               sfx.ko()
-              setNote(`${S[j].name} 탈락!`)
+              setNote(localize(`${S[j].name} 탈락!`, `${S[j].name} is out!`))
               flyAway(j)
               await wait(800)
             }
@@ -839,10 +840,10 @@ function Battle({ teams, onExit, onWin, onRematch }) {
         )}
         {winner !== null && (
           <div className="pa-result">
-            <div className="pa-result-title">🏆 {teamNames(winner)} 승리!</div>
+            <div className="pa-result-title">🏆 {teamNames(winner)} {localize('승리!', 'wins!')}</div>
             <div className="pa-result-btns">
-              <button className="pa-btn pa-btn-main" onClick={onRematch}>한 번 더!</button>
-              <button className="pa-btn" onClick={onExit}>병영으로</button>
+              <button className="pa-btn pa-btn-main" onClick={onRematch}>{localize('한 번 더!', 'Again!')}</button>
+              <button className="pa-btn" onClick={onExit}>{localize('병영으로', 'Camp')}</button>
             </div>
           </div>
         )}
@@ -853,7 +854,7 @@ function Battle({ teams, onExit, onWin, onRematch }) {
 }
 
 // ── 메인 ──────────────────────────────────────────────
-const MAKING_LINES = ['요리조리 살펴보는 중…', '모양과 색을 재는 중…', '숨은 힘을 재는 중…', '어울리는 속성을 찾는 중…', '멋진 이름을 짓는 중…']
+const MAKING_LINES = [localize('요리조리 살펴보는 중…', 'Taking a closer look…'), localize('모양과 색을 재는 중…', 'Checking shape and color…'), localize('숨은 힘을 재는 중…', 'Measuring hidden powers…'), localize('어울리는 속성을 찾는 중…', 'Choosing an element…'), localize('멋진 이름을 짓는 중…', 'Picking a name…')]
 
 function PaperArmy() {
   const [mine, setMine] = useState(loadMine)
@@ -904,7 +905,7 @@ function PaperArmy() {
     idb('readwrite', (st) => st.put(mine, 'mine'))
       .then(() => localStorage.removeItem(STORE_KEY))
       .catch(() => {
-        try { localStorage.setItem(STORE_KEY, JSON.stringify(mine)) } catch { setError('저장 공간이 꽉 찼어요. 병사를 몇 명 내보내 주세요.') }
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(mine)) } catch { setError(localize('저장 공간이 꽉 찼어요. 병사를 몇 명 내보내 주세요.', 'Storage is full. Remove a few heroes to make room.')) }
       })
   }, [mine, ready])
   useEffect(() => {
@@ -939,7 +940,7 @@ function PaperArmy() {
   }
   const patch = (id, change) => setMine((list) => list.map((s) => (s.id === id ? { ...s, ...change } : s)))
   const remove = (id) => {
-    if (!window.confirm('이 병사를 병영에서 내보낼까요?')) return
+    if (!window.confirm(localize('이 병사를 병영에서 내보낼까요?', 'Remove this hero from camp?'))) return
     if (STARTERS.some((s) => s.id === id)) setHidden((h) => [...h, id])
     else setMine((list) => list.filter((s) => s.id !== id))
     setPicked((p) => p.filter((x) => x !== id))
@@ -959,7 +960,7 @@ function PaperArmy() {
       const src = await fileToCanvas(file, 768)
       const jpeg = src.toDataURL('image/jpeg', 0.8)
       setPreview(jpeg)
-      const ask = fetch('/api/origami', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: jpeg }) })
+      const ask = fetch('/api/origami', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: jpeg, locale: language }) })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error('api'))))
         .catch(() => localGuess(src)) // AI 연결이 안 돼도 병사는 만들어 준다
       const cut = smartCutout(src).catch(() => null)
@@ -973,7 +974,7 @@ function PaperArmy() {
       setScreen('reveal')
       sfx.summon()
     } catch {
-      setError('사진을 읽지 못했어요. 다른 사진으로 해 볼까요?')
+      setError(localize('사진을 읽지 못했어요. 다른 사진으로 해 볼까요?', 'Could not read the photo. Try another one.'))
       setScreen('camp')
     }
   }
@@ -983,36 +984,36 @@ function PaperArmy() {
       <header className="pa-top">
         {screen === 'camp'
           ? <span />
-          : <button className="pa-nav" disabled={screen === 'making'} onClick={() => setScreen('camp')}>← 병영으로</button>}
-        <button className="pa-mute" onClick={toggleMute} aria-label={muted ? '소리 켜기' : '소리 끄기'}>{muted ? '🔇' : '🔊'}</button>
+          : <button className="pa-nav" disabled={screen === 'making'} onClick={() => setScreen('camp')}>{localize('← 병영으로', '← Camp')}</button>}
+        <button className="pa-mute" onClick={toggleMute} aria-label={muted ? localize('소리 켜기', 'Turn sound on') : localize('소리 끄기', 'Mute')}>{muted ? '🔇' : '🔊'}</button>
       </header>
 
       {screen === 'camp' && (
         <main className="pa-camp">
           <section className="pa-hero">
-            <p>색종이 작품, 인형, 말랑이, 장난감을 사진으로 찍으면<br /><b>전투 병사</b>로 변신해요!</p>
+            <p>{localize('색종이 작품, 인형, 말랑이, 장난감을 사진으로 찍으면', 'Turn a photo of your craft or toy into a')}<br /><b>{localize('전투 병사', 'battle hero')}</b>{localize('로 변신해요!', '!')}</p>
             {(
               <div className="pa-hero-btns">
-                <label className="pa-btn pa-btn-main">📸 사진 찍기
+                <label className="pa-btn pa-btn-main">{localize('📸 사진 찍기', '📸 Take photo')}
                   <input type="file" accept="image/*" capture="environment" onChange={onFile} hidden />
                 </label>
-                <label className="pa-btn">🖼️ 앨범에서 고르기
+                <label className="pa-btn">{localize('🖼️ 앨범에서 고르기', '🖼️ Choose photo')}
                   <input type="file" accept="image/*" onChange={onFile} hidden />
                 </label>
               </div>
             )}
-            <p className="pa-fine">주인공이 사진 가운데에 크게 나오게 찍으면 더 깔끔하게 오려져요. 사진은 병사 감정을 위해 AI 서비스로 전송돼요.</p>
+            <p className="pa-fine">{localize('주인공이 사진 가운데에 크게 나오게 찍으면 더 깔끔하게 오려져요. 사진은 병사 감정을 위해 AI 서비스로 전송돼요.', 'Center your toy and fill the frame for a clean cutout. Your photo goes to an AI service to create your hero.')}</p>
             {error && <p className="pa-warn" role="alert">{error}</p>}
           </section>
 
-          <h2 className="pa-h2">병영
-            <span className="pa-modes" role="group" aria-label="놀이 방식">
+          <h2 className="pa-h2">{localize('병영', 'Camp')}
+            <span className="pa-modes" role="group" aria-label={localize("놀이 방식", "Game mode")}>
               {[1, 2, 3].map((n) => (
                 <button key={n} className={size === n ? 'pa-mode-on' : ''} aria-pressed={size === n} onClick={() => changeSize(n)}>{n}:{n}</button>
               ))}
-              <button className={race ? 'pa-mode-on' : ''} aria-pressed={race} onClick={() => changeSize(0)}>🏁 레이스</button>
+              <button className={race ? 'pa-mode-on' : ''} aria-pressed={race} onClick={() => changeSize(0)}>{localize('🏁 레이스', '🏁 Race')}</button>
             </span>
-            <small>{['여섯 명을 골라요. 코스 한 바퀴를 먼저 도는 병사가 우승!', '두 명을 골라 전투를 시작하세요', '네 명을 골라요. 먼저 고른 둘이 한 팀!', '여섯 명을 골라요. 먼저 고른 셋이 한 팀!'][size]}</small>
+            <small>{[localize('여섯 명을 골라요. 코스 한 바퀴를 먼저 도는 병사가 우승!', 'Pick six. First to finish one lap wins!'), localize('두 명을 골라 전투를 시작하세요', 'Pick two heroes to battle'), localize('네 명을 골라요. 먼저 고른 둘이 한 팀!', 'Pick four. The first two form a team!'), localize('여섯 명을 골라요. 먼저 고른 셋이 한 팀!', 'Pick six. The first three form a team!')][size]}</small>
           </h2>
           <div className="pa-grid">
             {all.map((s) => {
@@ -1025,15 +1026,15 @@ function PaperArmy() {
                     <ElementBadge el={s.element} />
                     <strong>{s.name}</strong>
                     <span className="pa-mini">{STATS.map(([key, , icon]) => <span key={key}>{icon}{s[key]}</span>)}</span>
-                    {(s.wins > 0 || s.losses > 0) && <span className="pa-wins">🏆 {s.wins || 0}승 {s.losses || 0}패</span>}
+                    {(s.wins > 0 || s.losses > 0) && <span className="pa-wins">🏆 {s.wins || 0}{localize('승', 'W')} {s.losses || 0}{localize('패', 'L')}</span>}
                   </button>
-                  <button className="pa-info" onClick={() => setDetailId(s.id)} aria-label={`${s.name} 자세히 보기`}>i</button>
+                  <button className="pa-info" onClick={() => setDetailId(s.id)} aria-label={localize(`${s.name} 자세히 보기`, `${s.name} details`)}>i</button>
                 </div>
               )
             })}
           </div>
 
-          {hidden.length > 0 && <button className="pa-btn pa-recall" onClick={() => setHidden([])}>연습 병사 다시 부르기</button>}
+          {hidden.length > 0 && <button className="pa-btn pa-recall" onClick={() => setHidden([])}>{localize('연습 병사 다시 부르기', 'Bring back training heroes')}</button>}
 
           <div className="pa-dock">
             <div className={`pa-dock-slots ${need > 2 ? 'pa-dock-duo' : ''} ${need === 6 ? 'pa-dock-trio' : ''}`}>
@@ -1043,7 +1044,7 @@ function PaperArmy() {
             </div>
             <button className="pa-btn pa-btn-fight" disabled={fighters.length < need}
               onClick={() => { setRound((r) => r + 1); setScreen(race ? 'race' : 'battle') }}>
-              {race ? '🏁 레이스 출발!' : '⚔️ 전투 시작!'}
+              {race ? localize('🏁 레이스 출발!', '🏁 Start race!') : localize('⚔️ 전투 시작!', '⚔️ Battle!')}
             </button>
           </div>
         </main>
@@ -1052,7 +1053,7 @@ function PaperArmy() {
       {screen === 'making' && (
         <main className="pa-making">
           <div className="pa-scan">
-            {preview && <img src={preview} alt="찍은 사진" />}
+            {preview && <img src={preview} alt={localize("찍은 사진", "Your photo")} />}
             <i />
           </div>
           <p className="pa-making-line" key={makingLine}>{MAKING_LINES[makingLine]}</p>
@@ -1061,9 +1062,9 @@ function PaperArmy() {
 
       {screen === 'reveal' && newbie && (
         <main className="pa-reveal">
-          <p className="pa-reveal-title">✨ 새 병사 탄생! ✨</p>
+          <p className="pa-reveal-title">{localize('✨ 새 병사 탄생! ✨', '✨ New hero! ✨')}</p>
           <Sheet s={newbie} onRename={(name) => patch(newbie.id, { name })} />
-          <button className="pa-btn pa-btn-main" onClick={() => setScreen('camp')}>병영으로 보내기</button>
+          <button className="pa-btn pa-btn-main" onClick={() => setScreen('camp')}>{localize('병영으로 보내기', 'Send to camp')}</button>
         </main>
       )}
 
@@ -1086,8 +1087,8 @@ function PaperArmy() {
           <div className="pa-modal-box" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={detail.name}>
             <Sheet s={detail} onRename={detail.img ? (name) => patch(detail.id, { name }) : null} />
             <div className="pa-result-btns">
-              <button className="pa-btn pa-btn-main" onClick={() => setDetailId(null)}>닫기</button>
-              <button className="pa-btn pa-btn-danger" onClick={() => remove(detail.id)}>내보내기</button>
+              <button className="pa-btn pa-btn-main" onClick={() => setDetailId(null)}>{localize('닫기', 'Close')}</button>
+              <button className="pa-btn pa-btn-danger" onClick={() => remove(detail.id)}>{localize('내보내기', 'Remove')}</button>
             </div>
           </div>
         </div>

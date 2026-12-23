@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -696,7 +697,7 @@ function StarRescue() {
 
   return (
     <div className="sr-container" ref={containerRef}>
-      <Link to="/" className="sr-back">← 홈으로</Link>
+      <Link to="/" className="sr-back">{localize('← 홈으로', '← Home')}</Link>
 
       <div className="sr-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
         <div

@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -444,7 +445,7 @@ function BrickBreaker() {
 
   return (
     <div ref={containerRef} className="bb-container">
-      <Link to="/" className="bb-back">← 홈으로</Link>
+      <Link to="/" className="bb-back">{localize("← 홈으로", "← Home")}</Link>
 
       <div className="bb-game-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
         <div
@@ -454,7 +455,7 @@ function BrickBreaker() {
         >
           {/* HUD */}
           <div className="bb-hud">
-            <span className="bb-hud-score">점수: {score}</span>
+            <span className="bb-hud-score">{localize("점수:", "Score:")} {score}</span>
             <span className="bb-hud-stage">STAGE {stage}</span>
             <span className="bb-hud-lives">
               {Array.from({ length: lives }, () => '❤️').join('')}
@@ -535,11 +536,11 @@ function BrickBreaker() {
             <div className="bb-overlay">
               <div className="bb-menu">
                 <div className="bb-menu-icon">🧱</div>
-                <h2>벽돌깨기</h2>
-                <p>공을 튕겨서 벽돌을 모두 부수세요!</p>
-                <p className="bb-menu-controls">← → 패들 이동</p>
-                <button onClick={startGame}>게임 시작</button>
-                <p className="bb-menu-hint">아이템: 📏확장 ⚡멀티볼 ❤️생명 🐢슬로우</p>
+                <h2>{localize("벽돌깨기", "Brick Breaker")}</h2>
+                <p>{localize("공을 튕겨서 벽돌을 모두 부수세요!", "Bounce the ball to break every brick!")}</p>
+                <p className="bb-menu-controls">{localize("← → 패들 이동", "← → Move paddle")}</p>
+                <button onClick={startGame}>{localize("게임 시작", "Play")}</button>
+                <p className="bb-menu-hint">{localize("아이템: 📏확장 ⚡멀티볼 ❤️생명 🐢슬로우", "Items: 📏Wide ⚡Multiball ❤️Life 🐢Slow")}</p>
               </div>
             </div>
           )}
@@ -548,8 +549,8 @@ function BrickBreaker() {
           {gameState === 'clear' && (
             <div className="bb-overlay">
               <div className="bb-clear">
-                <h2>🎉 STAGE {stage - 1} 클리어!</h2>
-                <p>점수: {score}</p>
+                <h2>🎉 STAGE {stage - 1} {localize("클리어!", "clear!")}</h2>
+                <p>{localize("점수:", "Score:")} {score}</p>
               </div>
             </div>
           )}
@@ -558,12 +559,12 @@ function BrickBreaker() {
           {gameState === 'gameover' && (
             <div className="bb-overlay">
               <div className="bb-gameover">
-                <h2>게임 오버</h2>
-                <p>최종 점수: {score}</p>
-                <p>도달 스테이지: {stage}</p>
+                <h2>{localize("게임 오버", "Game over")}</h2>
+                <p>{localize("최종 점수:", "Final score:")} {score}</p>
+                <p>{localize("도달 스테이지:", "Stage reached:")} {stage}</p>
                 <div className="overlay-btns">
-                  <button onClick={startGame}>다시 시작</button>
-                  <Link to="/" className="overlay-btn-home">홈으로</Link>
+                  <button onClick={startGame}>{localize("다시 시작", "Restart")}</button>
+                  <Link to="/" className="overlay-btn-home">{localize("홈으로", "Home")}</Link>
                 </div>
               </div>
             </div>
@@ -571,7 +572,7 @@ function BrickBreaker() {
         </div>
       </div>
 
-      <div className="bb-instructions">← → 방향키 · 마우스 이동 · 화면 드래그로 패들 이동</div>
+      <div className="bb-instructions">{localize("← → 방향키 · 마우스 이동 · 화면 드래그로 패들 이동", "← → Move the paddle with arrow keys, mouse or touch")}</div>
     </div>
   )
 }

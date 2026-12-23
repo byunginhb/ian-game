@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link } from 'react-router-dom'
@@ -32,25 +33,25 @@ const MAGIC_VOLUMES_BY_CHAR = MAGIC_HANJA.reduce((map, [char, , , volume]) => {
 }, new Map())
 
 const GRADE_BY_CHAR = new Map([
-  ...GRADE_8.map(([char]) => [char, '8급']),
-  ...GRADE_7.map(([char]) => [char, '7급']),
+  ...GRADE_8.map(([char]) => [char, localize('8급', "Level 8")]),
+  ...GRADE_7.map(([char]) => [char, localize('7급', "Level 7")]),
 ])
 
 const GRADES = [
-  { name: '8급', list: GRADE_8.map((item) => ({ ...toObj(item), source: 'grade', sourceLabel: '8급 배정 한자' })) },
-  { name: '7급', list: GRADE_7.map((item) => ({ ...toObj(item), source: 'grade', sourceLabel: '7급 신습 한자' })) },
+  { id: '8급', name: localize('8급', "Level 8"), list: GRADE_8.map((item) => ({ ...toObj(item), source: 'grade', sourceLabel: localize('8급 배정 한자', "Level 8 characters") })) },
+  { id: '7급', name: localize('7급', "Level 7"), list: GRADE_7.map((item) => ({ ...toObj(item), source: 'grade', sourceLabel: localize('7급 신습 한자', "Level 7 characters") })) },
 ]
 const MAGIC = MAGIC_HANJA.map(([c, m, s, volume]) => ({
-  ...toObj([c, m, s]), source: 'magic', sourceLabel: `마법천자문 ${volume}권`, volume,
+  ...toObj([c, m, s]), source: 'magic', sourceLabel: localize(`마법천자문 ${volume}권`, `Magic Hanja Vol. ${volume}`), volume,
 }))
 const ALL = [...GRADES.flatMap((g) => g.list), ...MAGIC]
 
 function sourceBadges(char) {
   const badges = []
   const grade = GRADE_BY_CHAR.get(char)
-  if (grade) badges.push({ kind: 'grade', label: grade === '7급' ? '7급 신습' : grade })
+  if (grade) badges.push({ kind: 'grade', label: grade === localize('7급', "Level 7") ? localize('7급 신습', "Level 7") : grade })
   for (const volume of MAGIC_VOLUMES_BY_CHAR.get(char) || []) {
-    badges.push({ kind: 'magic', label: `마법천자문 ${volume}권` })
+    badges.push({ kind: 'magic', label: localize(`마법천자문 ${volume}권`, `Magic Hanja Vol. ${volume}`) })
   }
   return badges
 }
@@ -72,9 +73,9 @@ function makeQuestion(grade, learnedSet, magicLearnedSet) {
   const data = pool[Math.floor(Math.random() * pool.length)]
   const mode = Math.floor(Math.random() * 3)
   let promptText, sub, correct, key, big
-  if (mode === 0) { promptText = data.c; sub = '이 한자의 뜻은?'; correct = data.m; key = 'm'; big = true }
-  else if (mode === 1) { promptText = data.c; sub = '이 한자의 음(소리)은?'; correct = data.s; key = 's'; big = true }
-  else { promptText = `${data.m} ${data.s}`; sub = '알맞은 한자는?'; correct = data.c; key = 'c'; big = false }
+  if (mode === 0) { promptText = data.c; sub = localize('이 한자의 뜻은?', "What does this character mean?"); correct = data.m; key = 'm'; big = true }
+  else if (mode === 1) { promptText = data.c; sub = localize('이 한자의 음(소리)은?', "How do you read this character?"); correct = data.s; key = 's'; big = true }
+  else { promptText = `${data.m} ${data.s}`; sub = localize('알맞은 한자는?', "Which character matches?"); correct = data.c; key = 'c'; big = false }
 
   const set = new Set([correct])
   const opts = [correct]
@@ -96,85 +97,85 @@ function makeQuestion(grade, learnedSet, magicLearnedSet) {
 // ── 악당 로스터 ─────────────────────────────────────
 // 이름뿐인 색상 변형이 되지 않도록 각 악당에게 성격, 말투, 실루엣을 부여한다.
 const HONSE = {
-  key: 'honse', name: '혼세마왕', title: '기억을 잃은 혼돈의 전사', color: '#7A3AB0', boss: true,
+  key: 'honse', name: localize('혼세마왕', "Chaos Lord"), title: localize('기억을 잃은 혼돈의 전사', "Warrior of lost memories"), color: '#7A3AB0', boss: true,
   look: { type: 'warrior', accent: '#F3C969', skin: '#B66E55', hair: '#20202B', eyes: '#FFE169', weapon: 'spear', crown: 'horns', sigil: '混', aura: 'flame' },
-  lines: { intro: '내 안의 혼돈을… 네가 잠재울 수 있겠느냐?', hit: '크윽… 이 한자는 기억난다!', attack: '망설이면 혼돈에 삼켜진다!' },
+  lines: { intro: localize('내 안의 혼돈을… 네가 잠재울 수 있겠느냐?', "Can you calm… the chaos inside me?"), hit: localize('크윽… 이 한자는 기억난다!', "Oof… I remember this one!"), attack: localize('망설이면 혼돈에 삼켜진다!', "Hesitate and chaos wins!") },
 }
 const ROSTER = [
   {
-    key: 'heuksim', name: '흑심마왕', title: '마음을 훔치는 책략가', color: '#532B72',
+    key: 'heuksim', name: localize('흑심마왕', "Schemer"), title: localize('마음을 훔치는 책략가', "Thief of hearts"), color: '#532B72',
     look: { type: 'mage', accent: '#E45A84', skin: '#A96978', hair: '#17131E', eyes: '#FF88B5', weapon: 'orb', crown: 'spikes', sigil: '心', aura: 'mist' },
-    lines: { intro: '네 마음속 작은 욕심, 내가 전부 키워 주마.', hit: '내 속셈을 읽었다고?', attack: '마음이 흔들리는구나!' },
+    lines: { intro: localize('네 마음속 작은 욕심, 내가 전부 키워 주마.', "I will make your greed grow."), hit: localize('내 속셈을 읽었다고?', "You saw through me?"), attack: localize('마음이 흔들리는구나!', "Your heart wavers!") },
   },
   {
-    key: 'jiltu', name: '질투마녀', title: '거울 숲의 마녀', color: '#176B4A',
+    key: 'jiltu', name: localize('질투마녀', "Envy"), title: localize('거울 숲의 마녀', "Witch of the mirror forest"), color: '#176B4A',
     look: { type: 'witch', accent: '#B9F06A', skin: '#D49A78', hair: '#143D32', eyes: '#E8FF8B', weapon: 'mirror', crown: 'hat', sigil: '妬', aura: 'spark' },
-    lines: { intro: '흥, 네가 나보다 한자를 잘 안다고?', hit: '그 반짝이는 지식… 얄미워!', attack: '틀린 네 모습이나 비춰 봐!' },
+    lines: { intro: localize('흥, 네가 나보다 한자를 잘 안다고?', "You think you know more than me?"), hit: localize('그 반짝이는 지식… 얄미워!', "All that knowledge… So unfair!"), attack: localize('틀린 네 모습이나 비춰 봐!', "Look at your mistake!") },
   },
   {
-    key: 'tarak', name: '타락마왕', title: '빛을 버린 기사', color: '#57452A',
+    key: 'tarak', name: localize('타락마왕', "Fallen Lord"), title: localize('빛을 버린 기사', "Knight of lost light"), color: '#57452A',
     look: { type: 'warrior', accent: '#D7A84B', skin: '#8E675B', hair: '#211E25', eyes: '#FFB447', weapon: 'sword', crown: 'helm', sigil: '墮', aura: 'mist' },
-    lines: { intro: '나도 한때는 빛을 지키던 자였다.', hit: '아직… 빛이 남아 있었나.', attack: '너도 어둠으로 내려와라!' },
+    lines: { intro: localize('나도 한때는 빛을 지키던 자였다.', "I once guarded the light."), hit: localize('아직… 빛이 남아 있었나.', "Pending… Some light remains."), attack: localize('너도 어둠으로 내려와라!', "Join me in the dark!") },
   },
   {
-    key: 'tamyok', name: '탐욕마왕', title: '황금 금고의 주인', color: '#9A5A12',
+    key: 'tamyok', name: localize('탐욕마왕', "Greed"), title: localize('황금 금고의 주인', "Keeper of the golden vault"), color: '#9A5A12',
     look: { type: 'brute', accent: '#FFD34E', skin: '#BC7350', hair: '#4A2818', eyes: '#FFF08A', weapon: 'coins', crown: 'coin', sigil: '欲', aura: 'spark' },
-    lines: { intro: '한자도 보물도 전부 내 것이다!', hit: '내 황금보다 귀한 답이라고?', attack: '네 점수까지 몽땅 내놔!' },
+    lines: { intro: localize('한자도 보물도 전부 내 것이다!', "Every treasure and character is mine!"), hit: localize('내 황금보다 귀한 답이라고?', "Worth more than gold?"), attack: localize('네 점수까지 몽땅 내놔!', "Give me your points!") },
   },
   {
-    key: 'bunno', name: '분노군단장', title: '화염 갑옷의 장군', color: '#A62920',
+    key: 'bunno', name: localize('분노군단장', "Wrath"), title: localize('화염 갑옷의 장군', "General in flame armor"), color: '#A62920',
     look: { type: 'brute', accent: '#FF8B35', skin: '#A94E3D', hair: '#521A15', eyes: '#FFF3A0', weapon: 'axe', crown: 'horns', sigil: '怒', aura: 'flame' },
-    lines: { intro: '내 불길은 틀린 답을 먹고 더 커진다!', hit: '좋아! 더 뜨겁게 덤벼라!', attack: '으아아! 분노의 일격!' },
+    lines: { intro: localize('내 불길은 틀린 답을 먹고 더 커진다!', "Wrong answers feed my fire!"), hit: localize('좋아! 더 뜨겁게 덤벼라!', "Good! Turn up the heat!"), attack: localize('으아아! 분노의 일격!', "Feel my fury!") },
   },
   {
-    key: 'nate', name: '나태군단장', title: '잠구름의 몽상가', color: '#536174',
+    key: 'nate', name: localize('나태군단장', "Sloth"), title: localize('잠구름의 몽상가', "Dreamer in the clouds"), color: '#536174',
     look: { type: 'mage', accent: '#BFD5EE', skin: '#A98578', hair: '#354052', eyes: '#D9F3FF', weapon: 'pillow', crown: 'nightcap', sigil: '眠', aura: 'cloud' },
-    lines: { intro: '그냥… 모른다고 하고 같이 자면 안 돼?', hit: '아야… 잠이 다 깼잖아.', attack: '하암… 꿈속으로 보내 줄게.' },
+    lines: { intro: localize('그냥… 모른다고 하고 같이 자면 안 돼?', "Just… take a nap with me?"), hit: localize('아야… 잠이 다 깼잖아.', "Ouch… Now I am wide awake."), attack: localize('하암… 꿈속으로 보내 줄게.', "Yawn… Time to dream.") },
   },
   {
-    key: 'gyoman', name: '교만지왕', title: '공작 깃의 폭군', color: '#8A3E12',
+    key: 'gyoman', name: localize('교만지왕', "Pride"), title: localize('공작 깃의 폭군', "Peacock tyrant"), color: '#8A3E12',
     look: { type: 'king', accent: '#4ED4B7', skin: '#C98763', hair: '#442218', eyes: '#FFF2A1', weapon: 'scepter', crown: 'peacock', sigil: '慢', aura: 'spark' },
-    lines: { intro: '감히 나와 지혜를 겨루겠다고?', hit: '우연히 맞힌 것뿐이다!', attack: '왕 앞에 고개를 숙여라!' },
+    lines: { intro: localize('감히 나와 지혜를 겨루겠다고?', "Dare you challenge my wisdom?"), hit: localize('우연히 맞힌 것뿐이다!', "Lucky guess!"), attack: localize('왕 앞에 고개를 숙여라!', "Bow to your king!") },
   },
   {
-    key: 'janhok', name: '잔혹마왕', title: '붉은 낫의 심판자', color: '#731D22',
+    key: 'janhok', name: localize('잔혹마왕', "Cruelty"), title: localize('붉은 낫의 심판자', "Judge of the crimson scythe"), color: '#731D22',
     look: { type: 'reaper', accent: '#FF5D57', skin: '#8D5657', hair: '#1F171A', eyes: '#FFB5A7', weapon: 'scythe', crown: 'hood', sigil: '酷', aura: 'mist' },
-    lines: { intro: '한 번의 실수도 자비는 없다.', hit: '제법 날카로운 한자로군.', attack: '그 오답, 내가 거두어 주지!' },
+    lines: { intro: localize('한 번의 실수도 자비는 없다.', "No mercy for mistakes."), hit: localize('제법 날카로운 한자로군.', "Sharp answer."), attack: localize('그 오답, 내가 거두어 주지!', "I will take that wrong answer!") },
   },
   {
-    key: 'bulmyeol', name: '불멸대왕', title: '얼어붙은 시간의 왕', color: '#367FAB',
+    key: 'bulmyeol', name: localize('불멸대왕', "Immortal King"), title: localize('얼어붙은 시간의 왕', "King of frozen time"), color: '#367FAB',
     look: { type: 'king', accent: '#C9F5FF', skin: '#8CC4D6', hair: '#E8FAFF', eyes: '#FFFFFF', weapon: 'staff', crown: 'ice', sigil: '永', aura: 'ice' },
-    lines: { intro: '시간은 멎고, 나만 영원하리라.', hit: '얼음에… 금이 갔다.', attack: '영원한 겨울에 갇혀라!' },
+    lines: { intro: localize('시간은 멎고, 나만 영원하리라.', "Time stops. I remain."), hit: localize('얼음에… 금이 갔다.', "The ice… is cracking."), attack: localize('영원한 겨울에 갇혀라!', "Freeze forever!") },
   },
   {
-    key: 'oman', name: '오만군단장', title: '보랏빛 부채의 귀족', color: '#633477',
+    key: 'oman', name: localize('오만군단장', "Vanity"), title: localize('보랏빛 부채의 귀족', "Noble with a purple fan"), color: '#633477',
     look: { type: 'witch', accent: '#F1A7E2', skin: '#D39A86', hair: '#291933', eyes: '#FFD5F5', weapon: 'fan', crown: 'tiara', sigil: '傲', aura: 'spark' },
-    lines: { intro: '내 품격에 어울리는 답을 골라 보렴.', hit: '어머, 제법이네? 아주 조금.', attack: '무례한 오답은 벌을 받아야지.' },
+    lines: { intro: localize('내 품격에 어울리는 답을 골라 보렴.', "Find an answer worthy of me."), hit: localize('어머, 제법이네? 아주 조금.', "Almost impressive."), attack: localize('무례한 오답은 벌을 받아야지.', "Such a rude answer.") },
   },
   {
-    key: 'amheungnoya', name: '암흑노야', title: '천 년 밤의 현자', color: '#303A49',
+    key: 'amheungnoya', name: localize('암흑노야', "Night Sage"), title: localize('천 년 밤의 현자', "Sage of a thousand nights"), color: '#303A49',
     look: { type: 'elder', accent: '#8D7ADB', skin: '#89766F', hair: '#C2BFCA', eyes: '#BFAEFF', weapon: 'staff', crown: 'hood', sigil: '闇', aura: 'mist' },
-    lines: { intro: '오래된 글자에는 오래된 저주가 깃들지.', hit: '허허… 그 뜻을 아는 아이로구나.', attack: '밤의 지혜를 얕보지 마라.' },
+    lines: { intro: localize('오래된 글자에는 오래된 저주가 깃들지.', "Ancient characters hold ancient curses."), hit: localize('허허… 그 뜻을 아는 아이로구나.', "Well… You know its meaning."), attack: localize('밤의 지혜를 얕보지 마라.', "Respect the wisdom of night.") },
   },
   {
-    key: 'heukryong', name: '흑룡', title: '먹구름을 삼킨 용', color: '#182531',
+    key: 'heukryong', name: localize('흑룡', "Black Dragon"), title: localize('먹구름을 삼킨 용', "Devourer of storm clouds"), color: '#182531',
     look: { type: 'dragon', accent: '#48C7D9', skin: '#263A48', hair: '#101820', eyes: '#A8F4FF', weapon: 'claw', crown: 'horns', sigil: '龍', aura: 'storm' },
-    lines: { intro: '크르르… 글자의 힘을 증명해 보아라.', hit: '이 비늘을 뚫다니!', attack: '검은 번개를 받아라!' },
+    lines: { intro: localize('크르르… 글자의 힘을 증명해 보아라.', "Grrr… Show me the power of words."), hit: localize('이 비늘을 뚫다니!', "You pierced my scales!"), attack: localize('검은 번개를 받아라!', "Face my lightning!") },
   },
   {
-    key: 'daemawang', name: '대마왕', title: '마계 군단의 지배자', color: '#432052',
+    key: 'daemawang', name: localize('대마왕', "Demon King"), title: localize('마계 군단의 지배자', "Ruler of the demon army"), color: '#432052',
     look: { type: 'king', accent: '#FF6B6B', skin: '#8D5268', hair: '#160F1C', eyes: '#FFD166', weapon: 'scepter', crown: 'crown', sigil: '魔', aura: 'flame' },
-    lines: { intro: '여기까지 온 용기는 칭찬해 주마.', hit: '내 왕관을 노리는 것이냐!', attack: '마계의 문이 열릴 것이다!' },
+    lines: { intro: localize('여기까지 온 용기는 칭찬해 주마.', "You are brave to come this far."), hit: localize('내 왕관을 노리는 것이냐!', "Do you seek my crown!"), attack: localize('마계의 문이 열릴 것이다!', "The gates will open!") },
   },
   {
-    key: 'geomeun', name: '검은마왕', title: '말없는 월식의 검객', color: '#1D2932',
+    key: 'geomeun', name: localize('검은마왕', "Eclipse Lord"), title: localize('말없는 월식의 검객', "Silent swordsman"), color: '#1D2932',
     look: { type: 'warrior', accent: '#C8D0DA', skin: '#6F7880', hair: '#0C1116', eyes: '#FF4F64', weapon: 'sword', crown: 'helm', sigil: '黑', aura: 'mist' },
-    lines: { intro: '……답으로 말해라.', hit: '좋은 일격이다.', attack: '빈틈.' },
+    lines: { intro: localize('……답으로 말해라.', "……Let your answer speak."), hit: localize('좋은 일격이다.', "Good strike."), attack: localize('빈틈.', "An opening.") },
   },
   {
-    key: 'amheuksangje', name: '암흑상제', title: '별 없는 하늘의 제왕', color: '#11141B',
+    key: 'amheuksangje', name: localize('암흑상제', "Dark Emperor"), title: localize('별 없는 하늘의 제왕', "Ruler of starless skies"), color: '#11141B',
     look: { type: 'emperor', accent: '#B88CFF', skin: '#7A687C', hair: '#0A0B10', eyes: '#FFFFFF', weapon: 'orb', crown: 'halo', sigil: '帝', aura: 'void' },
-    lines: { intro: '모든 글자가 사라진 세상을 보여 주마.', hit: '작은 빛이 어둠을 가르는군.', attack: '지식도 기억도, 무로 돌아가라.' },
+    lines: { intro: localize('모든 글자가 사라진 세상을 보여 주마.', "I will erase every word."), hit: localize('작은 빛이 어둠을 가르는군.', "A spark cuts through the dark."), attack: localize('지식도 기억도, 무로 돌아가라.', "Forget everything.") },
   },
 ]
 function villainForStage(stage) {
@@ -224,7 +225,7 @@ function drawSprite(ctx, img, cx, baselineY, targetH, maxW = Infinity) {
 function loadLearned() {
   const obj = {}
   for (const g of GRADES) {
-    try { obj[g.name] = new Set(JSON.parse(localStorage.getItem('mh-learned-' + g.name) || '[]')) }
+    try { obj[g.name] = new Set(JSON.parse(localStorage.getItem('mh-learned-' + g.id) || '[]')) }
     catch { obj[g.name] = new Set() }
   }
   return obj
@@ -274,7 +275,7 @@ function MagicHanja() {
   useTouchLock(containerRef)
 
   const [phase, setPhase] = useState('menu')
-  const [hud, setHud] = useState({ lives: START_LIVES, score: 0, combo: 0, stage: 1, gradeName: '8급', gLearned: 0, gTotal: 50, enemy: '', enemyTitle: '', boss: false })
+  const [hud, setHud] = useState({ lives: START_LIVES, score: 0, combo: 0, stage: 1, gradeName: localize('8급', "Level 8"), gLearned: 0, gTotal: 50, enemy: '', enemyTitle: '', boss: false })
   const [q, setQ] = useState(null)
   const [best, setBest] = useState(() => {
     try { return Number(localStorage.getItem('magic-hanja-best')) || 0 } catch { return 0 }
@@ -512,7 +513,7 @@ function MagicHanja() {
       const grade = GRADES[g.gradeIdx]
       const magicQuestion = q.source === 'magic'
       const set = magicQuestion ? g.learnedMagic : g.learnedByGrade[grade.name]
-      if (!set.has(q.char)) { set.add(q.char); saveLearned(magicQuestion ? 'magic' : grade.name, set) }
+      if (!set.has(q.char)) { set.add(q.char); saveLearned(magicQuestion ? 'magic' : grade.id, set) }
       g.castUntil = now + 440
       g.castChar = q.char
       g.castColor = q.color
@@ -523,7 +524,7 @@ function MagicHanja() {
       if (!magicQuestion && set.size >= grade.list.length && g.gradeIdx < GRADES.length - 1) {
         g.gradeIdx += 1
         g.gradeBannerUntil = now + 2600
-        g.gradeBannerText = `${grade.name} 완성! 🎉 ${GRADES[g.gradeIdx].name} 도전!`
+        g.gradeBannerText = localize(`${grade.name} 완성! 🎉 ${GRADES[g.gradeIdx].name} 도전!`, `${grade.name} Complete! 🎉 ${GRADES[g.gradeIdx].name} Challenge!`)
         play('gradeup')
       }
       syncHud()
@@ -583,7 +584,7 @@ function MagicHanja() {
 
   return (
     <div className="mh-container" ref={containerRef}>
-      <Link to="/" className="mh-back">← 홈으로</Link>
+      <Link to="/" className="mh-back">{localize("← 홈으로", "← Home")}</Link>
       <div className="mh-wrapper" style={{ width: GAME_W * scale, height: STAGE_H * scale }}>
         <div className="mh-stage" style={{ width: GAME_W, height: STAGE_H, '--game-scale': scale, transform: `scale(${scale})` }}>
           {/* HUD */}
@@ -600,7 +601,7 @@ function MagicHanja() {
             <canvas ref={canvasRef} style={{ width: GAME_W, height: CANVAS_H }} />
             {phase === 'play' && (
               <div className={`mh-stagetag${hud.boss ? ' boss' : ''}`}>
-                <span>제 {hud.stage}관문 · {hud.boss ? '★ ' : ''}{hud.enemy}</span>
+                <span>{localize("제", "Gate")} {hud.stage}{localize("관문 ·", " ·")} {hud.boss ? '★ ' : ''}{hud.enemy}</span>
                 <small>{hud.enemyTitle}</small>
               </div>
             )}
@@ -611,7 +612,7 @@ function MagicHanja() {
             {q && (
               <>
                 <div className="mh-q-meta">
-                  <div className="mh-q-sources" aria-label="한자 출처">
+                  <div className="mh-q-sources" aria-label={localize("한자 출처", "Source")}>
                     {q.sourceBadges.map((badge) => (
                       <span key={`${badge.kind}-${badge.label}`} className={`mh-q-source ${badge.kind}`}>{badge.label}</span>
                     ))}
@@ -643,20 +644,20 @@ function MagicHanja() {
               <div className="mh-box">
                 {phase === 'menu' ? (
                   <>
-                    <div className="mh-logo">🔮 한자 마법 배틀</div>
-                    <p>한자의 <b>뜻·음</b>을 맞혀 마법을 외치고<br />요괴를 물리치세요!</p>
-                    <p className="mh-tip">손오공이 되어 마왕들을 물리쳐요!<br />마법천자문 1·2권 + 8급→7급 도전!</p>
+                    <div className="mh-logo">{localize("🔮 한자 마법 배틀", "🔮 Hanja Magic")}</div>
+                    <p>{localize("한자의", "Match the")} <b>{localize("뜻·음", "meaning or reading")}</b>{localize("을 맞혀 마법을 외치고", " to cast spells and")}<br />{localize("요괴를 물리치세요!", "defeat monsters!")}</p>
+                    <p className="mh-tip">{localize("손오공이 되어 마왕들을 물리쳐요!", "Fight the demon lords as the Monkey King!")}<br />{localize("마법천자문 1·2권 + 8급→7급 도전!", "Magic Hanja 1–2 + Levels 8 and 7!")}</p>
                   </>
                 ) : (
                   <>
-                    <div className="mh-logo">💫 도전 끝!</div>
-                    <p>제 {hud.stage}관문 · 점수 {hud.score}</p>
+                    <div className="mh-logo">{localize("💫 도전 끝!", "💫 Run complete!")}</div>
+                    <p>{localize("제", "Gate")} {hud.stage}{localize("관문 · 점수", " · Score")} {hud.score}</p>
                   </>
                 )}
-                <p className="mh-prog">📚 {menuProgress.gradeName} {menuProgress.learned}/{menuProgress.total} 학습</p>
-                <p className="mh-prog mh-prog-magic">✨ 마법천자문 1·2권 {menuProgress.magicLearned}/{menuProgress.magicTotal}</p>
-                {best > 0 && <p className="mh-best">최고 점수 {best}</p>}
-                <button className="mh-start" onClick={startGame}>{phase === 'menu' ? '시작하기' : '다시 하기'}</button>
+                <p className="mh-prog">📚 {menuProgress.gradeName} {menuProgress.learned}/{menuProgress.total} {localize("학습", "Study")}</p>
+                <p className="mh-prog mh-prog-magic">{localize("✨ 마법천자문 1·2권", "✨ Magic Hanja 1–2")} {menuProgress.magicLearned}/{menuProgress.magicTotal}</p>
+                {best > 0 && <p className="mh-best">{localize("최고 점수", "Best score")} {best}</p>}
+                <button className="mh-start" onClick={startGame}>{phase === 'menu' ? localize('시작하기', "Play") : localize('다시 하기', "Play again")}</button>
               </div>
             </div>
           )}

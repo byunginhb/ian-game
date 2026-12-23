@@ -20,12 +20,12 @@ function tooMany(ip) {
   return recent.length > PER_MINUTE
 }
 
-const SYSTEM_PROMPT = `너는 어린이 게임 "색종이 용사단"의 병사 감정사야.
+const systemPrompt = (english) => `너는 어린이 게임 "색종이 용사단"의 병사 감정사야.
 아이가 찍은 사진 속 주인공을 전투 병사로 만들어 줘. 주인공은 색종이로 접은 작품일 수도 있고, 인형·말랑이·피규어·캐릭터 장난감·블록 작품·그림일 수도 있어.
 사진에서 가장 눈에 띄는 것 하나만 병사로 삼아. 사람 얼굴이 보여도 사람은 병사로 삼지 말고 물건을 골라.
 
 규칙:
-- 모든 글은 초등학생이 읽기 쉬운 한국어 해요체로, 밝고 칭찬하는 말투로 써. 무섭거나 나쁜 말은 쓰지 마.
+- ${english ? 'element만 한국어로 유지하고 이름과 필살기를 포함한 나머지 모든 글은 초등학생이 읽기 쉬운 영어로' : '모든 글은 초등학생이 읽기 쉬운 한국어 해요체로'}, 밝고 칭찬하는 말투로 써. 무섭거나 나쁜 말은 쓰지 마.
 - name: 주인공의 모양과 색에서 떠올린 멋진 병사 이름 (12자 이내, 예: "번개 종이학 장군", "말랑 곰돌이 대장"). 아는 캐릭터처럼 보여도 원래 이름을 쓰지 말고 보이는 모습으로 새 이름을 지어.
 - intro: 병사 한 줄 소개 (30자 이내).
 - element: 주인공이 무엇인지와 색·모양을 보고 고른 속성. 먼저 정체로 골라: 벌레·나비·거미는 곤충, 강아지·고양이·곰·공룡 같은 짐승은 동물, 로봇·자동차·기계·금속은 강철, 날개 달린 요정·공주·유니콘·반짝이는 귀여운 것은 요정, 마법사·마녀·지팡이·별 무늬·유령은 마법, 악당·괴물·뿔이나 송곳니가 있는 무서운 얼굴은 악, 슬라임·끈적한 말랑이·버섯·뱀은 독, 화산·검붉은 바위 무늬는 용암. 정체가 뚜렷하지 않으면 색으로 골라: 빨강·주황은 불, 파랑은 물, 초록은 풀, 노랑은 전기, 갈색·회색은 땅, 흰색·하늘색이나 날개·비행기 모양은 바람. 한 속성에 몰리지 않게 가장 잘 어울리는 것을 골라.
@@ -58,25 +58,25 @@ const text = (v, max, fallback) => (typeof v === 'string' && v.trim() ? v.trim()
 const stat = (v) => Math.min(100, Math.max(40, Math.round(Number(v)) || 60))
 
 // 모델이 돌려준 값을 그대로 믿지 않고 게임이 쓸 수 있는 모양으로 다듬는다.
-export function sanitize(raw) {
+export function sanitize(raw, english = false) {
   const b = Array.isArray(raw?.box) ? raw.box.map(Number) : []
   const inRange = b.length === 4 && b.every((n) => Number.isFinite(n) && n >= 0 && n <= 1000)
   // 모델이 가끔 위·아래(또는 좌·우)를 같은 값으로 준다. 틀린 축만 전체로 넓히고 나머지 축은 살린다.
   const rows = inRange && b[0] < b[2] ? [b[0], b[2]] : [0, 1000]
   const cols = inRange && b[1] < b[3] ? [b[1], b[3]] : [0, 1000]
   return {
-    name: text(raw?.name, 16, '이름 없는 용사'),
-    intro: text(raw?.intro, 40, '사진에서 태어난 용사예요.'),
+    name: text(raw?.name, 16, english ? 'Mystery Hero' : '이름 없는 용사'),
+    intro: text(raw?.intro, 40, english ? 'A hero from your photo.' : '사진에서 태어난 용사예요.'),
     element: ELEMENTS.includes(raw?.element) ? raw.element : '바람',
     energy: stat(raw?.energy), power: stat(raw?.power), defense: stat(raw?.defense), speed: stat(raw?.speed), skill: stat(raw?.skill), luck: stat(raw?.luck),
-    energyReason: text(raw?.energyReason, 50, '튼튼해 보여요.'),
-    powerReason: text(raw?.powerReason, 50, '힘이 느껴지는 모양이에요.'),
-    defenseReason: text(raw?.defenseReason, 50, '몸이 단단해 보여요.'),
-    speedReason: text(raw?.speedReason, 50, '가볍고 날쌔 보여요.'),
-    skillReason: text(raw?.skillReason, 50, '정성이 가득 느껴져요.'),
-    luckReason: text(raw?.luckReason, 50, '보고 있으면 기분이 좋아져요.'),
-    elementReason: text(raw?.elementReason, 50, '색과 모양이 잘 어울려요.'),
-    ultimate: text(raw?.ultimate, 18, '반짝반짝 대폭풍'),
+    energyReason: text(raw?.energyReason, 50, english ? 'Looks tough.' : '튼튼해 보여요.'),
+    powerReason: text(raw?.powerReason, 50, english ? 'A powerful shape.' : '힘이 느껴지는 모양이에요.'),
+    defenseReason: text(raw?.defenseReason, 50, english ? 'Looks sturdy.' : '몸이 단단해 보여요.'),
+    speedReason: text(raw?.speedReason, 50, english ? 'Light and quick.' : '가볍고 날쌔 보여요.'),
+    skillReason: text(raw?.skillReason, 50, english ? 'Made with care.' : '정성이 가득 느껴져요.'),
+    luckReason: text(raw?.luckReason, 50, english ? 'A cheerful sight.' : '보고 있으면 기분이 좋아져요.'),
+    elementReason: text(raw?.elementReason, 50, english ? 'The colors and shape match.' : '색과 모양이 잘 어울려요.'),
+    ultimate: text(raw?.ultimate, 18, english ? 'Sparkle Storm' : '반짝반짝 대폭풍'),
     box: [rows[0], cols[0], rows[1], cols[1]],
   }
 }
@@ -93,6 +93,7 @@ export default async function handler(req, res) {
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown'
   if (tooMany(ip)) return res.status(429).json({ error: 'rate' })
 
+  const english = req.body?.locale === 'en'
   const image = req.body?.image
   if (typeof image !== 'string' || !image.startsWith('data:image/jpeg;base64,') || image.length > MAX_IMAGE_CHARS) {
     return res.status(400).json({ error: 'image' })
@@ -110,7 +111,7 @@ export default async function handler(req, res) {
         provider: { require_parameters: true, max_price: { prompt: 0.3, completion: 2 } },
         response_format: { type: 'json_schema', json_schema: { name: 'paper_soldier', strict: true, schema } },
         messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'system', content: systemPrompt(english) },
           { role: 'user', content: [{ type: 'image_url', image_url: { url: image } }] },
         ],
       }),
@@ -119,7 +120,7 @@ export default async function handler(req, res) {
     const data = await r.json()
     const content = data?.choices?.[0]?.message?.content
     if (typeof content !== 'string') return res.status(502).json({ error: 'provider' })
-    return res.status(200).json(sanitize(JSON.parse(content)))
+    return res.status(200).json(sanitize(JSON.parse(content), english))
   } catch {
     return res.status(502).json({ error: 'provider' })
   }

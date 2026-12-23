@@ -1,3 +1,4 @@
+import { localize } from './locale.js'
 import Phaser from 'phaser'
 import { createElementalAttacks } from './treasureElements'
 
@@ -41,7 +42,7 @@ export function createCombatVisuals(scene, reducedMotion) {
       sparks(event.x, event.y, event.charged ? 70 : 24, event.charged ? 0xb9f0ff : 0xffd398, event.charged ? 1.5 : 1)
       if (!reducedMotion) scene.cameras.main.shake(event.charged ? 230 : 85, event.charged ? .006 : .0018)
       if (event.charged && !reducedMotion) { scene.impact = .8; scene.hitStop = .075 }
-      const object = scene.add.text(event.x + 30, event.y - 25, `${event.charged ? '필살기  ' : ''}−${event.damage}`, { fontSize: event.charged ? '25px' : '17px', color: event.charged ? '#cbf5ff' : '#ffe3b1', stroke: '#132630', strokeThickness: 4 }).setDepth(10020)
+      const object = scene.add.text(event.x + 30, event.y - 25, `${event.charged ? localize('필살기  ', 'Super  ') : ''}−${event.damage}`, { fontSize: event.charged ? '25px' : '17px', color: event.charged ? '#cbf5ff' : '#ffe3b1', stroke: '#132630', strokeThickness: 4 }).setDepth(10020)
       effects.push({ object, kind: 'text', life: .8, total: .8 })
     }
     if (event.type === 'bossAttack') {

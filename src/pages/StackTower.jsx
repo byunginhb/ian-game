@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -239,7 +240,7 @@ function StackTower() {
 
   return (
     <div ref={containerRef} className="st-container">
-      <Link to="/" className="st-back">← 홈으로</Link>
+      <Link to="/" className="st-back">{localize('← 홈으로', '← Home')}</Link>
 
       <div className="st-game-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
         <div
@@ -320,11 +321,11 @@ function StackTower() {
             <div className="st-overlay">
               <div className="st-menu">
                 <div className="st-menu-icon">🏗️</div>
-                <h2>스택 타워</h2>
-                <p>블록을 정확히 쌓아 올리세요!</p>
-                <p className="st-menu-controls">Space / 클릭 / 터치로 블록 배치</p>
-                <button onClick={startGame}>게임 시작</button>
-                <p className="st-menu-hint">정확히 맞추면 PERFECT → 블록이 커집니다!</p>
+                <h2>{localize('스택 타워', 'Stack Tower')}</h2>
+                <p>{localize('블록을 정확히 쌓아 올리세요!', 'Line up the blocks!')}</p>
+                <p className="st-menu-controls">{localize('Space / 클릭 / 터치로 블록 배치', 'Space / Click / Tap to drop')}</p>
+                <button onClick={startGame}>{localize('게임 시작', 'Start')}</button>
+                <p className="st-menu-hint">{localize('정확히 맞추면 PERFECT → 블록이 커집니다!', 'Perfect drops make your block bigger!')}</p>
               </div>
             </div>
           )}
@@ -333,12 +334,12 @@ function StackTower() {
           {gameState === 'gameover' && (
             <div className="st-overlay">
               <div className="st-gameover">
-                <h2>게임 오버</h2>
-                <p>높이: {score}층</p>
-                {best > 0 && <p>최고 기록: {best}층</p>}
+                <h2>{localize('게임 오버', 'Game over')}</h2>
+                <p>{localize('높이:', 'Height:')} {score}{localize('층', ' floors')}</p>
+                {best > 0 && <p>{localize('최고 기록:', 'Best:')} {best}{localize('층', ' floors')}</p>}
                 <div className="overlay-btns">
-                  <button onClick={startGame}>다시 시작</button>
-                  <Link to="/" className="overlay-btn-home">홈으로</Link>
+                  <button onClick={startGame}>{localize('다시 시작', 'Restart')}</button>
+                  <Link to="/" className="overlay-btn-home">{localize('홈으로', 'Home')}</Link>
                 </div>
               </div>
             </div>
@@ -346,7 +347,7 @@ function StackTower() {
         </div>
       </div>
 
-      <div className="st-instructions">Space · 마우스 클릭 · 화면 터치로 블록을 쌓으세요</div>
+      <div className="st-instructions">{localize('Space · 마우스 클릭 · 화면 터치로 블록을 쌓으세요', 'Space · Click or tap to stack blocks')}</div>
     </div>
   )
 }

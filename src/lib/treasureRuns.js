@@ -1,3 +1,4 @@
+import { localize } from './locale.js'
 // Run records live beside progress so finishing and replaying use the same backup slots.
 const duration = (value) => Number.isSafeInteger(value) && value >= 0 ? value : 0
 const date = (value) => Number.isSafeInteger(value) && value > 0 && value <= 8640000000000000 ? value : null
@@ -31,7 +32,7 @@ export function bestRun(history) {
   return history.filter((record) => Number.isSafeInteger(record.durationMs) && record.durationMs >= 0).reduce((best, record) => !best || record.durationMs < best.durationMs ? record : best, null)
 }
 export function formatRunTime(ms, precise = false) {
-  if (ms === null || ms === undefined) return '시간 기록 없음'
+  if (ms === null || ms === undefined) return localize('시간 기록 없음', 'No time recorded')
   const seconds = Math.floor(ms / 1000), parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map((part) => String(part).padStart(2, '0'))
   return parts.join(':') + (precise ? `.${String(Math.floor(ms % 1000 / 10)).padStart(2, '0')}` : '')
 }

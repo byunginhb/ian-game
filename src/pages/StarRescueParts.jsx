@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 export function StarBackdrop() {
   return (
     <div className="sr-space">
@@ -23,19 +24,19 @@ export function StarHud({ wave, score, rescued, target, hp, energy, progressRati
     <>
       <div className="sr-hud">
         <div className="sr-chip">WAVE {wave}</div>
-        <div className="sr-chip sr-score">점수 {score}</div>
+        <div className="sr-chip sr-score">{localize('점수', 'Score')} {score}</div>
         <div className="sr-chip sr-target">{rescued}/{target}</div>
       </div>
 
       <div className="sr-bars">
-        <div className="sr-life" aria-label={`남은 생명 ${hp}`}>{'💙'.repeat(hp)}{'🖤'.repeat(Math.max(0, 5 - hp))}</div>
+        <div className="sr-life" aria-label={localize(`남은 생명 ${hp}`, `Lives left ${hp}`)}>{'💙'.repeat(hp)}{'🖤'.repeat(Math.max(0, 5 - hp))}</div>
         <div className="sr-energy"><span style={{ width: `${energy}%` }} /></div>
         <div className="sr-progress"><span style={{ width: `${progressRatio * 100}%` }} /></div>
       </div>
 
       {boss && (
         <div className="sr-boss-card">
-          <span>그림자 왕</span>
+          <span>{localize('그림자 왕', 'Shadow King')}</span>
           <div><span style={{ width: `${(boss.hp / boss.maxHp) * 100}%` }} /></div>
         </div>
       )}
@@ -122,7 +123,7 @@ export function StarEntities({ view, combo, phase, shielded, dashing, playerSize
         />
       ))}
 
-      {combo >= 4 && phase === 'playing' && <div className="sr-combo">연속 구조 {combo}</div>}
+      {combo >= 4 && phase === 'playing' && <div className="sr-combo">{localize('연속 구조', 'Rescue streak')} {combo}</div>}
     </>
   )
 }
@@ -137,10 +138,10 @@ export function TouchControls({ onFireDown, onFireUp, onDash }) {
         onPointerUp={onFireUp}
         onPointerLeave={onFireUp}
       >
-        발사
+        {localize('발사', 'Fire')}
       </button>
       <button type="button" className="sr-touch-dash" onPointerDown={onDash}>
-        대시
+        {localize('대시', 'Dash')}
       </button>
     </div>
   )
@@ -154,16 +155,16 @@ export function StarOverlay({ phase, rescued, score, best, onPrimary }) {
     <div className="sr-overlay">
       <div className="sr-modal">
         <div className="sr-modal-icon">{isClear ? '🌟' : isLost ? '💫' : '🚀'}</div>
-        <h1>{isClear ? '웨이브 클리어!' : isLost ? '구조 실패' : '별빛 구조대'}</h1>
+        <h1>{isClear ? localize('웨이브 클리어!', 'Wave clear!') : isLost ? localize('구조 실패', 'Rescue failed') : localize('별빛 구조대', 'Star Rescue')}</h1>
         <p>
           {isClear
-            ? `별 ${rescued}개 구조 · 다음 웨이브로 출동`
+            ? localize(`별 ${rescued}개 구조 · 다음 웨이브로 출동`, `${rescued} stars rescued · Next wave ahead`)
             : isLost
-              ? `점수 ${score} · 최고 ${best}`
-              : '그림자 몬스터를 쏘고 별을 구조하세요'}
+              ? localize(`점수 ${score} · 최고 ${best}`, `Score ${score} · Best ${best}`)
+              : localize('그림자 몬스터를 쏘고 별을 구조하세요', 'Shoot the shadows and rescue the stars')}
         </p>
         <button type="button" className="sr-primary-button" onClick={onPrimary}>
-          {isClear ? '다음 웨이브' : '출동'}
+          {isClear ? localize('다음 웨이브', 'Next wave') : localize('출동', 'Launch')}
         </button>
       </div>
     </div>

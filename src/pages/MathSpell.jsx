@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -23,7 +24,7 @@ const BUBBLE_COLORS = [
   '#a855f7', '#ec4899', '#14b8a6', '#f97316',
 ]
 
-const TIER_NAMES = ['덧셈 기초', '뺄셈 기초', '큰 수 덧셈', '곱셈', '혼합 연산', '도전!']
+const TIER_NAMES = [localize('덧셈 기초', "Addition"), localize('뺄셈 기초', "Subtraction"), localize('큰 수 덧셈', "Big sums"), localize('곱셈', "Multiplication"), localize('혼합 연산', "Mixed math"), localize('도전!', "Challenge!")]
 
 function randInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min
@@ -454,7 +455,7 @@ function MathSpell() {
 
   return (
     <div ref={containerRef} className="ms2-container">
-      <Link to="/" className="ms2-back-button">← 홈으로</Link>
+      <Link to="/" className="ms2-back-button">{localize("← 홈으로", "← Home")}</Link>
 
       <div className="ms2-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
         <div
@@ -467,15 +468,15 @@ function MathSpell() {
               <div className="ms2-menu-emoji">🧮</div>
               <h2 className="ms2-menu-title">Math Spell</h2>
               <p className="ms2-menu-desc">
-                수학 문제를 풀고<br />정답 버블을 터뜨리세요!
+                {localize("수학 문제를 풀고", "Solve the problem and")}<br />{localize("정답 버블을 터뜨리세요!", "pop the right bubble!")}
               </p>
               <button className="ms2-menu-start" onClick={() => startFromLevel(0)}>
-                게임 시작
+                {localize("게임 시작", "Play")}
               </button>
 
               <div className="ms2-level-select">
                 <div className="ms2-level-select-title">
-                  ⭐ {totalStars} / {30 * 3} — 레벨 선택
+                  ⭐ {totalStars} / {30 * 3} {localize("— 레벨 선택", "— Pick a level")}
                 </div>
                 <div className="ms2-level-btns">
                   {Array.from({ length: 30 }, (_, i) => (
@@ -608,14 +609,14 @@ function MathSpell() {
                 <div className="ms2-overlay ms2-overlay-success">
                   <div className="ms2-overlay-content">
                     <span className="ms2-overlay-emoji">🎉</span>
-                    <h2>레벨 클리어!</h2>
+                    <h2>{localize("레벨 클리어!", "Level clear!")}</h2>
                     <div className="ms2-score-display">
                       <div className="ms2-score-item">
-                        <div className="ms2-score-item-label">정답</div>
+                        <div className="ms2-score-item-label">{localize("정답", "Correct")}</div>
                         <div className="ms2-score-item-value">{correctCount}/{QUESTIONS_PER_LEVEL}</div>
                       </div>
                       <div className="ms2-score-item">
-                        <div className="ms2-score-item-label">점수</div>
+                        <div className="ms2-score-item-label">{localize("점수", "Score")}</div>
                         <div className="ms2-score-item-value">{score}</div>
                       </div>
                     </div>
@@ -632,7 +633,7 @@ function MathSpell() {
                       if (lvIdx + 1 >= 30) { gameStateRef.current = 'complete'; setGameState('complete') }
                       else startFromLevel(lvIdx + 1)
                     }}>
-                      {lvIdx + 1 >= 30 ? '완료!' : '다음 레벨 →'}
+                      {lvIdx + 1 >= 30 ? localize('완료!', "Done!") : localize('다음 레벨 →', "Next level →")}
                     </button>
                   </div>
                 </div>
@@ -643,14 +644,14 @@ function MathSpell() {
                 <div className="ms2-overlay ms2-overlay-fail">
                   <div className="ms2-overlay-content">
                     <span className="ms2-overlay-emoji">😢</span>
-                    <h2>아쉬워요!</h2>
-                    <p>정답: {correctCount}/{QUESTIONS_PER_LEVEL} · 점수: {score}</p>
+                    <h2>{localize("아쉬워요!", "So close!")}</h2>
+                    <p>{localize("정답:", "Correct:")} {correctCount}/{QUESTIONS_PER_LEVEL} {localize("· 점수:", "· Score:")} {score}</p>
                     <div>
                       <button className="ms2-overlay-btn ms2-overlay-btn-retry" onClick={() => startFromLevel(lvIdx)}>
-                        다시 도전
+                        {localize("다시 도전", "Retry")}
                       </button>
                       <button className="ms2-overlay-btn ms2-overlay-btn-menu" onClick={goToMenu}>
-                        메뉴로
+                        {localize("메뉴로", "Menu")}
                       </button>
                     </div>
                   </div>
@@ -663,18 +664,18 @@ function MathSpell() {
           {gameState === 'complete' && (
             <div className="ms2-menu ms2-complete">
               <div className="ms2-menu-emoji">🏆</div>
-              <h2 className="ms2-menu-title">축하합니다!</h2>
-              <p className="ms2-menu-desc">모든 레벨을 클리어했어요!</p>
+              <h2 className="ms2-menu-title">{localize("축하합니다!", "Congratulations!")}</h2>
+              <p className="ms2-menu-desc">{localize("모든 레벨을 클리어했어요!", "You cleared every level!")}</p>
               <div className="ms2-total-stars">⭐ {totalStars} / {30 * 3}</div>
               <button className="ms2-menu-start" onClick={goToMenu}>
-                메뉴로 돌아가기
+                {localize("메뉴로 돌아가기", "Back to menu")}
               </button>
             </div>
           )}
         </div>
       </div>
 
-      <div className="ms2-instructions">떠다니는 버블 중 정답을 터치하세요!</div>
+      <div className="ms2-instructions">{localize("떠다니는 버블 중 정답을 터치하세요!", "Tap the bubble with the right answer!")}</div>
     </div>
   )
 }

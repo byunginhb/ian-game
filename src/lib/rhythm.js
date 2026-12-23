@@ -1,19 +1,20 @@
+import { localize } from './locale.js'
 import { grooveHits } from './rhythmGrooves.js'
 
 export const LANE_KEYS = ['KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM']
 export const LANE_LABELS = ['C', 'V', 'B', 'N', 'M']
 export const CHARACTERS = {
-  pikachu: { name: '피카츄', color: '#facc15' },
-  jigglypuff: { name: '푸린', color: '#f9a8d4' },
-  mario: { name: '마리오', color: '#ef4444' },
-  luigi: { name: '루이지', color: '#22c55e' },
-  sonic: { name: '소닉', color: '#2563eb' },
-  knuckles: { name: '너클즈', color: '#dc2626' },
-  tails: { name: '테일즈', color: '#f59e0b' },
-  lloyd: { name: '로이드', color: '#16a34a' },
-  kai: { name: '카이', color: '#dc2626' },
-  jay: { name: '제이', color: '#2563eb' },
-  bowser: { name: '쿠파', color: '#65a30d' },
+  pikachu: { name: localize('피카츄', 'Pikachu'), color: '#facc15' },
+  jigglypuff: { name: localize('푸린', 'Jigglypuff'), color: '#f9a8d4' },
+  mario: { name: localize('마리오', 'Mario'), color: '#ef4444' },
+  luigi: { name: localize('루이지', 'Luigi'), color: '#22c55e' },
+  sonic: { name: localize('소닉', 'Sonic'), color: '#2563eb' },
+  knuckles: { name: localize('너클즈', 'Knuckles'), color: '#dc2626' },
+  tails: { name: localize('테일즈', 'Tails'), color: '#f59e0b' },
+  lloyd: { name: localize('로이드', 'Lloyd'), color: '#16a34a' },
+  kai: { name: localize('카이', 'Kai'), color: '#dc2626' },
+  jay: { name: localize('제이', 'Jay'), color: '#2563eb' },
+  bowser: { name: localize('쿠파', 'Bowser'), color: '#65a30d' },
 }
 
 // Notes this long (in beats) must be held down until their tail passes the line.
@@ -24,9 +25,9 @@ export const RECORD_KEY = 'ian-rhythm-best-v1'
 
 export const MODES = {
   // Kid mode freezes on a note that reaches the line until the right pad is pressed.
-  kid: { label: '아이', hint: '기다려 줘요', tempo: .85, travel: 2300, perfect: 110, good: 200, waits: true },
+  kid: { label: localize('아이', 'Kids'), hint: localize('기다려 줘요', 'Wait for me'), tempo: .85, travel: 2300, perfect: 110, good: 200, waits: true },
   // Adult mode is faster, tighter and a stray press breaks the combo.
-  adult: { label: '어른', hint: '빠르고 어렵게', tempo: 1.12, travel: 1250, perfect: 50, good: 100, waits: false },
+  adult: { label: localize('어른', 'Adults'), hint: localize('빠르고 어렵게', 'Fast and tricky'), tempo: 1.12, travel: 1250, perfect: 50, good: 100, waits: false },
 }
 
 // Songs US/Canadian kids learn in elementary school music class, checked against published scores.
@@ -110,7 +111,7 @@ const STEPS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 
 export function toMidi(name) {
   const match = /^([A-G])([#b]?)(\d)$/.exec(name)
-  if (!match) throw new Error(`알 수 없는 음: ${name}`)
+  if (!match) throw new Error(localize(`알 수 없는 음: ${name}`, `Unknown note: ${name}`))
   return 12 * (Number(match[3]) + 1) + STEPS[match[1]] + (match[2] === '#' ? 1 : match[2] === 'b' ? -1 : 0)
 }
 
@@ -122,7 +123,7 @@ export function parseMelody(text) {
     // Fractions such as 2/3 write triplets.
     const [top, bottom = '1'] = length.split('/')
     const beats = Number(top) / Number(bottom)
-    if (!(beats > 0)) throw new Error(`잘못된 박자: ${token}`)
+    if (!(beats > 0)) throw new Error(localize(`잘못된 박자: ${token}`, `Invalid beat: ${token}`))
     if (name !== 'R') notes.push({ beat, beats, midi: toMidi(name) })
     beat += beats
   }

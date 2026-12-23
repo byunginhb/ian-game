@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { gameClock } from '../lib/gameClock'
 import { createRhythmAudio } from '../lib/rhythmAudio'
@@ -7,7 +8,7 @@ import RhythmVideo from '../components/RhythmVideo'
 import './RhythmParty.css'
 
 const LANE_COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7']
-const GRADE_TEXT = { perfect: '최고!', good: '좋아!', late: '잘했어!', miss: '놓쳤어', stray: '헛손!', hold: '끝까지!', cut: '더 길게!' }
+const GRADE_TEXT = { perfect: localize('최고!', 'Perfect!'), good: localize('좋아!', 'Good!'), late: localize('잘했어!', 'Nice!'), miss: localize('놓쳤어', 'Miss'), stray: localize('헛손!', 'Oops!'), hold: localize('끝까지!', 'Hold!'), cut: localize('더 길게!', 'Longer!') }
 const LOOKAHEAD = 90
 const HIT_LINE = .86
 const MODE_KEY = 'ian-rhythm-mode-v1'
@@ -34,7 +35,7 @@ function writeStorage(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Records are optional. */ }
 }
 
-const Stars = ({ count }) => <span className="rp-stars" aria-label={`별 ${count}개`}>{[0, 1, 2].map((i) => <span key={i} className={i < count ? 'on' : ''}>★</span>)}</span>
+const Stars = ({ count }) => <span className="rp-stars" aria-label={localize(`별 ${count}개`, `Stars ${count}`)}>{[0, 1, 2].map((i) => <span key={i} className={i < count ? 'on' : ''}>★</span>)}</span>
 
 /** Stop the browser from turning fast taps into zoom, text selection, drags or long-press menus. */
 function useNoGestures(rootRef, padRef) {
@@ -235,9 +236,9 @@ export default function RhythmParty() {
         <div className="rp-menu">
           <header className="rp-menu-head">
             <div className="rp-parade" aria-hidden="true">{['pikachu', 'mario', 'sonic', 'lloyd'].map((id) => <RhythmCharacter key={id} id={id} />)}</div>
-            <h1>리듬 파티</h1>
-            <p>떨어지는 음표가 선에 닿을 때 건반을 눌러요! <b>PC</b> <kbd>C</kbd><kbd>V</kbd><kbd>B</kbd><kbd>N</kbd><kbd>M</kbd> · <b>모바일</b> 아래 건반 터치 · 꼬리 달린 음표는 끝까지 꾹!</p>
-            <div className="rp-modes" role="group" aria-label="난이도">
+            <h1>{localize('리듬 파티', 'Rhythm Party')}</h1>
+            <p>{localize('떨어지는 음표가 선에 닿을 때 건반을 눌러요!', 'Hit the keys as notes reach the line!')} <b>PC</b> <kbd>C</kbd><kbd>V</kbd><kbd>B</kbd><kbd>N</kbd><kbd>M</kbd> · <b>{localize('모바일', 'Touch')}</b> {localize('아래 건반 터치 · 꼬리 달린 음표는 끝까지 꾹!', 'Tap the pads and hold long notes to the end!')}</p>
+            <div className="rp-modes" role="group" aria-label={localize("난이도", "Difficulty")}>
               {Object.entries(MODES).map(([id, item]) => <button key={id} aria-pressed={modeId === id} onClick={() => chooseMode(id)}>{item.label} · {item.hint}</button>)}
             </div>
           </header>
@@ -248,8 +249,8 @@ export default function RhythmParty() {
                 <li key={item.id}>
                   <button className="rp-song" style={{ '--host': CHARACTERS[item.host].color }} onClick={() => startSong(item)}>
                     <RhythmCharacter id={item.host} />
-                    <span className="rp-song-text"><strong>{item.title}</strong><span>{item.ko} · {CHARACTERS[item.host].name}</span></span>
-                    <span className="rp-song-best">{best ? <><Stars count={best.stars} /><small>{best.score.toLocaleString()}</small></> : <small>새 노래</small>}</span>
+                    <span className="rp-song-text"><strong>{item.title}</strong><span>{localize(`${item.ko} · `, '')}{CHARACTERS[item.host].name}</span></span>
+                    <span className="rp-song-best">{best ? <><Stars count={best.stars} /><small>{best.score.toLocaleString()}</small></> : <small>{localize('새 노래', 'New')}</small>}</span>
                   </button>
                 </li>
               )
@@ -266,9 +267,9 @@ export default function RhythmParty() {
           </>}
           <div className="rp-hud">
             <RhythmCharacter id={song.host} className={play.combo >= 10 ? 'rp-dance is-hype' : 'rp-dance'} />
-            <div className="rp-hud-song"><strong>{song.title}</strong><span>{mode.label} 모드{tacoPlay ? ' · 연속 재생' : ''}</span></div>
-            <div className="rp-hud-score"><strong>{play.score.toLocaleString()}</strong><span>{play.combo > 1 ? `${play.combo} 콤보` : ' '}</span></div>
-            <button className="rp-quit" onClick={() => setScreen('menu')}>그만</button>
+            <div className="rp-hud-song"><strong>{song.title}</strong><span>{mode.label} {localize('모드', 'mode')}{tacoPlay ? localize(' · 연속 재생', ' · Loop') : ''}</span></div>
+            <div className="rp-hud-score"><strong>{play.score.toLocaleString()}</strong><span>{play.combo > 1 ? localize(`${play.combo} 콤보`, `${play.combo} Combo`) : ' '}</span></div>
+            <button className="rp-quit" onClick={() => setScreen('menu')}>{localize('그만', 'Exit')}</button>
           </div>
           {tacoPlay && <RhythmVideo videoId={song.videoId} playerRef={videoRef} />}
           <div ref={padRef} className={`rp-stage${waitLane !== undefined ? ' is-waiting' : ''}`} style={{ '--beat': `${play.chart.beatMs}ms` }}>
@@ -290,13 +291,13 @@ export default function RhythmParty() {
                   </Fragment>
                 )
               })}
-              {waitLane !== undefined && <div className="rp-wait" style={{ left: `clamp(64px, ${waitLane * 20 + 10}%, calc(100% - 64px))` }}>여기를 눌러요!</div>}
-              {time < 0 && <div className="rp-count">{Math.ceil(-time / 1000) > 3 ? '준비!' : Math.ceil(-time / 1000) || '시작!'}</div>}
+              {waitLane !== undefined && <div className="rp-wait" style={{ left: `clamp(64px, ${waitLane * 20 + 10}%, calc(100% - 64px))` }}>{localize('여기를 눌러요!', 'Tap here!')}</div>}
+              {time < 0 && <div className="rp-count">{Math.ceil(-time / 1000) > 3 ? localize('준비!', 'Ready!') : Math.ceil(-time / 1000) || localize('시작!', 'Go!')}</div>}
               {feedback && <div key={feedback.id} className={`rp-feedback is-${feedback.grade}`} style={{ left: `${feedback.lane * 20 + 10}%` }}>{GRADE_TEXT[feedback.grade]}</div>}
             </div>
             <div className="rp-pads">
               {LANE_LABELS.map((label, lane) => (
-                <button key={label} className={`rp-pad${pressed[lane] ? ' is-down' : ''}${waitLane === lane ? ' is-target' : ''}`} style={{ '--lane': LANE_COLORS[lane] }} aria-label={`${lane + 1}번 건반 (${label})`}
+                <button key={label} className={`rp-pad${pressed[lane] ? ' is-down' : ''}${waitLane === lane ? ' is-target' : ''}`} style={{ '--lane': LANE_COLORS[lane] }} aria-label={localize(`${lane + 1}번 건반 (${label})`, `Key ${lane + 1} (${label})`)}
                   onPointerDown={(event) => { event.preventDefault(); setLane(lane, true); press(lane) }}
                   onPointerUp={() => release(lane)} onPointerCancel={() => release(lane)} onPointerLeave={() => release(lane)}>
                   {label}
@@ -310,20 +311,20 @@ export default function RhythmParty() {
       {screen === 'result' && result && (
         <div className="rp-result" role="status">
           <RhythmCharacter id={song.host} className="rp-dance is-hype" />
-          <h2>{result.stars === 3 ? '완벽한 무대!' : result.stars ? '멋진 연주!' : '다시 해 볼까?'}</h2>
-          <p className="rp-result-song">{song.title} · {mode.label} 모드</p>
+          <h2>{result.stars === 3 ? localize('완벽한 무대!', 'Flawless!') : result.stars ? localize('멋진 연주!', 'Great show!') : localize('다시 해 볼까?', 'Try again?')}</h2>
+          <p className="rp-result-song">{song.title} · {mode.label} {localize('모드', 'mode')}</p>
           <Stars count={result.stars} />
-          <p className="rp-result-score">{result.score.toLocaleString()}점{result.isBest && <em>최고 기록!</em>}</p>
+          <p className="rp-result-score">{result.score.toLocaleString()}{localize('점', ' pts')}{result.isBest && <em>{localize('최고 기록!', 'New best!')}</em>}</p>
           <dl className="rp-result-grid">
-            <div><dt>최고</dt><dd>{result.perfect}</dd></div>
-            <div><dt>좋아</dt><dd>{result.good}</dd></div>
-            {modeId === 'kid' ? <div><dt>기다림</dt><dd>{result.late}</dd></div> : <div><dt>놓침</dt><dd>{result.miss}</dd></div>}
-            {result.holdTotal > 0 && <div><dt>길게</dt><dd>{result.held}/{result.holdTotal}</dd></div>}
-            <div><dt>콤보</dt><dd>{result.maxCombo}</dd></div>
+            <div><dt>{localize('최고', 'Perfect')}</dt><dd>{result.perfect}</dd></div>
+            <div><dt>{localize('좋아', 'Good')}</dt><dd>{result.good}</dd></div>
+            {modeId === 'kid' ? <div><dt>{localize('기다림', 'Waits')}</dt><dd>{result.late}</dd></div> : <div><dt>{localize('놓침', 'Miss')}</dt><dd>{result.miss}</dd></div>}
+            {result.holdTotal > 0 && <div><dt>{localize('길게', 'Holds')}</dt><dd>{result.held}/{result.holdTotal}</dd></div>}
+            <div><dt>{localize('콤보', 'Combo')}</dt><dd>{result.maxCombo}</dd></div>
           </dl>
           <div className="rp-result-actions">
-            <button onClick={() => startSong(song)}>한 번 더</button>
-            <button onClick={() => setScreen('menu')}>다른 노래</button>
+            <button onClick={() => startSong(song)}>{localize('한 번 더', 'Again')}</button>
+            <button onClick={() => setScreen('menu')}>{localize('다른 노래', 'Songs')}</button>
           </div>
         </div>
       )}

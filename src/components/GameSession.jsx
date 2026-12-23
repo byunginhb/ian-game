@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { gameClock } from '../lib/gameClock'
@@ -72,13 +73,13 @@ export default function GameSession({ game, children }) {
 
   return (
     <div className={`game-session${paused ? ' is-paused' : ''}`}>
-      <nav className="session-toolbar" aria-label="게임 메뉴" inert={paused} onKeyDown={(event) => event.stopPropagation()}>
-        <Link to="/" className="session-home">← <span>게임 목록</span></Link>
+      <nav className="session-toolbar" aria-label={localize("게임 메뉴", "Game menu")} inert={paused} onKeyDown={(event) => event.stopPropagation()}>
+        <Link to="/" className="session-home">← <span>{localize("게임 목록", "Games")}</span></Link>
         <span className="session-title">{game.emoji} {game.title}</span>
         <button ref={pauseRef} onClick={() => {
           // Reuse blur cleanup for games with held keyboard/pointer input.
           window.dispatchEvent(new Event('blur'))
-        }} aria-label="게임 일시정지">Ⅱ <span>잠깐 쉬기</span></button>
+        }} aria-label={localize("게임 일시정지", "Pause game")}>Ⅱ <span>{localize("잠깐 쉬기", "Pause")}</span></button>
       </nav>
       <div ref={contentRef} className="game-content" tabIndex={-1} inert={paused} onClickCapture={returnPointerFocusToGame}>{children}</div>
       {paused && (
@@ -97,10 +98,10 @@ export default function GameSession({ game, children }) {
           }}>
           <div className="session-pause-card">
             <span className="session-pause-icon" aria-hidden="true">☕</span>
-            <h2 id="pause-title">잠깐 쉬어 가요</h2>
-            <p>게임과 시간이 멈췄어요.<br />준비되면 이어서 놀아요!</p>
-            <button ref={resumeRef} onClick={resume}>▶ 계속하기</button>
-            <Link to="/">게임 목록으로</Link>
+            <h2 id="pause-title">{localize("잠깐 쉬어 가요", "Take a break")}</h2>
+            <p>{localize("게임과 시간이 멈췄어요.", "Game and timer paused.")}<br />{localize("준비되면 이어서 놀아요!", "Continue when ready!")}</p>
+            <button ref={resumeRef} onClick={resume}>{localize("▶ 계속하기", "▶ Resume")}</button>
+            <Link to="/">{localize("게임 목록으로", "Back to games")}</Link>
           </div>
         </div>
       )}

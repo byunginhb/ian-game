@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { AmmoControls, ArenaStage, LifeBar } from '../components/HideAndBoomStage'
 import { battleArt } from '../lib/hideAndBoomArt'
@@ -29,15 +30,15 @@ function medalsFor(records, mode, arena) {
 
 function Stars({ count, className = '' }) {
   return (
-    <span className={`hb-stars ${className}`} aria-label={`별 ${count}개`}>
+    <span className={`hb-stars ${className}`} aria-label={localize(`별 ${count}개`, `Star ${count}`)}>
       {[1, 2, 3].map((star) => <span aria-hidden="true" key={star} className={star <= count ? 'is-earned' : ''}>★</span>)}
     </span>
   )
 }
 
 function SoundButton({ muted, onToggle }) {
-  return <button type="button" className="hb-sound" onClick={onToggle} aria-pressed={!muted} aria-label="게임 소리">
-    <span aria-hidden="true">{muted ? '♪̸' : '♪'}</span><span>소리 {muted ? '끔' : '켬'}</span>
+  return <button type="button" className="hb-sound" onClick={onToggle} aria-pressed={!muted} aria-label={localize("게임 소리", "Sound")}>
+    <span aria-hidden="true">{muted ? '♪̸' : '♪'}</span><span>{localize("소리", "Sound")} {muted ? localize('끔', "Off") : localize('켬', "On")}</span>
   </button>
 }
 
@@ -46,22 +47,22 @@ function Lobby({ mode, setMode, arena, setArena, start, records, assetsReady, so
     <div className="hb-lobby">
       <div className="hb-lobby-hero" style={{ '--poster': `url("${battleArt['battle-poster'] ?? battleArt.ice}")` }}>
         <div className="hb-hero-copy">
-          <div className="hb-hero-top"><span>이안의 엄폐 액션</span>{sound}</div>
-          <h1>숨어서 <em>쾅<span>!</span></em></h1>
-          <p>엄폐물 뒤에서 별 폭탄을 던져요.<br />{' '}뿔투성이가 노리면 다른 자리로 옮겨요!</p>
+          <div className="hb-hero-top"><span>{localize("이안의 엄폐 액션", "Ian’s cover battle")}</span>{sound}</div>
+          <h1>{localize("숨어서", "Hide and")} <em>{localize("쾅", "Boom")}<span>!</span></em></h1>
+          <p>{localize("엄폐물 뒤에서 별 폭탄을 던져요.", "Throw star bombs from cover.")}<br />{' '}{localize("뿔투성이가 노리면 다른 자리로 옮겨요!", "Move when Horns takes aim!")}</p>
           <fieldset className="hb-modes">
-            <legend>난이도</legend>
+            <legend>{localize("난이도", "Difficulty")}</legend>
             {Object.entries(MODES).map(([id, item]) => <button type="button" key={id} aria-pressed={mode === id} onClick={() => setMode(id)}>
-              <strong>{item.name}</strong><span>{id === 'child' ? '여유 있게' : '더 빠르게'}</span>
+              <strong>{item.name}</strong><span>{id === 'child' ? localize('여유 있게', "Relaxed") : localize('더 빠르게', "Faster")}</span>
             </button>)}
           </fieldset>
         </div>
       </div>
       <div className="hb-lobby-bottom">
-        <div className="hb-map-head"><h2>전장 선택</h2><span>{ARENAS.filter((item) => medalsFor(records, mode, item) > 0).length} / {ARENAS.length} 격파</span></div>
-        <div className="hb-map" role="group" aria-label="전장 선택">
+        <div className="hb-map-head"><h2>{localize("전장 선택", "Choose arena")}</h2><span>{ARENAS.filter((item) => medalsFor(records, mode, item) > 0).length} / {ARENAS.length} {localize("격파", "cleared")}</span></div>
+        <div className="hb-map" role="group" aria-label={localize("전장 선택", "Choose arena")}>
           {ARENAS.map((item) => <button type="button" key={item.id} aria-pressed={item.id === arena.id} onClick={() => setArena(item)}
-            aria-label={item.name} aria-description={`별 ${medalsFor(records, mode, item)}개`}
+            aria-label={item.name} aria-description={localize(`별 ${medalsFor(records, mode, item)}개`, `Star ${medalsFor(records, mode, item)}`)}
             style={{ '--map-art': `url("${battleArt[item.id]}")`, '--map-accent': item.accent }}>
             <span className="hb-map-name"><span aria-hidden="true">{item.icon}</span>{item.name}</span>
             <Stars count={medalsFor(records, mode, item)} />
@@ -69,7 +70,7 @@ function Lobby({ mode, setMode, arena, setArena, start, records, assetsReady, so
         </div>
         <div className="hb-lobby-actions">
           <p>{arena.hint}</p>
-          <button type="button" className="hb-primary" onClick={start} disabled={!assetsReady}>{assetsReady ? '전투 시작' : '전장 준비 중…'} <span aria-hidden="true">→</span></button>
+          <button type="button" className="hb-primary" onClick={start} disabled={!assetsReady}>{assetsReady ? localize('전투 시작', "Start battle") : localize('전장 준비 중…', "Loading arena…")} <span aria-hidden="true">→</span></button>
         </div>
       </div>
     </div>
@@ -84,17 +85,17 @@ function Debrief({ battle, onRetry, onNext, onMenu }) {
     <section className="hb-debrief" aria-labelledby="hb-debrief-title" style={{ '--arena-art': `url("${battleArt[arena.id]}")` }}>
       <div className="hb-debrief-card">
         <div className="hb-debrief-art" aria-hidden="true"><img src={battleArt.moongchi} alt="" /><span>{won ? '✦' : '↻'}</span><img src={battleArt.bori} alt="" /></div>
-        <h1 id="hb-debrief-title">{won && !next ? '협곡의 뿔투성이 격파!' : won ? `${arena.name} 격파!` : '다시 도전해 볼까요?'}</h1>
-        {won ? <Stars className="hb-debrief-stars" count={battleMedals(battle)} /> : <p>붉게 표시된 자리에서 벗어나거나, 튼튼한 엄폐물 뒤에 숨어요.</p>}
+        <h1 id="hb-debrief-title">{won && !next ? localize('협곡의 뿔투성이 격파!', "Canyon cleared!") : won ? localize(`${arena.name} 격파!`, `${arena.name} cleared!`) : localize('다시 도전해 볼까요?', "Try again?")}</h1>
+        {won ? <Stars className="hb-debrief-stars" count={battleMedals(battle)} /> : <p>{localize("붉게 표시된 자리에서 벗어나거나, 튼튼한 엄폐물 뒤에 숨어요.", "Leave the red target or hide behind strong cover.")}</p>}
         <dl>
-          <div><dt>남은 에너지</dt><dd>{player} / {maxPlayer}</dd></div>
-          <div><dt>막거나 피한 공격</dt><dd>{stats.blocks + stats.dodges}회</dd></div>
-          <div><dt>왕폭탄 명중</dt><dd>{stats.powerHits}회</dd></div>
+          <div><dt>{localize("남은 에너지", "Energy left")}</dt><dd>{player} / {maxPlayer}</dd></div>
+          <div><dt>{localize("막거나 피한 공격", "Blocked or dodged")}</dt><dd>{stats.blocks + stats.dodges}{localize("회", "")}</dd></div>
+          <div><dt>{localize("왕폭탄 명중", "Mega hits")}</dt><dd>{stats.powerHits}{localize("회", "")}</dd></div>
         </dl>
         <div className="hb-debrief-actions">
-          <button type="button" className="hb-secondary" onClick={onMenu}>전장 선택</button>
-          <button type="button" className={won && next ? 'hb-secondary' : 'hb-primary'} onClick={onRetry}>재도전</button>
-          {won && next && <button type="button" className="hb-primary" onClick={() => onNext(next)}>다음 전장 →</button>}
+          <button type="button" className="hb-secondary" onClick={onMenu}>{localize("전장 선택", "Choose arena")}</button>
+          <button type="button" className={won && next ? 'hb-secondary' : 'hb-primary'} onClick={onRetry}>{localize("재도전", "Retry")}</button>
+          {won && next && <button type="button" className="hb-primary" onClick={() => onNext(next)}>{localize("다음 전장 →", "Next arena →")}</button>}
         </div>
       </div>
     </section>
@@ -235,7 +236,7 @@ export default function HideAndBoom() {
           : <div className="hb-battle">
             <header className="hb-battle-head">
               <div className="hb-battle-name"><span aria-hidden="true">{arena.icon}</span><h1>{arena.name}</h1></div>
-              <LifeBar label="뭉치와 보리" current={battle.player} max={battle.maxPlayer} />
+              <LifeBar label={localize("뭉치와 보리", "Munch & Bori")} current={battle.player} max={battle.maxPlayer} />
               {sound}
             </header>
             <ArenaStage battle={battle} onMove={move} stageRef={stage} />

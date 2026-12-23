@@ -1,3 +1,4 @@
+import { localize } from './locale.js'
 import { addRunTime, finishRun, normalizeRuns, startRun } from './treasureRuns.js'
 import { MAP, WORLDS, RESTORATIONS, clampPosition, hazardsFor, heartsFor, treasuresFor } from './treasureContent.js'
 export { MAP, WORLDS, RESTORATIONS, TYPE_LABELS, PROLOGUE, clampPosition, hazardsFor, heartsFor, sceneryFor, trailsFor, treasuresFor, puzzleFor, missionChallenge, rotateMask, circuitConnected, routeValid } from './treasureContent.js'
@@ -146,13 +147,13 @@ export function stepExpedition(state, input, delta, progress) {
     if (player.invulnerable > 0 || airborne) return
     player.hp--; player.invulnerable = 1.6
     events.push({ type: 'hurt', message })
-    if (player.hp <= 0) { player = { ...player, ...MAP.spawn, hp: 4, stamina: 100, invulnerable: 3 }; boss = null; events.push({ type: 'notice', message: '확보한 기록은 보존됐다. 탐사 캠프에서 다시 출발한다.' }) }
+    if (player.hp <= 0) { player = { ...player, ...MAP.spawn, hp: 4, stamina: 100, invulnerable: 3 }; boss = null; events.push({ type: 'notice', message: localize('확보한 기록은 보존됐다. 탐사 캠프에서 다시 출발한다.', 'Your treasure is safe. Try again from camp.') }) }
   }
-  if (!boss) for (const hazard of hazardsFor(state.worldId, time)) if (hazard.active && Math.hypot((player.x - hazard.x) / hazard.rx, (player.y - hazard.y) / hazard.ry) < 1) hurt(`${hazard.kind}에 휩쓸렸다. 점프 또는 회피로 통과할 수 있다.`)
+  if (!boss) for (const hazard of hazardsFor(state.worldId, time)) if (hazard.active && Math.hypot((player.x - hazard.x) / hazard.rx, (player.y - hazard.y) / hazard.ry) < 1) hurt(localize(`${hazard.kind}에 휩쓸렸다. 점프 또는 회피로 통과할 수 있다.`, `${hazard.kind} hit you! Jump or dodge to get past.`))
   const heartTimers = { ...state.heartTimers }
   for (const heart of heartsFor(state.worldId)) if (player.hp < 4 && time >= (heartTimers[heart.id] || 0) && Math.hypot(player.x - heart.x, player.y - heart.y) < 35) {
     player.hp = Math.min(4, player.hp + 1); heartTimers[heart.id] = time + 30
-    events.push({ type: 'heal', message: '하트 획득 · 체력 +1' })
+    events.push({ type: 'heal', message: localize('하트 획득 · 체력 +1', 'Heart · +1 HP') })
   }
   let nearest = items.reduce((found, item) => {
     const distance = Math.hypot(item.x - player.x, item.y - player.y)
@@ -165,8 +166,8 @@ export function stepExpedition(state, input, delta, progress) {
   }
   for (const item of items) {
     const distance = Math.hypot(item.x - player.x, item.y - player.y)
-    if ((item.type === 'explore' || (item.type === 'hidden' && progress.revealed.includes(item.id))) && distance < 34) events.push({ type: 'collect', id: item.id, message: `기록핵 확보 · ${item.name}` })
-    if (item.type === 'jump' && distance < 44 && airborne) events.push({ type: 'collect', id: item.id, message: `상층 기록 회수 · ${item.name}` })
+    if ((item.type === 'explore' || (item.type === 'hidden' && progress.revealed.includes(item.id))) && distance < 34) events.push({ type: 'collect', id: item.id, message: localize(`기록핵 확보 · ${item.name}`, `Treasure · ${item.name}`) })
+    if (item.type === 'jump' && distance < 44 && airborne) events.push({ type: 'collect', id: item.id, message: localize(`상층 기록 회수 · ${item.name}`, `Sky treasure · ${item.name}`) })
   }
   if (input.interact && cooldown === 0 && !boss) {
     cooldown = .5
@@ -181,13 +182,13 @@ export function stepExpedition(state, input, delta, progress) {
         const hp = [12, 18, 24][nearest.bossRank]
         boss = { id: nearest.id, rank: nearest.bossRank, element: bossElement(state.worldId, nearest.bossRank, 0), x: nearest.x, y: nearest.y, hp, maxHp: hp, phase: 'warning', timer: 1.8, round: 0, pattern: BOSS_PATTERNS[state.worldId][nearest.bossRank * 2], angle: Math.atan2(player.y - nearest.y, player.x - nearest.x), targetX: player.x, targetY: player.y }
         player.jump = 0
-        events.push({ type: 'notice', message: '봉인 반응 감지. 경고 영역을 회피하고 노출된 코어를 공격하라.' })
-      } else events.push({ type: 'notice', message: `봉인 해제에 이 구역의 기록핵 ${needed}개가 필요하다.` })
+        events.push({ type: 'notice', message: localize('봉인 반응 감지. 경고 영역을 회피하고 노출된 코어를 공격하라.', 'Dodge the warnings and hit the exposed core!') })
+      } else events.push({ type: 'notice', message: localize(`봉인 해제에 이 구역의 기록핵 ${needed}개가 필요하다.`, `This seal needs ${needed} treasures from this world.`) })
     } else if (scan === 0) {
       scan = 2.5
       const hidden = items.filter((item) => item.type === 'hidden' && !progress.revealed.includes(item.id) && Math.hypot(item.x - player.x, item.y - player.y) < 210)
       hidden.forEach((item) => events.push({ type: 'reveal', id: item.id }))
-      events.push({ type: 'scan', message: hidden.length ? '매몰된 기록의 위치를 감지했다.' : '탐지 펄스 발사. 근처에 추가 신호가 없다.' })
+      events.push({ type: 'scan', message: hidden.length ? localize('매몰된 기록의 위치를 감지했다.', 'Buried treasure detected!') : localize('탐지 펄스 발사. 근처에 추가 신호가 없다.', 'No new signals nearby.') })
     }
   }
   const launch = (charged) => {
@@ -211,7 +212,7 @@ export function stepExpedition(state, input, delta, progress) {
     if (boss.timer <= 0) {
       if (boss.phase === 'warning') {
         const danger = bossZones(boss).some((zone) => inDangerZone(player, zone))
-        if (danger) hurt('수호자의 공격에 적중했다. 경고의 형태를 읽고 회피하라.')
+        if (danger) hurt(localize('수호자의 공격에 적중했다. 경고의 형태를 읽고 회피하라.', 'Watch the warning zones and dodge!'))
         if (boss) { boss.phase = 'attack'; boss.timer = .55; events.push({ type: 'bossAttack', boss: { ...boss }, zones: bossZones(boss) }) }
       } else if (boss.phase === 'attack') { boss.phase = 'vulnerable'; boss.timer = boss.hp <= boss.maxHp / 2 ? 2.1 : 2.6 }
       else {
@@ -221,7 +222,7 @@ export function stepExpedition(state, input, delta, progress) {
         boss.angle = Math.atan2(player.y - boss.y, player.x - boss.x); boss.targetX = player.x; boss.targetY = player.y
       }
     }
-    if (boss && Math.hypot(player.x - boss.x, player.y - boss.y) > 500) { boss = null; events.push({ type: 'notice', message: '전투 구역 이탈. 봉인에 다시 접근하면 재도전할 수 있다.' }) }
+    if (boss && Math.hypot(player.x - boss.x, player.y - boss.y) > 500) { boss = null; events.push({ type: 'notice', message: localize('전투 구역 이탈. 봉인에 다시 접근하면 재도전할 수 있다.', 'You left the arena. Return to the seal to try again.') }) }
   }
   missiles = missiles.filter((missile) => {
     if (!boss || boss.phase === 'defeated' || missile.targetId !== boss.id) return false
@@ -235,7 +236,7 @@ export function stepExpedition(state, input, delta, progress) {
       if (boss.hp === 0) {
         boss.phase = 'defeated'; boss.timer = 1.9; boss.landed = false
         const ids = (boss.rank === 2 ? [22, 23, 24].map((index) => `${state.worldId}-${index}`) : [boss.id]).filter((id) => !progress.collected.includes(id))
-        events.push({ type: 'bossDefeated', boss: { ...boss } }, { type: 'collect', id: boss.id, ids, amount: ids.length, message: `수호자 격파. 보물 ${ids.length}개를 확보했다.` })
+        events.push({ type: 'bossDefeated', boss: { ...boss } }, { type: 'collect', id: boss.id, ids, amount: ids.length, message: localize(`수호자 격파. 보물 ${ids.length}개를 확보했다.`, `Guardian defeated! Treasures found · ${ids.length}.`) })
       }
       return false
     }

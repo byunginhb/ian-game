@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link } from 'react-router-dom'
@@ -31,7 +32,7 @@ const CONFUSE_CD = 46000
 const CONFUSE_DUR = 3000
 const THUNDER_CD = 42000
 const THUNDER_KILLS = 3
-const BOSS_NAMES = ['여왕', '마왕', '대장여왕', '대마왕']
+const BOSS_NAMES = [localize('여왕', 'Queen'), localize('마왕', 'Dark Lord'), localize('대장여왕', 'High Queen'), localize('대마왕', 'Overlord')]
 const BOSS_COLORS = ['#FF6FB5', '#E74C3C', '#9B59B6', '#C0392B']
 const BOSS_BANNER_DUR = 2300
 
@@ -62,7 +63,7 @@ const PATH_CELLS = (() => {
 // ── 타워 5종 (levels[0]=건설, [1]=Lv2, [2]=Lv3) ─────────
 const TOWERS = {
   arrow: {
-    name: '화살탑', emoji: '🏹', color: '#7CC36B', kind: 'single',
+    name: localize('화살탑', 'Arrow'), emoji: '🏹', color: '#7CC36B', kind: 'single',
     levels: [
       { cost: 50, dmg: 10, range: 120, cd: 1000, pspeed: 320 },
       { cost: 40, dmg: 16, range: 140, cd: 800, pspeed: 340 },
@@ -70,7 +71,7 @@ const TOWERS = {
     ],
   },
   frost: {
-    name: '서리탑', emoji: '❄️', color: '#6EC8E8', kind: 'frost',
+    name: localize('서리탑', 'Frost'), emoji: '❄️', color: '#6EC8E8', kind: 'frost',
     levels: [
       { cost: 70, dmg: 4, range: 110, cd: 1000, pspeed: 260, splash: 40, slow: 0.35, slowDur: 2000 },
       { cost: 60, dmg: 6, range: 110, cd: 1000, pspeed: 260, splash: 55, slow: 0.45, slowDur: 2500 },
@@ -78,7 +79,7 @@ const TOWERS = {
     ],
   },
   cannon: {
-    name: '대포탑', emoji: '💣', color: '#E8893C', kind: 'splash',
+    name: localize('대포탑', 'Cannon'), emoji: '💣', color: '#E8893C', kind: 'splash',
     levels: [
       { cost: 90, dmg: 18, range: 100, cd: 1430, pspeed: 220, splash: 50 },
       { cost: 80, dmg: 28, range: 110, cd: 1250, pspeed: 240, splash: 60 },
@@ -86,7 +87,7 @@ const TOWERS = {
     ],
   },
   bolt: {
-    name: '번개탑', emoji: '⚡', color: '#9B6FE0', kind: 'chain',
+    name: localize('번개탑', 'Volt'), emoji: '⚡', color: '#9B6FE0', kind: 'chain',
     levels: [
       { cost: 180, dmg: 30, range: 150, cd: 1110, chain: 2, chainRange: 80, falloff: 0.7 },
       { cost: 150, dmg: 45, range: 170, cd: 1000, chain: 3, chainRange: 80, falloff: 0.7 },
@@ -94,7 +95,7 @@ const TOWERS = {
     ],
   },
   sniper: {
-    name: '저격탑', emoji: '🎯', color: '#5D8233', kind: 'single',
+    name: localize('저격탑', 'Sniper'), emoji: '🎯', color: '#5D8233', kind: 'single',
     levels: [
       { cost: 150, dmg: 60, range: 200, cd: 1600, pspeed: 520 },
       { cost: 120, dmg: 95, range: 230, cd: 1500, pspeed: 560 },
@@ -106,15 +107,15 @@ const TOWER_ORDER = ['arrow', 'frost', 'cannon', 'bolt', 'sniper']
 
 // ── 적 (8종 + 분열 자식 mini) ──────────────────────────
 const ENEMIES = {
-  basic: { name: '콩알이', color: '#7CC36E', hp: 38, speed: 55, gold: 4, dmg: 1, r: 13 },
-  fast: { name: '쌩쌩이', color: '#59B6E8', hp: 20, speed: 122, gold: 5, dmg: 1, r: 11 },
-  tank: { name: '둥글탱', color: '#B5793A', hp: 180, speed: 34, gold: 9, dmg: 3, r: 17 },
-  swarm: { name: '옹기종', color: '#F4D03F', hp: 16, speed: 72, gold: 2, dmg: 1, r: 10 },
-  boss: { name: '왕방울', color: '#9B59B6', hp: 980, speed: 30, gold: 55, dmg: 6, r: 24 },
-  dart: { name: '번개돌이', color: '#FF7043', hp: 24, speed: 150, gold: 6, dmg: 1, r: 10 },
-  brute: { name: '우락부락', color: '#6B7280', hp: 340, speed: 28, gold: 16, dmg: 4, r: 20 },
-  splitter: { name: '퐁퐁이', color: '#EC7FB0', hp: 70, speed: 60, gold: 8, dmg: 2, r: 14 },
-  mini: { name: '퐁알', color: '#F5A9C8', hp: 16, speed: 88, gold: 1, dmg: 1, r: 8 },
+  basic: { name: localize('콩알이', 'Bean'), color: '#7CC36E', hp: 38, speed: 55, gold: 4, dmg: 1, r: 13 },
+  fast: { name: localize('쌩쌩이', 'Dash'), color: '#59B6E8', hp: 20, speed: 122, gold: 5, dmg: 1, r: 11 },
+  tank: { name: localize('둥글탱', 'Tank'), color: '#B5793A', hp: 180, speed: 34, gold: 9, dmg: 3, r: 17 },
+  swarm: { name: localize('옹기종', 'Swarm'), color: '#F4D03F', hp: 16, speed: 72, gold: 2, dmg: 1, r: 10 },
+  boss: { name: localize('왕방울', 'Bubble'), color: '#9B59B6', hp: 980, speed: 30, gold: 55, dmg: 6, r: 24 },
+  dart: { name: localize('번개돌이', 'Zap'), color: '#FF7043', hp: 24, speed: 150, gold: 6, dmg: 1, r: 10 },
+  brute: { name: localize('우락부락', 'Brute'), color: '#6B7280', hp: 340, speed: 28, gold: 16, dmg: 4, r: 20 },
+  splitter: { name: localize('퐁퐁이', 'Bouncer'), color: '#EC7FB0', hp: 70, speed: 60, gold: 8, dmg: 2, r: 14 },
+  mini: { name: localize('퐁알', 'Pip'), color: '#F5A9C8', hp: 16, speed: 88, gold: 1, dmg: 1, r: 8 },
 }
 // 홈/미리보기용 이모지
 const ENEMY_EMOJI = { basic: '🟢', fast: '💨', tank: '🛡️', swarm: '🐤', boss: '👑', dart: '🦊', brute: '🦏', splitter: '🫧', mini: '🫧' }
@@ -485,7 +486,7 @@ function TowerDefense() {
         gain += 30
         g.score += 200
         g.flashUntil = now + 160
-        pushFloater(e.x, e.y, 'BOSS 처치! +' + gain, '#FFD166')
+        pushFloater(e.x, e.y, localize('BOSS 처치! +', 'BOSS defeated! +') + gain, '#FFD166')
       } else if (e.type === 'splitter') {
         const wave = g.waveIdx + 1
         spawnEnemy('mini', wave, e.x - 12, e.y, e.seg)
@@ -853,7 +854,7 @@ function TowerDefense() {
         ctx.fillStyle = '#FFE08A'
         ctx.font = 'bold 15px system-ui'
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-        ctx.fillText('☄️ 운석 떨어뜨릴 곳을 탭!', GAME_W / 2, 30)
+        ctx.fillText(localize('☄️ 운석 떨어뜨릴 곳을 탭!', '☄️ Tap to aim the meteor!'), GAME_W / 2, 30)
       }
 
       // 전체화면 번개
@@ -899,7 +900,7 @@ function TowerDefense() {
         ctx.font = 'bold 30px system-ui'
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
         ctx.fillStyle = g.bossBannerColor
-        ctx.fillText(g.bossBannerName + ' 등장!!!', 0, 0)
+        ctx.fillText(g.bossBannerName + localize(' 등장!!!', ' incoming!'), 0, 0)
         ctx.restore()
       }
     }
@@ -1083,7 +1084,7 @@ function TowerDefense() {
 
   return (
     <div className="td-container" ref={containerRef}>
-      <Link to="/" className="td-back">← 홈으로</Link>
+      <Link to="/" className="td-back">{localize('← 홈으로', '← Home')}</Link>
       <div className="td-wrapper" style={{ width: GAME_W * scale, height: STAGE_H * scale }}>
         <div className="td-stage" style={{ width: GAME_W, height: STAGE_H, '--game-scale': scale, transform: `scale(${scale})` }}>
           {/* 상단 HUD */}
@@ -1110,7 +1111,7 @@ function TowerDefense() {
 
             {phase === 'intermission' && inter && (
               <div className="td-countdown">
-                <div className="td-cd-top">다음 웨이브 {hud.wave} · {inter.sec}초</div>
+                <div className="td-cd-top">{localize('다음 웨이브', 'Next wave')} {hud.wave} · {inter.sec}{localize('초', 's')}</div>
                 {previewWave && <div className="td-cd-prev">{previewWave}</div>}
                 <div className="td-cd-bar"><div className="td-cd-fill" style={{ width: `${(inter.sec / inter.total) * 100}%` }} /></div>
               </div>
@@ -1181,28 +1182,28 @@ function TowerDefense() {
               <div className="td-card-box">
                 {phase === 'menu' && (
                   <>
-                    <h1>으악! 오지마</h1>
-                    <p>길을 따라 몰려오는 젤리몽을<br />타워를 세워 막아내세요!</p>
-                    <p className="td-tip">자동 진행 · ☄️❄️🌀🌩️ 스킬 · {TOTAL_WAVES}웨이브 사수</p>
+                    <h1>{localize('으악! 오지마', 'Tower Defense')}</h1>
+                    <p>{localize('길을 따라 몰려오는 젤리몽을', 'Build towers to stop')}<br />{localize('타워를 세워 막아내세요!', 'the marching jellies!')}</p>
+                    <p className="td-tip">{localize('자동 진행 · ☄️❄️🌀🌩️ 스킬 ·', 'Auto · ☄️❄️🌀🌩️ Skills ·')} {TOTAL_WAVES}{localize('웨이브 사수', ' waves')}</p>
                   </>
                 )}
                 {phase === 'won' && (
                   <>
-                    <h1>🎉 클리어!</h1>
-                    <p>{TOTAL_WAVES}웨이브를 모두 막아냈어요!</p>
-                    <p className="td-score">점수 {hud.score} · 생명 {hud.lives}</p>
+                    <h1>{localize('🎉 클리어!', '🎉 You win!')}</h1>
+                    <p>{TOTAL_WAVES}{localize('웨이브를 모두 막아냈어요!', ' waves defeated!')}</p>
+                    <p className="td-score">{localize('점수', 'Score')} {hud.score} {localize('· 생명', '· Lives')} {hud.lives}</p>
                   </>
                 )}
                 {phase === 'lost' && (
                   <>
-                    <h1>💥 뚫렸어요</h1>
-                    <p>{hud.wave}웨이브에서 무너졌어요</p>
-                    <p className="td-score">점수 {hud.score}</p>
+                    <h1>{localize('💥 뚫렸어요', '💥 They got through')}</h1>
+                    <p>{localize(`${hud.wave}웨이브에서 무너졌어요`, `Stopped at wave ${hud.wave}`)}</p>
+                    <p className="td-score">{localize('점수', 'Score')} {hud.score}</p>
                   </>
                 )}
-                {best > 0 && <p className="td-best">최고 점수 {best}</p>}
+                {best > 0 && <p className="td-best">{localize('최고 점수', 'Best score')} {best}</p>}
                 <button className="td-start" onClick={startGame}>
-                  {phase === 'menu' ? '게임 시작' : '다시 하기'}
+                  {phase === 'menu' ? localize('게임 시작', 'Start') : localize('다시 하기', 'Play again')}
                 </button>
               </div>
             </div>

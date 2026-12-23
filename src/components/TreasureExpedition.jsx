@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { useEffect, useRef, useState } from 'react'
 import { gameClock } from '../lib/gameClock'
 
@@ -12,12 +13,12 @@ export default function TreasureExpedition({ worldId, bridge }) {
     let engine
     let primaryHeld = false
     const host = hostRef.current
-    bridge.setHandlers({ onError: () => { setError('탐사 장면을 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.'); bridge.onReady() } })
+    bridge.setHandlers({ onError: () => { setError(localize('탐사 장면을 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.', 'Could not load this world. Check your connection and try again.')); bridge.onReady() } })
     import('../lib/treasureScene').then(({ mountTreasureScene }) => {
       if (!disposed) {
-        try { engine = mountTreasureScene(host, worldId, bridge) } catch { setError('탐험 지도를 불러오지 못했어요. 다시 열어 주세요.') }
+        try { engine = mountTreasureScene(host, worldId, bridge) } catch { setError(localize('탐험 지도를 불러오지 못했어요. 다시 열어 주세요.', 'Could not load the map. Try again.')) }
       }
-    }).catch(() => { if (!disposed) setError('탐험 지도를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.') })
+    }).catch(() => { if (!disposed) setError(localize('탐험 지도를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.', 'Could not load the map. Check your connection and try again.')) })
     const release = () => { primaryHeld = false; bridge.resetInput() }
     const checkpoint = () => { release(); engine?.checkpoint() }
     const keydown = (event) => {
@@ -46,7 +47,7 @@ export default function TreasureExpedition({ worldId, bridge }) {
     }
   }, [worldId, bridge, attempt])
 
-  return <div className="tk-canvas-host" ref={hostRef} tabIndex={0} aria-label="탐험 조작 영역">
-    {error && <div className="tk-engine-error" role="alert"><p>{error}</p><button onClick={() => { setError(''); setAttempt((value) => value + 1) }}>다시 열기</button></div>}
+  return <div className="tk-canvas-host" ref={hostRef} tabIndex={0} aria-label={localize("탐험 조작 영역", "Exploration controls")}>
+    {error && <div className="tk-engine-error" role="alert"><p>{error}</p><button onClick={() => { setError(''); setAttempt((value) => value + 1) }}>{localize('다시 열기', 'Try again')}</button></div>}
   </div>
 }

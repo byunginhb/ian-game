@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { AMMO_LIMIT, CHARGE_LIMIT, LANES, canThrow } from '../lib/hideAndBoom'
 import { battleArt as art } from '../lib/hideAndBoomArt'
 
@@ -13,7 +14,7 @@ function Pips({ value, max, className = '' }) {
 
 export function LifeBar({ label, current, max, enemy = false }) {
   return (
-    <div className={`hb-life${enemy ? ' hb-life-enemy' : ''}`} aria-label={`${label} 에너지 ${current} / ${max}`}>
+    <div className={`hb-life${enemy ? ' hb-life-enemy' : ''}`} aria-label={localize(`${label} 에너지 ${current} / ${max}`, `${label} Energy ${current} / ${max}`)}>
       <div><span>{label}</span><b>{current}<small> / {max}</small></b></div>
       <span className="hb-life-track" aria-hidden="true"><i style={{ width: `${current / max * 100}%` }} /></span>
     </div>
@@ -45,8 +46,8 @@ function CoverSlot({ battle, lane, onMove }) {
   return (
     <button type="button" className={`hb-slot${selected ? ' is-selected' : ''}${damage ? ' is-targeted' : ''}${rebuilding ? ' is-broken' : ''}`}
       onClick={() => onMove(lane)} disabled={battle.phase !== 'fight'} aria-pressed={selected}
-      aria-label={`${lane + 1}번 ${slot.name}`}
-      aria-description={rebuilding ? `파괴됨. ${seconds}초 후 재생` : `엄폐물 내구도 ${slot.hp} / ${slot.max}${damage ? ', 공격 예고' : ''}`}
+      aria-label={localize(`${lane + 1}번 ${slot.name}`, `${lane + 1} ${slot.name}`)}
+      aria-description={rebuilding ? localize(`파괴됨. ${seconds}초 후 재생`, `Broken. ${seconds}s to regrow`) : localize(`엄폐물 내구도 ${slot.hp} / ${slot.max}${damage ? ', 공격 예고' : ''}`, `Cover HP ${slot.hp} / ${slot.max}${damage ? ', Incoming' : ''}`)}
       data-hp={slot.hp} data-threat={damage || undefined}>
       <span className="hb-lane-halo" aria-hidden="true" />
       <span className="hb-threat" aria-hidden="true">{damage ? `! −${damage}` : ''}</span>
@@ -58,7 +59,7 @@ function CoverSlot({ battle, lane, onMove }) {
       </span>
       <span className="hb-cover-label">
         <span><kbd>{lane + 1}</kbd><strong>{slot.name}</strong></span>
-        {rebuilding ? <small>↻ {seconds}초</small> : <Pips value={slot.hp} max={slot.max} />}
+        {rebuilding ? <small>↻ {seconds}{localize("초", "s")}</small> : <Pips value={slot.hp} max={slot.max} />}
       </span>
     </button>
   )
@@ -98,11 +99,11 @@ function Blast({ item }) {
 }
 
 const feedback = {
-  block: '엄폐 성공! 방벽이 막아 줬어요.',
-  dodge: '회피 성공!',
-  hurt: '피격! 엄폐물 뒤로 이동해요.',
-  rage: '뿔투성이가 더 빨라졌어요!',
-  rebuild: '새 엄폐물이 생겼어요!',
+  block: localize('엄폐 성공! 방벽이 막아 줬어요.', "Blocked by cover."),
+  dodge: localize('회피 성공!', "Dodged!"),
+  hurt: localize('피격! 엄폐물 뒤로 이동해요.', "Hit! Find cover."),
+  rage: localize('뿔투성이가 더 빨라졌어요!', "Horns is faster!"),
+  rebuild: localize('새 엄폐물이 생겼어요!', "New cover!"),
 }
 
 export function ArenaStage({ battle, onMove, stageRef }) {
@@ -113,19 +114,19 @@ export function ArenaStage({ battle, onMove, stageRef }) {
   const warning = attack ? Math.max(0, (attack.impactAt - now) / (attack.impactAt - attack.started)) : 0
   const exposed = !battle.covers[battle.lane].hp && !battle.travel
   const status = attack ? `${attack.name}!`
-    : recovering && exposed ? '엄폐물이 부서졌어요! 이동!'
-      : recovering && message?.kind === 'block' ? '막았다! 지금 반격!'
-        : recovering ? '빈틈 발견! 추가 피해'
+    : recovering && exposed ? localize('엄폐물이 부서졌어요! 이동!', "Cover broken! Move!")
+      : recovering && message?.kind === 'block' ? localize('막았다! 지금 반격!', "Blocked! Strike now!")
+        : recovering ? localize('빈틈 발견! 추가 피해', "Opening! Bonus damage")
           : feedback[message?.kind] ?? ''
   return (
     <section ref={stageRef} tabIndex={-1} className={`hb-stage hb-world-${arena.id}${attack ? ' is-warning' : ''}${boss <= maxBoss / 2 ? ' is-raging' : ''}`}
-      aria-label="엄폐 전투 구역" style={{ '--arena-art': `url("${art[arena.id]}")` }}>
+      aria-label={localize("엄폐 전투 구역", "Battle arena")} style={{ '--arena-art': `url("${art[arena.id]}")` }}>
       <div className="hb-atmosphere" aria-hidden="true">
         {Array.from({ length: 10 }, (_, index) => (
           <i key={index} style={{ '--x': `${7 + (index * 33) % 88}%`, '--y': `${8 + (index * 23) % 69}%`, '--delay': `${-.73 * index}s` }} />
         ))}
       </div>
-      <div className="hb-boss-hud"><LifeBar label="뿔투성이" current={boss} max={maxBoss} enemy /></div>
+      <div className="hb-boss-hud"><LifeBar label={localize("뿔투성이", "Horns")} current={boss} max={maxBoss} enemy /></div>
       <div className={`hb-boss${attack ? ' is-aiming' : ''}${recovering ? ' is-open' : ''}${phase === 'won' ? ' is-defeated' : ''}`} aria-hidden="true">
         <span />
         <img key={bossHit?.id ?? 'idle'} src={art.villain} alt="" className={bossHit ? 'is-hit' : ''} />
@@ -136,7 +137,7 @@ export function ArenaStage({ battle, onMove, stageRef }) {
         </span>}
       </div>
       <AllyPair battle={battle} />
-      <div className="hb-lanes" role="group" aria-label="엄폐물 선택">
+      <div className="hb-lanes" role="group" aria-label={localize("엄폐물 선택", "Choose cover")}>
         {LANES.map((lane) => <CoverSlot key={lane} battle={battle} lane={lane} onMove={onMove} />)}
       </div>
       <Bombs battle={battle} />
@@ -153,24 +154,24 @@ export function AmmoControls({ battle, onThrow, onPower }) {
   const exposed = !travel && !covers[lane].hp
   const ready = canThrow(battle)
   const powerReady = canThrow(battle, true)
-  const notice = phase === 'won' ? '격파 성공!' : phase === 'lost' ? '에너지를 다 썼어요.' : travel ? '이동 중'
-    : exposed ? '노출! 살아 있는 엄폐물로 이동' : ammo === 0 ? '별 폭탄 충전 중' : '엄폐 중'
+  const notice = phase === 'won' ? localize('격파 성공!', "Victory!") : phase === 'lost' ? localize('에너지를 다 썼어요.', "Out of energy.") : travel ? localize('이동 중', "Moving")
+    : exposed ? localize('노출! 살아 있는 엄폐물로 이동', "Exposed! Find cover") : ammo === 0 ? localize('별 폭탄 충전 중', "Charging star bomb") : localize('엄폐 중', "In cover")
   return (
     <div className="hb-controls">
       <div className={`hb-player-state${exposed ? ' is-exposed' : ''}`}>
         <strong><i aria-hidden="true" />{notice}</strong>
-        <small>엄폐물 터치 <span className="hb-key-help">· 키보드 1 / 2 / 3</span></small>
+        <small>{localize("엄폐물 터치", "Tap cover")} <span className="hb-key-help">{localize("· 키보드 1 / 2 / 3", "· Keyboard 1 / 2 / 3")}</span></small>
       </div>
-      <button type="button" className="hb-throw hb-primary" onClick={onThrow} aria-disabled={!ready} aria-label="폭탄 던지기">
+      <button type="button" className="hb-throw hb-primary" onClick={onThrow} aria-disabled={!ready} aria-label={localize("폭탄 던지기", "Throw bomb")}>
         <img src={art['boom-player']} alt="" />
-        <span><strong>폭탄 던지기</strong><Pips value={ammo} max={AMMO_LIMIT} /></span>
+        <span><strong>{localize("폭탄 던지기", "Throw bomb")}</strong><Pips value={ammo} max={AMMO_LIMIT} /></span>
         <kbd>Space</kbd>
         {now < readyAt && <i className="hb-cooldown" style={{ width: `${(readyAt - now) / 680 * 100}%` }} aria-hidden="true" />}
       </button>
       <button type="button" className={`hb-throw hb-power${charge === CHARGE_LIMIT ? ' is-charged' : ''}`}
-        onClick={onPower} aria-disabled={!powerReady} aria-label="왕폭탄" aria-description={`충전 ${charge} / ${CHARGE_LIMIT}`}>
+        onClick={onPower} aria-disabled={!powerReady} aria-label={localize("왕폭탄", "Mega bomb")} aria-description={localize(`충전 ${charge} / ${CHARGE_LIMIT}`, `Charge ${charge} / ${CHARGE_LIMIT}`)}>
         <img src={art['boom-power']} alt="" />
-        <span><strong>왕폭탄</strong><Pips value={charge} max={CHARGE_LIMIT} /></span>
+        <span><strong>{localize("왕폭탄", "Mega bomb")}</strong><Pips value={charge} max={CHARGE_LIMIT} /></span>
         <kbd>X</kbd>
       </button>
     </div>

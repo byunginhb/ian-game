@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -25,15 +26,15 @@ const COLLISION_ITERS = 3
 const DROP_COOLDOWN = 500
 
 const FRUITS = [
-  { level: 0, name: '체리', radius: 14, color: '#ff496a', accent: '#ffd4dc', score: 1 },
-  { level: 1, name: '포도', radius: 19, color: '#8b5cf6', accent: '#ddd0ff', score: 3 },
-  { level: 2, name: '오렌지', radius: 25, color: '#ff9f1c', accent: '#ffe09b', score: 6 },
-  { level: 3, name: '사과', radius: 30, color: '#ef476f', accent: '#ffb4c4', score: 10 },
-  { level: 4, name: '배', radius: 36, color: '#a8d840', accent: '#e5f7a1', score: 15 },
-  { level: 5, name: '복숭아', radius: 42, color: '#ff8fa3', accent: '#ffd0a8', score: 21 },
-  { level: 6, name: '파인애플', radius: 48, color: '#f7c948', accent: '#fff0a6', score: 28 },
-  { level: 7, name: '메론', radius: 55, color: '#72c98b', accent: '#d9f3a3', score: 36 },
-  { level: 8, name: '수박', radius: 62, color: '#27ae60', accent: '#a7e85b', score: 45 },
+  { level: 0, name: localize('체리', 'Cherry'), radius: 14, color: '#ff496a', accent: '#ffd4dc', score: 1 },
+  { level: 1, name: localize('포도', 'Grape'), radius: 19, color: '#8b5cf6', accent: '#ddd0ff', score: 3 },
+  { level: 2, name: localize('오렌지', 'Orange'), radius: 25, color: '#ff9f1c', accent: '#ffe09b', score: 6 },
+  { level: 3, name: localize('사과', 'Apple'), radius: 30, color: '#ef476f', accent: '#ffb4c4', score: 10 },
+  { level: 4, name: localize('배', 'Pear'), radius: 36, color: '#a8d840', accent: '#e5f7a1', score: 15 },
+  { level: 5, name: localize('복숭아', 'Peach'), radius: 42, color: '#ff8fa3', accent: '#ffd0a8', score: 21 },
+  { level: 6, name: localize('파인애플', 'Pineapple'), radius: 48, color: '#f7c948', accent: '#fff0a6', score: 28 },
+  { level: 7, name: localize('메론', 'Melon'), radius: 55, color: '#72c98b', accent: '#d9f3a3', score: 36 },
+  { level: 8, name: localize('수박', 'Watermelon'), radius: 62, color: '#27ae60', accent: '#a7e85b', score: 45 },
 ]
 
 const DROP_LEVELS = [0, 1, 2, 3, 4]
@@ -605,7 +606,7 @@ function Suika() {
 
   return (
     <div ref={containerRef} className="sk-container">
-      <Link to="/" className="sk-back">← 홈으로</Link>
+      <Link to="/" className="sk-back">{localize('← 홈으로', '← Home')}</Link>
 
       <div className="sk-game-wrapper" style={{ width: LAYOUT_W * scale, height: LAYOUT_H * scale }}>
         <div style={{ width: LAYOUT_W, height: LAYOUT_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left', padding: '0 3px' }}>
@@ -618,9 +619,9 @@ function Suika() {
             </div>
             {best > 0 && <span className="sk-hud-best"><small>BEST</small>{best.toLocaleString()}</span>}
             <div className="sk-hud-next">
-              <span>다음</span>
+              <span>{localize('다음', 'Next')}</span>
               <span className="sk-hud-next-fruit">
-                <FruitArt level={nextLevel} label={`다음 과일 ${FRUITS[nextLevel].name}`} />
+                <FruitArt level={nextLevel} label={localize(`다음 과일 ${FRUITS[nextLevel].name}`, `Next fruit ${FRUITS[nextLevel].name}`)} />
               </span>
             </div>
           </div>
@@ -654,7 +655,7 @@ function Suika() {
                       height: dropDef.radius * 2,
                     }}
                   >
-                    <FruitArt level={dropLevel} label={`떨어뜨릴 ${dropDef.name}`} />
+                    <FruitArt level={dropLevel} label={localize(`떨어뜨릴 ${dropDef.name}`, `Drop ${dropDef.name}`)} />
                   </div>
                   {/* guide line into game area */}
                   <div
@@ -754,10 +755,10 @@ function Suika() {
                   <div className="sk-menu">
                     <div className="sk-menu-icon"><FruitArt level={8} /></div>
                     <span className="sk-menu-kicker">FRUIT LAB</span>
-                    <h2>수박 게임</h2>
-                    <p>같은 과일이 만나면<br />더 큰 과일로 진화해요.</p>
-                    <p className="sk-menu-controls"><kbd>←</kbd><kbd>→</kbd> 이동 <span /> <kbd>SPACE</kbd> 놓기</p>
-                    <button onClick={startGame}><span>게임 시작</span><i aria-hidden="true">→</i></button>
+                    <h2>{localize('수박 게임', 'Watermelon Merge')}</h2>
+                    <p>{localize('같은 과일이 만나면', 'Match two fruits')}<br />{localize('더 큰 과일로 진화해요.', 'to grow a bigger one.')}</p>
+                    <p className="sk-menu-controls"><kbd>←</kbd><kbd>→</kbd> {localize('이동', 'Move')} <span /> <kbd>SPACE</kbd> {localize('놓기', 'Drop')}</p>
+                    <button onClick={startGame}><span>{localize('게임 시작', 'Start')}</span><i aria-hidden="true">→</i></button>
                     <div className="sk-fruit-list">
                       {FRUITS.map((f) => (
                         <span key={f.level} title={f.name}>
@@ -765,7 +766,7 @@ function Suika() {
                         </span>
                       ))}
                     </div>
-                    <p className="sk-menu-hint">화면을 움직이고 손을 떼어도 놓을 수 있어요</p>
+                    <p className="sk-menu-hint">{localize('화면을 움직이고 손을 떼어도 놓을 수 있어요', 'Drag to aim and release to drop')}</p>
                   </div>
                 </div>
               )}
@@ -775,12 +776,12 @@ function Suika() {
                 <div className="sk-overlay">
                   <div className="sk-gameover">
                     <span className="sk-menu-kicker">HARVEST COMPLETE</span>
-                    <h2>과일 탑 완성!</h2>
-                    <div className="sk-result-score"><small>최종 점수</small><strong>{score.toLocaleString()}</strong></div>
-                    {best > 0 && <p className="sk-result-best">최고 기록 {best.toLocaleString()}</p>}
+                    <h2>{localize('과일 탑 완성!', 'Tower complete!')}</h2>
+                    <div className="sk-result-score"><small>{localize('최종 점수', 'Final score')}</small><strong>{score.toLocaleString()}</strong></div>
+                    {best > 0 && <p className="sk-result-best">{localize('최고 기록', 'Best')} {best.toLocaleString()}</p>}
                     <div className="overlay-btns">
-                      <button onClick={startGame}>다시 시작</button>
-                      <Link to="/" className="overlay-btn-home">홈으로</Link>
+                      <button onClick={startGame}>{localize('다시 시작', 'Restart')}</button>
+                      <Link to="/" className="overlay-btn-home">{localize('홈으로', 'Home')}</Link>
                     </div>
                   </div>
                 </div>
@@ -790,7 +791,7 @@ function Suika() {
         </div>
       </div>
 
-      <div className="sk-instructions">← → 이동 · Space 드롭 · 같은 과일끼리 합치세요</div>
+      <div className="sk-instructions">{localize('← → 이동 · Space 드롭 · 같은 과일끼리 합치세요', '← → Move · Space to drop · Merge matching fruit')}</div>
     </div>
   )
 }

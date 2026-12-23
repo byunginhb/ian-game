@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link } from 'react-router-dom'
@@ -19,35 +20,35 @@ const P1X = 72
 const P2X = GW - 72
 
 const WEAPONS = [
-  { id: 'cannon',  name: '일반 포탄',   emoji: '💣', damage: 42, radius: 36, maxAmt: Infinity, desc: '기본 포탄 · 무제한' },
-  { id: 'cluster', name: '클러스터',    emoji: '💥', damage: 22, radius: 24, maxAmt: 3,        desc: '공중에서 5발 분열 · 3발' },
-  { id: 'banana',  name: '바나나 폭탄', emoji: '🍌', damage: 62, radius: 70, maxAmt: 2,        desc: '초강력 폭발 · 2발' },
-  { id: 'missile', name: '유도 미사일', emoji: '🚀', damage: 48, radius: 44, maxAmt: 2,        desc: '목표 추적 · 2발' },
-  { id: 'nuke',    name: '핵폭탄',      emoji: '☢️', damage: 85, radius: 98, maxAmt: 1,        desc: '전체 폭발 · 1발' },
+  { id: 'cannon',  name: localize('일반 포탄', "Shell"),   emoji: '💣', damage: 42, radius: 36, maxAmt: Infinity, desc: localize('기본 포탄 · 무제한', "Basic shell · Unlimited") },
+  { id: 'cluster', name: localize('클러스터', "Cluster"),    emoji: '💥', damage: 22, radius: 24, maxAmt: 3,        desc: localize('공중에서 5발 분열 · 3발', "Splits into 5 · 3 shots") },
+  { id: 'banana',  name: localize('바나나 폭탄', "Banana Bomb"), emoji: '🍌', damage: 62, radius: 70, maxAmt: 2,        desc: localize('초강력 폭발 · 2발', "Huge blast · 2 shots") },
+  { id: 'missile', name: localize('유도 미사일', "Homing Missile"), emoji: '🚀', damage: 48, radius: 44, maxAmt: 2,        desc: localize('목표 추적 · 2발', "Tracks targets · 2 shots") },
+  { id: 'nuke',    name: localize('핵폭탄', "Nuke"),      emoji: '☢️', damage: 85, radius: 98, maxAmt: 1,        desc: localize('전체 폭발 · 1발', "Full blast · 1 shot") },
 ]
 
 const BATTLEFIELDS = [
   {
-    id: 'sunset', name: '노을빛 바람계곡', icon: '🌅',
+    id: 'sunset', name: localize('노을빛 바람계곡', "Sunset Valley"), icon: '🌅',
     sky: ['#4f46a5', '#ee6677', '#ffc56f'],
     far: '#6e477f', near: '#46365f', soil: ['#9a5b3e', '#5c342d', '#2d2638'],
     grass: '#d8d04b', edge: '#fff083', accent: '#ffdd6e',
   },
   {
-    id: 'forest', name: '에메랄드 버섯숲', icon: '🍄',
+    id: 'forest', name: localize('에메랄드 버섯숲', "Emerald Forest"), icon: '🍄',
     sky: ['#103a58', '#278b79', '#9edb88'],
     far: '#24615d', near: '#174b45', soil: ['#49683d', '#294c38', '#17302d'],
     grass: '#8bdf73', edge: '#d0ff8a', accent: '#63f2c2',
   },
   {
-    id: 'frost', name: '별빛 얼음행성', icon: '❄️',
+    id: 'frost', name: localize('별빛 얼음행성', "Ice Planet"), icon: '❄️',
     sky: ['#111849', '#4357a6', '#c18ac5'],
     far: '#4b568c', near: '#303761', soil: ['#6d79a3', '#424c75', '#252b50'],
     grass: '#bff3ff', edge: '#ffffff', accent: '#7ee8ff',
   },
 ]
 
-const TANK_NAMES = ['루비 래빗', '블루 비틀']
+const TANK_NAMES = [localize('루비 래빗', "Ruby Rabbit"), localize('블루 비틀', "Blue Beetle")]
 
 function makeAmmo() {
   const a = {}
@@ -315,8 +316,8 @@ export default function Fortress() {
     setShowWMenu(false)
 
     const bText = nextTurn === 0
-      ? '🔴 플레이어 1의 턴!'
-      : (curMode === 'ai' ? '🤖 AI의 턴!' : '🔵 플레이어 2의 턴!')
+      ? localize('🔴 플레이어 1의 턴!', "🔴 Player 1 to fire!")
+      : (curMode === 'ai' ? localize('🤖 AI의 턴!', "🤖 AI to fire!") : localize('🔵 플레이어 2의 턴!', "🔵 Player 2 to fire!"))
     setBanner(bText)
     setPhase('banner'); phaseRef.current = 'banner'
     gameClock.setTimeout(() => {
@@ -921,7 +922,7 @@ export default function Fortress() {
       // 플레이어 레이블
       ctx.fillStyle = tc
       ctx.font = '800 10px system-ui'
-      ctx.fillText(idx === 0 ? TANK_NAMES[0] : (modeRef.current === 'ai' ? 'AI · 블루 비틀' : TANK_NAMES[1]), tank.x, by0 - 15)
+      ctx.fillText(idx === 0 ? TANK_NAMES[0] : (modeRef.current === 'ai' ? localize('AI · 블루 비틀', "AI · Blue Beetle") : TANK_NAMES[1]), tank.x, by0 - 15)
 
       ctx.restore()
     })
@@ -1066,7 +1067,7 @@ export default function Fortress() {
   // ── 파생 값 ──────────────────────────────────────────────────────────
   const isHumanTurn = mode === '2p' || (mode === 'ai' && turn === 0)
   const curColor = turn === 0 ? '#e74c3c' : '#3498db'
-  const curLabel = turn === 0 ? '🔴 플레이어 1' : (mode === 'ai' ? '🤖 AI' : '🔵 플레이어 2')
+  const curLabel = turn === 0 ? localize('🔴 플레이어 1', "🔴 Player 1") : (mode === 'ai' ? '🤖 AI' : localize('🔵 플레이어 2', "🔵 Player 2"))
   const curWeapon = WEAPONS.find(w => w.id === selW[turn])
   const curAmmoCount = ammo[turn][selW[turn]]
 
@@ -1074,16 +1075,16 @@ export default function Fortress() {
   if (screen === 'menu') {
     return (
       <div className="ft-screen ft-menu">
-        <Link to="/" className="ft-back">← 홈으로</Link>
+        <Link to="/" className="ft-back">{localize("← 홈으로", "← Home")}</Link>
         <div className="ft-menu-cloud ft-cloud-one" />
         <div className="ft-menu-cloud ft-cloud-two" />
         <div className="ft-menu-sun" />
         <div className="ft-menu-box">
           <div className="ft-kicker">IAN'S BATTLE CLUB · 01</div>
           <div className="ft-menu-title">
-            <h1><span>삐리삐리</span> 날라갑니다!</h1>
+            <h1><span>{localize("삐리삐리", "Ready")}</span> {localize("날라갑니다!", "Aim Away!")}</h1>
           </div>
-          <p className="ft-menu-sub">바람을 읽고, 각도를 맞추고, 한 방에 날려버려!</p>
+          <p className="ft-menu-sub">{localize("바람을 읽고, 각도를 맞추고, 한 방에 날려버려!", "Read the wind, aim and fire!")}</p>
           <div className="ft-menu-battle" aria-hidden="true">
             <div className="ft-showcase-tank ft-showcase-ruby"><i className="ft-ear a" /><i className="ft-ear b" /><b>•‿•</b><span /></div>
             <div className="ft-versus">VS</div>
@@ -1093,13 +1094,13 @@ export default function Fortress() {
             {WEAPONS.map(w => <span key={w.id} title={w.name}><b>{w.emoji}</b><small>{w.name}</small></span>)}
           </div>
           <div className="ft-menu-btns">
-            <button className="ft-btn ft-btn-2p" onClick={() => startGame('2p')}><small>친구와 한판</small>👥 2인 대전</button>
-            <button className="ft-btn ft-btn-ai" onClick={() => startGame('ai')}><small>혼자서 도전</small>🤖 AI 대전</button>
+            <button className="ft-btn ft-btn-2p" onClick={() => startGame('2p')}><small>{localize("친구와 한판", "Play a friend")}</small>{localize("👥 2인 대전", "👥 2 players")}</button>
+            <button className="ft-btn ft-btn-ai" onClick={() => startGame('ai')}><small>{localize("혼자서 도전", "Solo")}</small>{localize("🤖 AI 대전", "🤖 AI battle")}</button>
           </div>
           <div className="ft-menu-guide">
-            <div><kbd>← →</kbd><span>탱크 이동</span></div>
-            <div><kbd>↑ ↓</kbd><span>포신 각도</span></div>
-            <div><kbd>SPACE</kbd><span>파워 타이밍 발사!</span></div>
+            <div><kbd>← →</kbd><span>{localize("탱크 이동", "Move tank")}</span></div>
+            <div><kbd>↑ ↓</kbd><span>{localize("포신 각도", "Aim")}</span></div>
+            <div><kbd>SPACE</kbd><span>{localize("파워 타이밍 발사!", "Time your shot!")}</span></div>
           </div>
         </div>
       </div>
@@ -1108,17 +1109,17 @@ export default function Fortress() {
 
   // ── 게임 오버 ─────────────────────────────────────────────────────────
   if (screen === 'over') {
-    const wLabel = winner === 0 ? '🔴 플레이어 1' : (mode === 'ai' ? '🤖 AI' : '🔵 플레이어 2')
+    const wLabel = winner === 0 ? localize('🔴 플레이어 1', "🔴 Player 1") : (mode === 'ai' ? '🤖 AI' : localize('🔵 플레이어 2', "🔵 Player 2"))
     return (
       <div className="ft-screen ft-over">
         <div className="ft-over-box">
           <div className="ft-over-icon">{winner === 0 || (winner === 1 && mode === '2p') ? '🏆' : '💀'}</div>
-          <h2>{wLabel} 승리!</h2>
-          <p>{winner === 0 ? '완벽한 포격!' : mode === 'ai' ? 'AI에게 졌어요. 다시 도전!' : '멋진 대전!'}</p>
+          <h2>{wLabel} {localize("승리!", "wins!")}</h2>
+          <p>{winner === 0 ? localize('완벽한 포격!', "Perfect shot!") : mode === 'ai' ? localize('AI에게 졌어요. 다시 도전!', "AI wins. Try again!") : localize('멋진 대전!', "Great battle!")}</p>
           <div className="ft-over-btns">
-            <button className="ft-btn ft-btn-2p" onClick={() => startGame(mode)}>다시 시작</button>
-            <button className="ft-btn" onClick={() => setScreen('menu')}>모드 선택</button>
-            <Link to="/" className="ft-btn ft-btn-home">홈으로</Link>
+            <button className="ft-btn ft-btn-2p" onClick={() => startGame(mode)}>{localize("다시 시작", "Restart")}</button>
+            <button className="ft-btn" onClick={() => setScreen('menu')}>{localize("모드 선택", "Choose mode")}</button>
+            <Link to="/" className="ft-btn ft-btn-home">{localize("홈으로", "Home")}</Link>
           </div>
         </div>
       </div>
@@ -1128,10 +1129,10 @@ export default function Fortress() {
   // ── 게임 화면 ─────────────────────────────────────────────────────────
   return (
     <div className={`ft-container ft-field-${gRef.current?.battlefield?.id || 'sunset'}`}>
-      <Link to="/" className="ft-back">← 홈으로</Link>
+      <Link to="/" className="ft-back">{localize("← 홈으로", "← Home")}</Link>
 
       <div className="ft-game-heading">
-        <strong>삐리삐리 날라갑니다!</strong>
+        <strong>{localize("삐리삐리 날라갑니다!", "Ready, Aim Away!")}</strong>
         <span>{gRef.current?.battlefield?.icon} {gRef.current?.battlefield?.name}</span>
       </div>
 
@@ -1161,7 +1162,7 @@ export default function Fortress() {
           onClick={airMode ? handleCanvasClick : undefined}
           style={{ cursor: airMode ? 'crosshair' : 'default' }} />
         {banner && <div className="ft-banner"><span>{banner}</span></div>}
-        {airMode && <div className="ft-air-hint">✈️ 클릭해서 폭격 위치 지정!</div>}
+        {airMode && <div className="ft-air-hint">{localize("✈️ 클릭해서 폭격 위치 지정!", "✈️ Click a target!")}</div>}
       </div>
 
       {/* 컨트롤 (내 턴 + aim 상태) */}
@@ -1171,7 +1172,7 @@ export default function Fortress() {
           {/* 파워 게이지 (핵심!) */}
           <div className="ft-power-section">
             <div className="ft-power-label">
-              <span>💪 파워</span>
+              <span>{localize("💪 파워", "💪 Power")}</span>
               <strong style={{ color: `hsl(${120 - powerOsc * 1.2},100%,55%)` }}>
                 {Math.round(powerOsc)}%
               </strong>
@@ -1185,14 +1186,14 @@ export default function Fortress() {
               />
               <div className="ft-powerbar-cursor" style={{ left: `${powerOsc}%` }} />
             </div>
-            <div className="ft-power-hint">Space 또는 🔥 발사 버튼으로 고정!</div>
+            <div className="ft-power-hint">{localize("Space 또는 🔥 발사 버튼으로 고정!", "Space or 🔥 Fire to lock!")}</div>
           </div>
 
           {/* 이동 예산 */}
           <div className="ft-move-section">
             <div className="ft-move-label">
-              <span>🚶 이동</span>
-              <span className="ft-move-remain">{Math.round(moveBudget / MOVE_BUDGET * 100)}% 남음</span>
+              <span>{localize("🚶 이동", "🚶 Move")}</span>
+              <span className="ft-move-remain">{Math.round(moveBudget / MOVE_BUDGET * 100)}{localize("% 남음", "% left")}</span>
             </div>
             <div className="ft-movebar">
               <div className="ft-movebar-fill" style={{ width: `${moveBudget / MOVE_BUDGET * 100}%` }} />
@@ -1215,10 +1216,10 @@ export default function Fortress() {
             {/* 각도 버튼 */}
             <div className="ft-angle-btns">
               <button className="ft-angle-btn" onPointerDown={() => setAngle(a => { const v = Math.max(0, a - ANGLE_STEP); angleRef.current = v; return v })}>
-                ↓ 수평
+                {localize("↓ 수평", "↓ Horizontal")}
               </button>
               <button className="ft-angle-btn" onPointerDown={() => setAngle(a => { const v = Math.min(85, a + ANGLE_STEP); angleRef.current = v; return v })}>
-                ↑ 수직
+                {localize("↑ 수직", "↑ Vertical")}
               </button>
             </div>
 
@@ -1254,14 +1255,14 @@ export default function Fortress() {
 
           {/* 발사 버튼 */}
           <button className="ft-fire" onClick={fireProjectile}>
-            🔥 발사! (Space)
+            {localize("🔥 발사! (Space)", "🔥 Fire! (Space)")}
           </button>
         </div>
       )}
 
-      {phase === 'flying' && <div className="ft-status">💨 포탄 비행 중...</div>}
+      {phase === 'flying' && <div className="ft-status">{localize("💨 포탄 비행 중...", "💨 In flight...")}</div>}
       {mode === 'ai' && turn === 1 && phase === 'aim' && !banner && (
-        <div className="ft-status">🤖 AI 조준 중...</div>
+        <div className="ft-status">{localize("🤖 AI 조준 중...", "🤖 AI Aiming...")}</div>
       )}
     </div>
   )

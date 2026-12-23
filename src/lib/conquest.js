@@ -1,8 +1,9 @@
+import { localize } from './locale.js'
 export const SAVE_KEY = 'ian-conquest-v1'
 export const ADULT_SAVE_KEY = 'ian-conquest-adult-v1'
 export const DIFFICULTIES = {
-  child: { label: '아이', subtitle: '차근차근 즐기는 모험', description: '군사를 모을 시간은 넉넉하게! 작은 땅부터 하나씩 차지해요.', symbol: '⚑' },
-  adult: { label: '어른', subtitle: '빠른 판단, 치열한 승부', description: '빠르게 확장하는 상대와 한판! 공격과 지원의 타이밍을 노려요.', symbol: '♜' },
+  child: { label: localize('아이', "Kids"), subtitle: localize('차근차근 즐기는 모험', "A gentle adventure"), description: localize('군사를 모을 시간은 넉넉하게! 작은 땅부터 하나씩 차지해요.', "Take your time. Gather troops and claim small islands first."), symbol: '⚑' },
+  adult: { label: localize('어른', "Adults"), subtitle: localize('빠른 판단, 치열한 승부', "Think fast"), description: localize('빠르게 확장하는 상대와 한판! 공격과 지원의 타이밍을 노려요.', "Rivals expand quickly. Time your attacks and reinforcements."), symbol: '♜' },
 }
 export const progressKey = (difficulty) => difficulty === 'adult' ? ADULT_SAVE_KEY : SAVE_KEY
 export const MAX_LEVEL = 20
@@ -37,19 +38,19 @@ export function territoryAt(world, point) {
 }
 
 export const FACTIONS = [
-  { id: 'ninja', name: '닌자고팀', hero: '로이드', color: '#20885c', light: '#bee2bc', symbol: '✦', tagline: '초록 닌자, 조용하고 빠르게!', trait: '균형 잡힌 닌자 군단', growth: 1.1, speed: 1.12, attack: 1, defense: 1 },
-  { id: 'sonic', name: '소닉팀', hero: '소닉', color: '#2674cf', light: '#b8d8f4', symbol: 'ϟ', tagline: '눈 깜짝하면 벌써 도착!', trait: '이동 속도 +45%', growth: 1, speed: 1.45, attack: 1, defense: 1 },
-  { id: 'mario', name: '마리오팀', hero: '마리오', color: '#df5748', light: '#f4c1ad', symbol: 'M', tagline: '친구들이 쑥쑥 모여요!', trait: '병력 생산 +20%', growth: 1.2, speed: 1, attack: 1, defense: 1 },
-  { id: 'demon', name: '마법천자문 악당팀', hero: '대마왕', color: '#8255a2', light: '#dbc5e7', symbol: '王', tagline: '대마왕의 힘으로 진격!', trait: '공격력 +20%', growth: 1, speed: 0.95, attack: 1.2, defense: 1 },
-  { id: 'monkey', name: '마법천자문 손오공팀', hero: '손오공', color: '#d68a1c', light: '#f8dca0', symbol: '悟', tagline: '여의봉 들고, 모험 출발!', trait: '이동 +15% · 공격 +10%', growth: 1, speed: 1.15, attack: 1.1, defense: 1 },
-  { id: 'iron', name: '어벤져스팀', hero: '아이언맨', color: '#258e9c', light: '#b6e4e3', symbol: '◈', tagline: '튼튼한 슈트로 땅을 지켜요!', trait: '방어력 +20%', growth: 1, speed: 1, attack: 1, defense: 1.2 },
+  { id: 'ninja', name: localize('닌자고팀', "Ninja team"), hero: localize('로이드', "Lloyd"), color: '#20885c', light: '#bee2bc', symbol: '✦', tagline: localize('초록 닌자, 조용하고 빠르게!', "Quiet and quick!"), trait: localize('균형 잡힌 닌자 군단', "Balanced army"), growth: 1.1, speed: 1.12, attack: 1, defense: 1 },
+  { id: 'sonic', name: localize('소닉팀', "Sonic team"), hero: localize('소닉', "Sonic"), color: '#2674cf', light: '#b8d8f4', symbol: 'ϟ', tagline: localize('눈 깜짝하면 벌써 도착!', "There in a flash!"), trait: localize('이동 속도 +45%', "Speed +45%"), growth: 1, speed: 1.45, attack: 1, defense: 1 },
+  { id: 'mario', name: localize('마리오팀', "Mario team"), hero: localize('마리오', "Mario"), color: '#df5748', light: '#f4c1ad', symbol: 'M', tagline: localize('친구들이 쑥쑥 모여요!', "Fast reinforcements!"), trait: localize('병력 생산 +20%', "Recruitment +20%"), growth: 1.2, speed: 1, attack: 1, defense: 1 },
+  { id: 'demon', name: localize('마법천자문 악당팀', "Demon team"), hero: localize('대마왕', "Demon King"), color: '#8255a2', light: '#dbc5e7', symbol: '王', tagline: localize('대마왕의 힘으로 진격!', "March with the Demon King!"), trait: localize('공격력 +20%', "Attack +20%"), growth: 1, speed: 0.95, attack: 1.2, defense: 1 },
+  { id: 'monkey', name: localize('마법천자문 손오공팀', "Monkey team"), hero: localize('손오공', "Monkey King"), color: '#d68a1c', light: '#f8dca0', symbol: '悟', tagline: localize('여의봉 들고, 모험 출발!', "Grab your staff and go!"), trait: localize('이동 +15% · 공격 +10%', "Speed +15% · Attack +10%"), growth: 1, speed: 1.15, attack: 1.1, defense: 1 },
+  { id: 'iron', name: localize('어벤져스팀', "Avengers"), hero: localize('아이언맨', "Iron Man"), color: '#258e9c', light: '#b6e4e3', symbol: '◈', tagline: localize('튼튼한 슈트로 땅을 지켜요!', "Armor protects your islands!"), trait: localize('방어력 +20%', "Defense +20%"), growth: 1, speed: 1, attack: 1, defense: 1.2 },
 ]
 
-const NAMES = ['첫 번째 깃발', '옆 섬으로 출발', '세 갈래 바닷길', '초록빛 군도', '모험은 지금부터', '바람의 해협', '이어지는 섬들', '작은 땅, 큰 작전', '여섯 깃발의 바다', '반짝이는 수평선', '황금빛 산호섬', '한 걸음 더 멀리', '거대한 군도', '빼앗고 지키고', '용감한 대장', '왕관의 대륙', '끝없는 진격', '마지막 바닷길', '정복왕의 도전', '내가 다 먹었다!']
+const NAMES = [localize('첫 번째 깃발', "First flag"), localize('옆 섬으로 출발', "Next island"), localize('세 갈래 바닷길', "Three sea lanes"), localize('초록빛 군도', "Green Isles"), localize('모험은 지금부터', "Adventure begins"), localize('바람의 해협', "Wind Strait"), localize('이어지는 섬들', "Island chain"), localize('작은 땅, 큰 작전', "Small island, big plan"), localize('여섯 깃발의 바다', "Sea of six flags"), localize('반짝이는 수평선', "Shining horizon"), localize('황금빛 산호섬', "Coral gold"), localize('한 걸음 더 멀리', "One step further"), localize('거대한 군도', "Grand archipelago"), localize('빼앗고 지키고', "Take and hold"), localize('용감한 대장', "Brave captain"), localize('왕관의 대륙', "Crown continent"), localize('끝없는 진격', "Endless march"), localize('마지막 바닷길', "Last crossing"), localize('정복왕의 도전', "Final challenge"), localize('내가 다 먹었다!', "All mine!")]
 
 export function getLevelConfig(level, difficulty = 'child') {
   const number = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(level) || 1)))
-  const config = { level: number, difficulty: 'child', name: NAMES[number - 1], count: 12 + Math.floor((number - 1) * 24 / 19), playerStart: 62 - number, enemyStart: 11 + number, neutralStart: 4 + Math.floor(number * .75), aiInterval: 6.2 - number * .205, grace: 8.5 - number * .3, enemyGrowth: .6 + number * .026, region: ['초록빛 군도', '바람의 해협', '황금빛 산호섬', '왕관의 대륙'][Math.floor((number - 1) / 5)] }
+  const config = { level: number, difficulty: 'child', name: NAMES[number - 1], count: 12 + Math.floor((number - 1) * 24 / 19), playerStart: 62 - number, enemyStart: 11 + number, neutralStart: 4 + Math.floor(number * .75), aiInterval: 6.2 - number * .205, grace: 8.5 - number * .3, enemyGrowth: .6 + number * .026, region: [localize('초록빛 군도', "Green Isles"), localize('바람의 해협', "Wind Strait"), localize('황금빛 산호섬', "Coral gold"), localize('왕관의 대륙', "Crown continent")][Math.floor((number - 1) / 5)] }
   if (difficulty !== 'adult') return config
   // Ease into adult play over the first five stages, with a slightly calmer pace throughout.
   const opening = Math.max(0, (6 - number) / 5)

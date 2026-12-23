@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { useEffect, useRef, useState } from 'react'
 import { gameClock } from '../lib/gameClock'
 
@@ -82,7 +83,7 @@ export default function RhythmVideo({ videoId, playerRef }) {
       <div ref={hostRef} className="rp-video-player" />
       {failed && (
         <p role="status">
-          영상을 불러올 수 없어요. <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noreferrer">YouTube에서 듣기</a>
+          {localize('영상을 불러올 수 없어요.', 'Video unavailable.')} <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noreferrer">{localize('YouTube에서 듣기', 'Listen on YouTube')}</a>
         </p>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -300,7 +301,7 @@ function SongIan() {
 
   return (
     <div ref={containerRef} className="t48-container">
-      <Link to="/" className="t48-back">← 홈으로</Link>
+      <Link to="/" className="t48-back">{localize('← 홈으로', '← Home')}</Link>
 
       <div className="t48-game-wrapper" style={{ width: LAYOUT_W * scale, height: LAYOUT_H * scale }}>
         <div style={{ width: LAYOUT_W, height: LAYOUT_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left', padding: '0 8px' }}>
@@ -310,11 +311,11 @@ function SongIan() {
             <div className="t48-title">2048</div>
             <div className="t48-scores">
               <div className="t48-score-box">
-                <div className="t48-score-label">점수</div>
+                <div className="t48-score-label">{localize('점수', 'Score')}</div>
                 <div className="t48-score-value">{score}</div>
               </div>
               <div className="t48-score-box">
-                <div className="t48-score-label">최고</div>
+                <div className="t48-score-label">{localize('최고', 'Best')}</div>
                 <div className="t48-score-value">{best}</div>
               </div>
             </div>
@@ -345,11 +346,11 @@ function SongIan() {
             {gameOver && (
               <div className="t48-overlay">
                 <div className="t48-overlay-box">
-                  <h2>게임 오버</h2>
-                  <p>점수: {score}</p>
+                  <h2>{localize('게임 오버', 'Game over')}</h2>
+                  <p>{localize('점수:', 'Score:')} {score}</p>
                   <div className="overlay-btns">
-                    <button onClick={initGame}>다시 시작</button>
-                    <Link to="/" className="overlay-btn-home" style={{ color: '#776e65', borderColor: 'rgba(119,110,101,0.3)' }}>홈으로</Link>
+                    <button onClick={initGame}>{localize('다시 시작', 'Restart')}</button>
+                    <Link to="/" className="overlay-btn-home" style={{ color: '#776e65', borderColor: 'rgba(119,110,101,0.3)' }}>{localize('홈으로', 'Home')}</Link>
                   </div>
                 </div>
               </div>
@@ -360,9 +361,9 @@ function SongIan() {
               <div className="t48-overlay t48-overlay-win">
                 <div className="t48-overlay-box">
                   <h2>🎉 2048!</h2>
-                  <p>점수: {score}</p>
-                  <button onClick={() => { setKeepPlaying(true); setGameOver(!canMove(grid)) }} style={{ marginRight: 8 }}>계속하기</button>
-                  <button onClick={initGame}>새 게임</button>
+                  <p>{localize('점수:', 'Score:')} {score}</p>
+                  <button onClick={() => { setKeepPlaying(true); setGameOver(!canMove(grid)) }} style={{ marginRight: 8 }}>{localize('계속하기', 'Keep playing')}</button>
+                  <button onClick={initGame}>{localize('새 게임', 'New game')}</button>
                 </div>
               </div>
             )}
@@ -370,13 +371,13 @@ function SongIan() {
 
           {/* actions */}
           <div className="t48-actions">
-            <button className="t48-btn" onClick={initGame}>새 게임</button>
-            <Link to="/" className="t48-btn" style={{ textDecoration: 'none', textAlign: 'center' }}>홈으로</Link>
+            <button className="t48-btn" onClick={initGame}>{localize('새 게임', 'New game')}</button>
+            <Link to="/" className="t48-btn" style={{ textDecoration: 'none', textAlign: 'center' }}>{localize('홈으로', 'Home')}</Link>
           </div>
         </div>
       </div>
 
-      <div className="t48-instructions">방향키 또는 보드 위 스와이프로 같은 숫자를 합치세요</div>
+      <div className="t48-instructions">{localize('방향키 또는 보드 위 스와이프로 같은 숫자를 합치세요', 'Use arrow keys or swipe to merge matching numbers')}</div>
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -292,7 +293,7 @@ function PoopDodge() {
 
   const shieldPercent = (shieldTimeLeft / SHIELD_DURATION) * 100
   const dangerLevel = Math.min(100, 18 + score * 2.6)
-  const dangerLabel = score >= 25 ? '극한' : score >= 12 ? '위험' : '경계'
+  const dangerLabel = score >= 25 ? localize('극한', 'Extreme') : score >= 12 ? localize('위험', 'High') : localize('경계', 'Alert')
 
   return (
     <div
@@ -300,10 +301,10 @@ function PoopDodge() {
       className={`poop-game-container ${started ? 'is-running' : ''} ${gameOver ? 'is-game-over' : ''} ${shieldActive ? 'is-shielded' : ''}`}
     >
       <div className="poop-page-heading">
-        <Link to="/" className="poop-back-button" aria-label="홈으로 돌아가기">
-          <span aria-hidden="true">‹</span> 게임 선택
+        <Link to="/" className="poop-back-button" aria-label={localize("홈으로 돌아가기", "Go home")}>
+          <span aria-hidden="true">‹</span> {localize('게임 선택', 'Games')}
         </Link>
-        <div className="poop-page-status"><i /> 기상 특보 발효 중</div>
+        <div className="poop-page-status"><i /> {localize('기상 특보 발효 중', 'Weather alert')}</div>
       </div>
 
       <div className="poop-game-wrapper" style={{ width: POOP_GAME_W * scale, height: POOP_GAME_H * scale }}>
@@ -348,15 +349,15 @@ function PoopDodge() {
         {/* HUD inside game area */}
         <div className="poop-hud">
           <div className="poop-hud-left">
-            <span className="poop-hud-label">생존 점수</span>
+            <span className="poop-hud-label">{localize('생존 점수', 'Score')}</span>
             <span className="poop-score">{String(score).padStart(3, '0')}</span>
           </div>
-          <div className="poop-danger-meter" aria-label={`위험도 ${Math.round(dangerLevel)}퍼센트`}>
-            <span className="poop-danger-title"><i /> 위험도 · {dangerLabel}</span>
+          <div className="poop-danger-meter" aria-label={localize(`위험도 ${Math.round(dangerLevel)}퍼센트`, `Danger ${Math.round(dangerLevel)}%`)}>
+            <span className="poop-danger-title"><i /> {localize('위험도 ·', 'Danger ·')} {dangerLabel}</span>
             <span className="poop-danger-track"><i style={{ width: `${dangerLevel}%` }} /></span>
           </div>
           <div className="poop-hud-right">
-            <span className="poop-hud-label">최고 기록</span>
+            <span className="poop-hud-label">{localize('최고 기록', 'Best')}</span>
             <span className="poop-high-score">{String(highScore).padStart(3, '0')}</span>
           </div>
         </div>
@@ -364,7 +365,7 @@ function PoopDodge() {
         {/* shield timer bar inside game area */}
         {shieldActive && (
           <div className="poop-shield-bar">
-            <span className="poop-shield-label">🛡️ 보호막</span>
+            <span className="poop-shield-label">{localize('🛡️ 보호막', '🛡️ Shield')}</span>
             <div className="poop-shield-timer">
               <div
                 className="poop-shield-timer-fill"
@@ -381,19 +382,19 @@ function PoopDodge() {
         {!started && !gameOver && (
           <div className="poop-start-screen">
             <div className="poop-start-content">
-              <span className="poop-start-kicker"><i /> 재난 생존 훈련 07</span>
+              <span className="poop-start-kicker"><i /> {localize('재난 생존 훈련 07', 'Survival drill 07')}</span>
               <div className="poop-start-emoji" aria-hidden="true">
                 <span className="poop-start-halo" />
                 <span className="poop-start-poop">💩</span>
               </div>
-              <h2><small>OPERATION</small>똥 피하기</h2>
-              <p className="poop-start-copy">도시의 마지막 옥상.<br />끝까지 살아남아 전설이 되어라!</p>
+              <h2><small>OPERATION</small>{localize('똥 피하기', 'Poop Dodge')}</h2>
+              <p className="poop-start-copy">{localize('도시의 마지막 옥상.', 'The last rooftop in town.')}<br />{localize('끝까지 살아남아 전설이 되어라!', 'Dodge for as long as you can!')}</p>
               <div className="poop-start-items">
-                <span><b>🛡️</b><small>3초 무적</small></span>
-                <span><b>⭐</b><small>보너스 +5</small></span>
+                <span><b>🛡️</b><small>{localize('3초 무적', '3s shield')}</small></span>
+                <span><b>⭐</b><small>{localize('보너스 +5', 'Bonus +5')}</small></span>
               </div>
-              <button onClick={startGame}><span>생존 시작</span><i aria-hidden="true">▶</i></button>
-              <p className="poop-start-key"><kbd>ENTER</kbd> 또는 <kbd>SPACE</kbd></p>
+              <button onClick={startGame}><span>{localize('생존 시작', 'Start')}</span><i aria-hidden="true">▶</i></button>
+              <p className="poop-start-key"><kbd>ENTER</kbd> {localize('또는', 'or')} <kbd>SPACE</kbd></p>
             </div>
           </div>
         )}
@@ -455,17 +456,17 @@ function PoopDodge() {
             <div className="poop-game-over">
               <span className="poop-game-over-kicker">MISSION FAILED</span>
               <div className="poop-game-over-icon">💥</div>
-              <h2>옥상이 무너졌다!</h2>
-              <p className="poop-final-label">최종 생존 점수</p>
+              <h2>{localize('옥상이 무너졌다!', 'The roof collapsed!')}</h2>
+              <p className="poop-final-label">{localize('최종 생존 점수', 'Final score')}</p>
               <p className="poop-final-score">{String(score).padStart(3, '0')}</p>
               {score >= highScore && score > 0 && (
-                <p className="poop-new-record">★ 새로운 최고 기록 ★</p>
+                <p className="poop-new-record">{localize('★ 새로운 최고 기록 ★', '★ New record ★')}</p>
               )}
               <div className="overlay-btns">
-                <button onClick={startGame}>다시 도전 <span>↻</span></button>
-                <Link to="/" className="overlay-btn-home">작전 종료</Link>
+                <button onClick={startGame}>{localize('다시 도전', 'Try again')} <span>↻</span></button>
+                <Link to="/" className="overlay-btn-home">{localize('작전 종료', 'Exit')}</Link>
               </div>
-              <p className="poop-start-key"><kbd>ENTER</kbd> 또는 <kbd>SPACE</kbd></p>
+              <p className="poop-start-key"><kbd>ENTER</kbd> {localize('또는', 'or')} <kbd>SPACE</kbd></p>
             </div>
           </div>
         )}
@@ -473,10 +474,10 @@ function PoopDodge() {
       </div>
 
       <div className="poop-instructions">
-        <span><kbd>←</kbd><kbd>→</kbd> 방향키</span>
+        <span><kbd>←</kbd><kbd>→</kbd> {localize('방향키', 'Arrow keys')}</span>
         <i />
-        <span>화면을 밀어 이동</span>
-        <strong>떨어지는 똥을 피하세요!</strong>
+        <span>{localize('화면을 밀어 이동', 'Swipe to move')}</span>
+        <strong>{localize('떨어지는 똥을 피하세요!', 'Dodge the falling poop!')}</strong>
       </div>
     </div>
   )

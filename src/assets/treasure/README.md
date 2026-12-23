@@ -8,12 +8,13 @@ Production assets for **이안이의 보물찾기 잘하자**. Created on 2026-1
 |---|---|---|
 | `kingdom-ruined.webp` | Title / ruined kingdom | 1672×941 |
 | `kingdom-restored.webp` | Restored kingdom, same composition | 1672×941 |
+| `map-{jungle,ocean,space,garden}.webp` | Full expedition backgrounds, generated from the trail layout with imagegen, WebP quality 91 | 1504×1046 |
 | `terrain.webp` | 2×2 ground atlas: jungle / coast / observatory / garden | 1536×1024 |
 | `props.webp` | 4×3 transparent environment atlas | 1448×1086 |
 | `hero.webp` | 4×2 walking atlas, east and north | 1536×1024 |
 | `actors.webp` | 4×3 transparent atlas: mid guardians / final guardians / expedition contacts | 1448×1086 |
 
-Selected PNGs were copied into the project as WebP at quality 92. No semantic content was edited during conversion. Original tool outputs remain under `/Users/byunginsong/.codex/generated_images/01a16e0e-6082-7f52-b199-5fa4b8d65ced/`. The renderer crops atlas cells to alpha bounds, normalizes the hero's alpha for readability, uses mirrored ground repeats at play resolution and applies in-game color grading, depth, shadows and lighting. All runtime effects are authored in code. Phaser is MIT licensed; see its installed package for its license.
+Selected PNGs were copied into the project as WebP at quality 92. No semantic content was edited during conversion. Original tool outputs remain under `/Users/byunginsong/.codex/generated_images/01a16e0e-6082-7f52-b199-5fa4b8d65ced/`. The renderer crops atlas cells to alpha bounds, normalizes the hero's alpha for readability, scales the selected map to 1900×1320 world coordinates and applies in-game color grading, depth, shadows and lighting. All runtime effects are authored in code. Phaser is MIT licensed; see its installed package for its license.
 
 ## Prompt set and source outputs
 

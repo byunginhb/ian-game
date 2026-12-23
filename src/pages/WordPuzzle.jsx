@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useGameScale } from '../hooks/useGameScale'
@@ -15,41 +16,41 @@ const KEYBOARD_ROWS = [
 
 const LEVELS = [
   // Tier 1: 3글자 쉬운 단어 (하트 5)
-  { word: 'cat', emoji: '🐱', hint: '야옹하고 울어요', maxHearts: 5 },
-  { word: 'dog', emoji: '🐶', hint: '멍멍 짖어요', maxHearts: 5 },
-  { word: 'sun', emoji: '☀️', hint: '하늘에서 빛나요', maxHearts: 5 },
-  { word: 'cup', emoji: '🥤', hint: '물을 마셔요', maxHearts: 5 },
-  { word: 'hat', emoji: '🎩', hint: '머리에 써요', maxHearts: 5 },
+  { word: 'cat', emoji: '🐱', hint: localize('야옹하고 울어요', 'I say meow'), maxHearts: 5 },
+  { word: 'dog', emoji: '🐶', hint: localize('멍멍 짖어요', 'I bark'), maxHearts: 5 },
+  { word: 'sun', emoji: '☀️', hint: localize('하늘에서 빛나요', 'I shine in the sky'), maxHearts: 5 },
+  { word: 'cup', emoji: '🥤', hint: localize('물을 마셔요', 'Drink from me'), maxHearts: 5 },
+  { word: 'hat', emoji: '🎩', hint: localize('머리에 써요', 'Wear me on your head'), maxHearts: 5 },
   // Tier 2: 3~4글자 (하트 5)
-  { word: 'fish', emoji: '🐟', hint: '물속에 살아요', maxHearts: 5 },
-  { word: 'bird', emoji: '🐦', hint: '하늘을 날아요', maxHearts: 5 },
-  { word: 'cake', emoji: '🎂', hint: '생일에 먹어요', maxHearts: 5 },
-  { word: 'frog', emoji: '🐸', hint: '개굴개굴 울어요', maxHearts: 5 },
-  { word: 'moon', emoji: '🌙', hint: '밤에 빛나요', maxHearts: 5 },
+  { word: 'fish', emoji: '🐟', hint: localize('물속에 살아요', 'I live underwater'), maxHearts: 5 },
+  { word: 'bird', emoji: '🐦', hint: localize('하늘을 날아요', 'I fly in the sky'), maxHearts: 5 },
+  { word: 'cake', emoji: '🎂', hint: localize('생일에 먹어요', 'A birthday treat'), maxHearts: 5 },
+  { word: 'frog', emoji: '🐸', hint: localize('개굴개굴 울어요', 'I croak'), maxHearts: 5 },
+  { word: 'moon', emoji: '🌙', hint: localize('밤에 빛나요', 'I shine at night'), maxHearts: 5 },
   // Tier 3: 5글자 (하트 4)
-  { word: 'apple', emoji: '🍎', hint: '빨간 과일이에요', maxHearts: 4 },
-  { word: 'happy', emoji: '😊', hint: '기분이 좋아요', maxHearts: 4 },
-  { word: 'mouse', emoji: '🐭', hint: '찍찍 울어요', maxHearts: 4 },
-  { word: 'lemon', emoji: '🍋', hint: '노란 과일, 시어요', maxHearts: 4 },
-  { word: 'tiger', emoji: '🐯', hint: '줄무늬 동물이에요', maxHearts: 4 },
+  { word: 'apple', emoji: '🍎', hint: localize('빨간 과일이에요', 'A crunchy red fruit'), maxHearts: 4 },
+  { word: 'happy', emoji: '😊', hint: localize('기분이 좋아요', 'Feeling good'), maxHearts: 4 },
+  { word: 'mouse', emoji: '🐭', hint: localize('찍찍 울어요', 'I squeak'), maxHearts: 4 },
+  { word: 'lemon', emoji: '🍋', hint: localize('노란 과일, 시어요', 'A sour yellow fruit'), maxHearts: 4 },
+  { word: 'tiger', emoji: '🐯', hint: localize('줄무늬 동물이에요', 'A striped big cat'), maxHearts: 4 },
   // Tier 4: 6글자 (하트 4)
-  { word: 'banana', emoji: '🍌', hint: '노란 과일, 길어요', maxHearts: 4 },
-  { word: 'rabbit', emoji: '🐰', hint: '깡충깡충 뛰어요', maxHearts: 4 },
-  { word: 'orange', emoji: '🍊', hint: '주황색 과일이에요', maxHearts: 4 },
-  { word: 'flower', emoji: '🌸', hint: '봄에 피어요', maxHearts: 4 },
-  { word: 'turtle', emoji: '🐢', hint: '느리지만 열심히 가요', maxHearts: 4 },
+  { word: 'banana', emoji: '🍌', hint: localize('노란 과일, 길어요', 'A long yellow fruit'), maxHearts: 4 },
+  { word: 'rabbit', emoji: '🐰', hint: localize('깡충깡충 뛰어요', 'I hop and have long ears'), maxHearts: 4 },
+  { word: 'orange', emoji: '🍊', hint: localize('주황색 과일이에요', 'A citrus fruit named for its color'), maxHearts: 4 },
+  { word: 'flower', emoji: '🌸', hint: localize('봄에 피어요', 'I bloom in spring'), maxHearts: 4 },
+  { word: 'turtle', emoji: '🐢', hint: localize('느리지만 열심히 가요', 'I move slowly and carry a shell'), maxHearts: 4 },
   // Tier 5: 복합 (하트 3)
-  { word: 'pencil', emoji: '✏️', hint: '글씨를 써요', maxHearts: 3 },
-  { word: 'school', emoji: '🏫', hint: '공부하는 곳이에요', maxHearts: 3 },
-  { word: 'rocket', emoji: '🚀', hint: '우주로 날아가요', maxHearts: 3 },
-  { word: 'dragon', emoji: '🐉', hint: '불을 뿜어요', maxHearts: 3 },
-  { word: 'window', emoji: '🪟', hint: '밖을 볼 수 있어요', maxHearts: 3 },
+  { word: 'pencil', emoji: '✏️', hint: localize('글씨를 써요', 'Write with me'), maxHearts: 3 },
+  { word: 'school', emoji: '🏫', hint: localize('공부하는 곳이에요', 'A place to learn'), maxHearts: 3 },
+  { word: 'rocket', emoji: '🚀', hint: localize('우주로 날아가요', 'I fly into space'), maxHearts: 3 },
+  { word: 'dragon', emoji: '🐉', hint: localize('불을 뿜어요', 'I breathe fire'), maxHearts: 3 },
+  { word: 'window', emoji: '🪟', hint: localize('밖을 볼 수 있어요', 'Look outside through me'), maxHearts: 3 },
   // Tier 6: 고난도 (하트 3)
-  { word: 'rainbow', emoji: '🌈', hint: '비 온 뒤 나타나요', maxHearts: 3 },
-  { word: 'dolphin', emoji: '🐬', hint: '바다에서 뛰어올라요', maxHearts: 3 },
-  { word: 'popcorn', emoji: '🍿', hint: '영화관에서 먹어요', maxHearts: 3 },
-  { word: 'penguin', emoji: '🐧', hint: '얼음 위에 살아요', maxHearts: 3 },
-  { word: 'diamond', emoji: '💎', hint: '반짝이는 보석이에요', maxHearts: 3 },
+  { word: 'rainbow', emoji: '🌈', hint: localize('비 온 뒤 나타나요', 'I appear after rain'), maxHearts: 3 },
+  { word: 'dolphin', emoji: '🐬', hint: localize('바다에서 뛰어올라요', 'I leap out of the sea'), maxHearts: 3 },
+  { word: 'popcorn', emoji: '🍿', hint: localize('영화관에서 먹어요', 'A crunchy movie snack'), maxHearts: 3 },
+  { word: 'penguin', emoji: '🐧', hint: localize('얼음 위에 살아요', 'I live on ice'), maxHearts: 3 },
+  { word: 'diamond', emoji: '💎', hint: localize('반짝이는 보석이에요', 'A sparkling gem'), maxHearts: 3 },
 ]
 
 function calculateStars(remainingHearts, maxHearts) {
@@ -181,7 +182,7 @@ function WordPuzzle() {
 
   return (
     <div ref={containerRef} className="wp-container">
-      <Link to="/" className="wp-back-button">← 홈으로</Link>
+      <Link to="/" className="wp-back-button">{localize('← 홈으로', '← Home')}</Link>
 
       <div className="wp-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
         <div
@@ -194,15 +195,15 @@ function WordPuzzle() {
               <div className="wp-menu-emoji">🔤</div>
               <h2 className="wp-menu-title">Word Puzzle</h2>
               <p className="wp-menu-desc">
-                이모지 힌트를 보고<br />영어 단어를 맞춰보세요!
+                {localize('이모지 힌트를 보고', 'Use the emoji clue')}<br />{localize('영어 단어를 맞춰보세요!', 'to guess the word!')}
               </p>
               <button className="wp-menu-start" onClick={() => startFromLevel(0)}>
-                게임 시작
+                {localize('게임 시작', 'Start')}
               </button>
 
               <div className="wp-level-select">
                 <div className="wp-level-select-title">
-                  ⭐ {totalStars} / {LEVELS.length * 3} — 레벨 선택
+                  ⭐ {totalStars} / {LEVELS.length * 3} {localize('— 레벨 선택', '— Pick a level')}
                 </div>
                 <div className="wp-level-btns">
                   {LEVELS.map((_, i) => (
@@ -287,7 +288,7 @@ function WordPuzzle() {
                 <div className="wp-overlay wp-overlay-success">
                   <div className="wp-overlay-content">
                     <span className="wp-overlay-emoji">🎉</span>
-                    <h2>정답!</h2>
+                    <h2>{localize('정답!', 'Correct!')}</h2>
                     <div className="wp-overlay-word">{level.word}</div>
                     <div className="wp-stars-display">
                       {[1, 2, 3].map((s) => (
@@ -301,7 +302,7 @@ function WordPuzzle() {
                       ))}
                     </div>
                     <button className="wp-overlay-btn" onClick={handleNextLevel}>
-                      {levelIdx + 1 >= LEVELS.length ? '완료!' : '다음 레벨 →'}
+                      {levelIdx + 1 >= LEVELS.length ? localize('완료!', 'Done!') : localize('다음 레벨 →', 'Next level →')}
                     </button>
                   </div>
                 </div>
@@ -312,15 +313,15 @@ function WordPuzzle() {
                 <div className="wp-overlay wp-overlay-fail">
                   <div className="wp-overlay-content">
                     <span className="wp-overlay-emoji">😢</span>
-                    <h2>아쉬워요!</h2>
-                    <p>정답은...</p>
+                    <h2>{localize('아쉬워요!', 'So close!')}</h2>
+                    <p>{localize('정답은...', 'The answer was...')}</p>
                     <div className="wp-overlay-word">{level.word}</div>
                     <div>
                       <button className="wp-overlay-btn wp-overlay-btn-retry" onClick={handleRetry}>
-                        다시 도전
+                        {localize('다시 도전', 'Try again')}
                       </button>
                       <button className="wp-overlay-btn wp-overlay-btn-menu" onClick={() => setGameState('menu')}>
-                        메뉴로
+                        {localize('메뉴로', 'Menu')}
                       </button>
                     </div>
                   </div>
@@ -333,18 +334,18 @@ function WordPuzzle() {
           {gameState === 'complete' && (
             <div className="wp-menu wp-complete">
               <div className="wp-menu-emoji">🏆</div>
-              <h2 className="wp-menu-title">축하합니다!</h2>
-              <p className="wp-menu-desc">모든 레벨을 클리어했어요!</p>
+              <h2 className="wp-menu-title">{localize('축하합니다!', 'Congratulations!')}</h2>
+              <p className="wp-menu-desc">{localize('모든 레벨을 클리어했어요!', 'You beat every level!')}</p>
               <div className="wp-total-stars">⭐ {totalStars} / {LEVELS.length * 3}</div>
               <button className="wp-menu-start" onClick={() => setGameState('menu')}>
-                메뉴로 돌아가기
+                {localize('메뉴로 돌아가기', 'Back to menu')}
               </button>
             </div>
           )}
         </div>
       </div>
 
-      <div className="wp-instructions">알파벳을 눌러 단어를 완성하세요</div>
+      <div className="wp-instructions">{localize('알파벳을 눌러 단어를 완성하세요', 'Tap letters to spell the word')}</div>
     </div>
   )
 }

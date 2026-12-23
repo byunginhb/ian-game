@@ -1,3 +1,4 @@
+import { localize } from './lib/locale.js'
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom'
 import Home from './pages/Home'
@@ -43,7 +44,7 @@ function App() {
           const Game = gamePages[game.id]
           return <Route key={game.id} path={`/game/${game.id}`} element={
             <GameSession key={game.id} game={game}>
-              <Suspense fallback={<div className="game-loading" role="status"><span aria-hidden="true">🕹️</span>게임을 준비하고 있어요…</div>}>
+              <Suspense fallback={<div className="game-loading" role="status"><span aria-hidden="true">🕹️</span>{localize('게임을 준비하고 있어요…', 'Loading game…')}</div>}>
                 <Game />
               </Suspense>
             </GameSession>

@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -443,7 +444,7 @@ function FruitSlash() {
       if (finalRush && !rushActivatedRef.current) {
         rushActivatedRef.current = true
         itemsRef.current = itemsRef.current.filter((item) => item.kind === 'fruit')
-        comboPop = { text: '과일 폭주!', x: GAME_W / 2, y: 132, born: now }
+        comboPop = { text: localize('과일 폭주!', "Fruit frenzy!"), x: GAME_W / 2, y: 132, born: now }
         spawnAtRef.current = now
       }
 
@@ -527,7 +528,7 @@ function FruitSlash() {
 
   return (
     <div className="fs-container" ref={containerRef}>
-      <Link to="/" className="fs-back">← 홈으로</Link>
+      <Link to="/" className="fs-back">{localize("← 홈으로", "← Home")}</Link>
 
       <div className="fs-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
         <div
@@ -555,7 +556,7 @@ function FruitSlash() {
           </div>
 
           <div className="fs-hud">
-            <div className="fs-chip">점수 {score}</div>
+            <div className="fs-chip">{localize("점수", "Score")} {score}</div>
             <div className="fs-timer">
               <span style={{ width: `${timeRatio * 100}%` }} />
             </div>
@@ -638,17 +639,17 @@ function FruitSlash() {
           />
 
           {combo >= 3 && phase === 'playing' && <div className="fs-combo">COMBO {combo}</div>}
-          {view.rush && phase === 'playing' && <div className="fs-rush-badge">과일 폭주!</div>}
+          {view.rush && phase === 'playing' && <div className="fs-rush-badge">{localize("과일 폭주!", "Fruit frenzy!")}</div>}
           {view.comboPop && <div className="fs-combo-pop" style={{ left: view.comboPop.x, top: view.comboPop.y }}>{view.comboPop.text}</div>}
 
           {phase !== 'playing' && (
             <div className="fs-overlay">
               <div className="fs-modal">
                 <div className="fs-modal-icon">{phase === 'ended' ? '🏆' : '🍉'}</div>
-                <h1>{phase === 'ended' ? '시간 종료!' : '과일 닌자'}</h1>
-                <p>{phase === 'ended' ? `점수 ${score} · 최고 ${best}` : '30초 점수전'}</p>
+                <h1>{phase === 'ended' ? localize('시간 종료!', "Time up!") : localize('과일 닌자', "Fruit Slash")}</h1>
+                <p>{phase === 'ended' ? localize(`점수 ${score} · 최고 ${best}`, `Score ${score} · Best ${best}`) : localize('30초 점수전', "30s challenge")}</p>
                 <button type="button" className="fs-primary-button" onClick={resetRound}>
-                  {phase === 'ended' ? '다시 베기' : '시작'}
+                  {phase === 'ended' ? localize('다시 베기', "Slice again") : localize('시작', "Start")}
                 </button>
               </div>
             </div>

@@ -1,3 +1,4 @@
+import { localize } from '../lib/locale.js'
 import { gameClock } from '../lib/gameClock'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -32,10 +33,10 @@ const MONSTER_TYPES = {
 }
 
 const WEAPON_TYPES = {
-  arrow: { emoji: '🏹', damage: 2, fireRate: 1.5, range: 70, special: 'single', cost: 50, sell: 25, label: '화살탑' },
-  cannon: { emoji: '💣', damage: 6, fireRate: 1.2, range: 60, special: 'splash', cost: 200, sell: 100, label: '대포탑' },
-  magic: { emoji: '⚡', damage: 3, fireRate: 1.0, range: 80, special: 'pierce', cost: 500, sell: 250, label: '마법탑' },
-  ice: { emoji: '❄️', damage: 1, fireRate: 1.2, range: 65, special: 'slow', cost: 350, sell: 175, label: '얼음탑' },
+  arrow: { emoji: '🏹', damage: 2, fireRate: 1.5, range: 70, special: 'single', cost: 50, sell: 25, label: localize('화살탑', "Archer") },
+  cannon: { emoji: '💣', damage: 6, fireRate: 1.2, range: 60, special: 'splash', cost: 200, sell: 100, label: localize('대포탑', "Cannon") },
+  magic: { emoji: '⚡', damage: 3, fireRate: 1.0, range: 80, special: 'pierce', cost: 500, sell: 250, label: localize('마법탑', "Magic") },
+  ice: { emoji: '❄️', damage: 1, fireRate: 1.2, range: 65, special: 'slow', cost: 350, sell: 175, label: localize('얼음탑', "Ice") },
 }
 
 const PROJECTILE_SPEED = 30
@@ -99,8 +100,8 @@ function RotateNotice() {
   return (
     <div className="md-rotate-notice" role="status">
       <div className="md-phone-icon" aria-hidden="true"><span /></div>
-      <strong>가로 화면에서는 전장이 더 넓게 보여요</strong>
-      <span>세로 화면에서도 바로 플레이할 수 있어요</span>
+      <strong>{localize("가로 화면에서는 전장이 더 넓게 보여요", "Rotate for a wider view")}</strong>
+      <span>{localize("세로 화면에서도 바로 플레이할 수 있어요", "You can play in portrait too")}</span>
     </div>
   )
 }
@@ -208,7 +209,7 @@ function MonsterDefense() {
     spawnCountRef.current = 0
     spawnTotalRef.current = getWaveMonsterCount(wave)
     spawnTimerRef.current = wave === 1 ? -5 : 0
-    setWaveBanner(`웨이브 ${wave}!`)
+    setWaveBanner(localize(`웨이브 ${wave}!`, `Wave ${wave}!`))
     gameClock.setTimeout(() => setWaveBanner(null), 2500)
     if (wave % 5 === 0) {
       setBossWarning(true)
@@ -511,7 +512,7 @@ function MonsterDefense() {
     return (
       <div ref={containerRef} className="md-container">
         <RotateNotice />
-        <Link to="/" className="md-back-button"><span aria-hidden="true">←</span> 게임 선택</Link>
+        <Link to="/" className="md-back-button"><span aria-hidden="true">←</span> {localize("게임 선택", "Games")}</Link>
         <div className="md-overlay">
           <div className="md-start-box">
             <div className="md-start-crest" aria-hidden="true">
@@ -520,17 +521,17 @@ function MonsterDefense() {
             </div>
             <div className="md-start-content">
               <div className="md-eyebrow">MOONKEEP · NIGHT WATCH</div>
-              <h1 className="md-start-title">몬스터 디펜스</h1>
-              <p className="md-start-subtitle">성벽에 무기를 설치하고, 달빛을 삼키러 온 몬스터를 막아내세요.</p>
+              <h1 className="md-start-title">{localize("몬스터 디펜스", "Monster Defense")}</h1>
+              <p className="md-start-subtitle">{localize("성벽에 무기를 설치하고, 달빛을 삼키러 온 몬스터를 막아내세요.", "Arm the walls to stop the monsters from stealing the moonlight.")}</p>
               <div className="md-howto">
-                <div className="md-howto-rule"><span>01</span><div><b>성벽 선택</b><small>빈 슬롯을 눌러 무기를 설치해요</small></div></div>
-                <div className="md-howto-rule"><span>02</span><div><b>자동 요격</b><small>타워가 가까운 적을 추적해요</small></div></div>
-                <div className="md-howto-rule"><span>03</span><div><b>전력 강화</b><small>처치 골드로 속도와 파워를 올려요</small></div></div>
+                <div className="md-howto-rule"><span>01</span><div><b>{localize("성벽 선택", "Pick a wall")}</b><small>{localize("빈 슬롯을 눌러 무기를 설치해요", "Tap an empty slot to build")}</small></div></div>
+                <div className="md-howto-rule"><span>02</span><div><b>{localize("자동 요격", "Auto-fire")}</b><small>{localize("타워가 가까운 적을 추적해요", "Towers track nearby enemies")}</small></div></div>
+                <div className="md-howto-rule"><span>03</span><div><b>{localize("전력 강화", "Upgrade")}</b><small>{localize("처치 골드로 속도와 파워를 올려요", "Spend gold on speed and power")}</small></div></div>
               </div>
               <div className="md-start-actions">
-                <button className="md-btn" onClick={handleStart}><span>수비 시작</span><span aria-hidden="true">›</span></button>
-                <div className="md-start-gold"><span>시작 자금</span><strong>150 G</strong></div>
-                {highWave > 0 && <div className="md-high-wave"><span>최고 기록</span><strong>WAVE {highWave}</strong></div>}
+                <button className="md-btn" onClick={handleStart}><span>{localize("수비 시작", "Defend")}</span><span aria-hidden="true">›</span></button>
+                <div className="md-start-gold"><span>{localize("시작 자금", "Starting gold")}</span><strong>150 G</strong></div>
+                {highWave > 0 && <div className="md-high-wave"><span>{localize("최고 기록", "Best")}</span><strong>WAVE {highWave}</strong></div>}
               </div>
             </div>
           </div>
@@ -543,20 +544,20 @@ function MonsterDefense() {
     return (
       <div ref={containerRef} className="md-container">
         <RotateNotice />
-        <Link to="/" className="md-back-button"><span aria-hidden="true">←</span> 게임 선택</Link>
+        <Link to="/" className="md-back-button"><span aria-hidden="true">←</span> {localize("게임 선택", "Games")}</Link>
         <div className="md-overlay">
           <div className="md-gameover-box">
             <div className="md-eyebrow">THE WALL HAS FALLEN</div>
-            <h2 className="md-gameover-title">수비 종료</h2>
+            <h2 className="md-gameover-title">{localize("수비 종료", "Defense over")}</h2>
             <div className="md-gameover-stats">
-              <div><span>도달 웨이브</span><strong>{wave}</strong></div>
-              <div><span>몬스터 처치</span><strong>{statsRef.current.monstersKilled}</strong></div>
-              <div><span>획득 골드</span><strong>{statsRef.current.goldEarned.toLocaleString()} G</strong></div>
+              <div><span>{localize("도달 웨이브", "Wave reached")}</span><strong>{wave}</strong></div>
+              <div><span>{localize("몬스터 처치", "Defeated")}</span><strong>{statsRef.current.monstersKilled}</strong></div>
+              <div><span>{localize("획득 골드", "Gold earned")}</span><strong>{statsRef.current.goldEarned.toLocaleString()} G</strong></div>
             </div>
-            {wave > highWave && <div className="md-new-record">✦ 새로운 최고 기록</div>}
+            {wave > highWave && <div className="md-new-record">{localize("✦ 새로운 최고 기록", "✦ New record")}</div>}
             <div className="md-gameover-actions">
-              <button className="md-btn" onClick={handleStart}>다시 수비</button>
-              <Link to="/" className="md-btn md-btn-secondary">게임 선택</Link>
+              <button className="md-btn" onClick={handleStart}>{localize("다시 수비", "Retry")}</button>
+              <Link to="/" className="md-btn md-btn-secondary">{localize("게임 선택", "Games")}</Link>
             </div>
           </div>
         </div>
@@ -567,7 +568,7 @@ function MonsterDefense() {
   return (
     <div ref={containerRef} className="md-container md-playing">
       <RotateNotice />
-      <Link to="/" className="md-back-button md-back-ingame" aria-label="게임 선택으로 돌아가기">←</Link>
+      <Link to="/" className="md-back-button md-back-ingame" aria-label={localize("게임 선택으로 돌아가기", "Back to games")}>←</Link>
 
       <div className={`md-wrapper${screenShake ? ' md-screen-shake' : ''}`} style={{ width: GAME_W * scale, height: GAME_H * scale, position: 'relative' }}>
         <div className="md-game-area" style={{ width: GAME_W, height: GAME_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
@@ -581,7 +582,7 @@ function MonsterDefense() {
             <div className="md-hp-container">
               <span className="md-hud-icon" aria-hidden="true">♥</span>
               <div className="md-hp-copy">
-                <span>성벽 내구도</span>
+                <span>{localize("성벽 내구도", "Wall HP")}</span>
                 <div className="md-hp-bar">
                   <div className="md-hp-bar-fill" style={{ width: `${hpPct}%`, background: hpColor }} />
                 </div>
@@ -589,11 +590,11 @@ function MonsterDefense() {
               <span className="md-hp-text">{hp}/{MAX_HP}</span>
             </div>
             <span className="md-wave-label"><small>WAVE</small>{String(wave).padStart(2, '0')}</span>
-            <span className="md-gold-display"><small>보유 골드</small>{gold.toLocaleString()} <i>G</i></span>
+            <span className="md-gold-display"><small>{localize("보유 골드", "Gold")}</small>{gold.toLocaleString()} <i>G</i></span>
             <button
               className="md-speed-btn"
               onClick={() => setGameSpeed(s => s >= 3 ? 1 : s + 1)}
-              aria-label={`게임 속도 ${gameSpeed}배. 눌러서 변경`}
+              aria-label={localize(`게임 속도 ${gameSpeed}배. 눌러서 변경`, `Speed ${gameSpeed}×. Tap to change`)}
             >
               <span aria-hidden="true">▶▶</span> {gameSpeed}×
             </button>
@@ -666,10 +667,10 @@ function MonsterDefense() {
 
           {waveBanner && <div className="md-wave-banner">{waveBanner}</div>}
           {bossWarning && <div className="md-boss-warning">⚠️ BOSS!</div>}
-          {waveClear && <div className="md-wave-clear">웨이브 클리어!</div>}
-          {phase === 'rest' && <div className="md-rest-timer">다음 웨이브 {restCountdown}초</div>}
+          {waveClear && <div className="md-wave-clear">{localize("웨이브 클리어!", "Wave clear!")}</div>}
+          {phase === 'rest' && <div className="md-rest-timer">{localize("다음 웨이브", "Next wave in")} {restCountdown}{localize("초", "s")}</div>}
           {phase === 'playing' && spawnCountRef.current === 0 && monstersRef.current.length === 0 && (
-            <div className="md-rest-timer">👆 벽의 빈칸을 터치해서 무기 설치!</div>
+            <div className="md-rest-timer">{localize("👆 벽의 빈칸을 터치해서 무기 설치!", "👆 Tap an empty slot to build!")}</div>
           )}
         </div>
 
@@ -682,45 +683,45 @@ function MonsterDefense() {
           >
             {popupType === 'buy' && (
               <div className="md-popup-inner">
-                <div className="md-popup-title">무기 구매</div>
+                <div className="md-popup-title">{localize("무기 구매", "Buy a weapon")}</div>
                 {Object.entries(WEAPON_TYPES).map(([type, cfg]) => (
                   <button key={type} className="md-popup-btn" onClick={() => handleBuyWeapon(type)} disabled={gold < cfg.cost}>
                     <span>{cfg.emoji} {cfg.label}</span>
                     <span className={gold >= cfg.cost ? 'md-affordable' : ''}>{cfg.cost}G</span>
                   </button>
                 ))}
-                <button className="md-popup-close" aria-label="무기 메뉴 닫기" onClick={() => { setSelectedSlot(null); setPopupType(null) }}>✕</button>
+                <button className="md-popup-close" aria-label={localize("무기 메뉴 닫기", "Close weapon menu")} onClick={() => { setSelectedSlot(null); setPopupType(null) }}>✕</button>
               </div>
             )}
             {popupType === 'upgrade' && selectedWeapon && (
               <div className="md-popup-inner">
                 <div className="md-popup-title">{selectedWeapon.emoji} {WEAPON_TYPES[selectedWeapon.type].label}</div>
                 <button className="md-popup-btn" onClick={() => handleUpgrade('speed')} disabled={gold < getUpCost(selectedWeapon, 'speed')}>
-                  <span>⚡ 속도 Lv.{selectedWeapon.upgrades.speed + 1}</span>
+                  <span>{localize("⚡ 속도 Lv.", "⚡ Speed Lv.")}{selectedWeapon.upgrades.speed + 1}</span>
                   <span className={gold >= getUpCost(selectedWeapon, 'speed') ? 'md-affordable' : ''}>{getUpCost(selectedWeapon, 'speed')}G</span>
                 </button>
                 <button className="md-popup-btn" onClick={() => handleUpgrade('power')} disabled={gold < getUpCost(selectedWeapon, 'power')}>
-                  <span>💥 파워 Lv.{selectedWeapon.upgrades.power + 1}</span>
+                  <span>{localize("💥 파워 Lv.", "💥 Power Lv.")}{selectedWeapon.upgrades.power + 1}</span>
                   <span className={gold >= getUpCost(selectedWeapon, 'power') ? 'md-affordable' : ''}>{getUpCost(selectedWeapon, 'power')}G</span>
                 </button>
                 <button className="md-popup-btn md-popup-sell" onClick={handleSell}>
-                  <span>🗑️ 판매</span>
+                  <span>{localize("🗑️ 판매", "🗑️ Sell")}</span>
                   <span className="md-affordable">+{WEAPON_TYPES[selectedWeapon.type].sell}G</span>
                 </button>
-                <button className="md-popup-close" aria-label="무기 메뉴 닫기" onClick={() => { setSelectedSlot(null); setPopupType(null) }}>✕</button>
+                <button className="md-popup-close" aria-label={localize("무기 메뉴 닫기", "Close weapon menu")} onClick={() => { setSelectedSlot(null); setPopupType(null) }}>✕</button>
               </div>
             )}
           </div>
         )}
       </div>
       <div className="md-mobile-controls">
-        <div><strong>♥ {hp}/{MAX_HP}</strong><span>웨이브 {wave}</span><strong>{gold} G</strong></div>
-        <label>성벽 선택
-          <select aria-label="성벽 선택" value={selectedSlot ?? ''} onChange={(event) => handleSlotClick(Number(event.target.value))}>
-            <option value="" disabled>무기를 설치할 위치를 골라요</option>
+        <div><strong>♥ {hp}/{MAX_HP}</strong><span>{localize("웨이브", "Wave")} {wave}</span><strong>{gold} G</strong></div>
+        <label>{localize("성벽 선택", "Pick a wall")}
+          <select aria-label={localize("성벽 선택", "Pick a wall")} value={selectedSlot ?? ''} onChange={(event) => handleSlotClick(Number(event.target.value))}>
+            <option value="" disabled>{localize("무기를 설치할 위치를 골라요", "Choose a slot")}</option>
             {WALL_SLOTS.map((_, index) => {
               const weapon = weapons.find((item) => item.slotIndex === index)
-              return <option key={index} value={index}>{Math.floor(index / 2) + 1}번 줄 {index % 2 ? '오른쪽' : '왼쪽'} · {weapon ? WEAPON_TYPES[weapon.type].label : '빈 성벽'}</option>
+              return <option key={index} value={index}>{Math.floor(index / 2) + 1}{localize("번 줄", " ·")} {index % 2 ? localize('오른쪽', "Right") : localize('왼쪽', "Left")} · {weapon ? WEAPON_TYPES[weapon.type].label : localize('빈 성벽', "Empty")}</option>
             })}
           </select>
         </label>
