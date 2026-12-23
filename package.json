@@ -13,11 +13,13 @@
   },
   "dependencies": {
     "@imgly/background-removal": "1.7.0",
+    "@neondatabase/serverless": "^1.2.2",
     "onnxruntime-web": "1.21.0",
     "phaser": "3.90.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.13.1",
+    "sharp": "^0.35.6",
     "three": "0.170.0"
   },
   "devDependencies": {

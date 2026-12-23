@@ -4,6 +4,7 @@ import { gameClock } from '../lib/gameClock'
 import { removeBackground, keepMainParts } from './paperCutout'
 import { EL, MOVES, ULT_KIND } from './paperElements'
 import Race from './PaperRace'
+import { prepareCloud, mergeHeroes, saveCloud, removeCloud, listCloud } from './paperCloud'
 import './PaperArmy.css'
 
 const STORE_KEY = 'paper-army-v1'
@@ -177,10 +178,10 @@ function makeCutout(src, box) {
     if (o.roundRect) o.roundRect(0, 0, w, h, Math.min(w, h) * 0.18); else o.rect(0, 0, w, h) // 구형 iOS
     o.clip()
     o.drawImage(cv, 0, 0)
-    return out.toDataURL('image/png')
+    return { img: out.toDataURL('image/png'), isolated: false }
   }
   ctx.putImageData(data, 0, 0)
-  return trimToPng(cv, data)
+  return { img: trimToPng(cv, data), isolated: true }
 }
 
 // 투명 여백을 잘라 내고 저장 크기(긴 쪽 280px)로 줄인 PNG를 만든다.
@@ -240,7 +241,21 @@ async function smartCutout(src) {
   ctx.putImageData(data, 0, 0)
   return trimToPng(cv, data)
 }
-const CUT_WAIT = 800 // 이만큼 기다려도 모델이 안 끝나면 빠른 방식으로 먼저 보여 주고, 끝나는 대로 바꿔 끼운다
+const CUT_WAIT = 800
+// 감정 API에는 원본 대신 이미 배경을 제거한 작은 용사만 보낸다.
+async function cutoutForAppraisal(png) {
+  const image = new Image()
+  image.src = png
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.drawImage(image, 0, 0)
+  return canvas.toDataURL('image/jpeg', 0.9)
+}
 
 // AI 연결이 안 될 때 쓰는 대체 감정: 사진 가운데 색으로 속성을 정한다.
 function localGuess(src) {
@@ -452,9 +467,9 @@ function drawFx(ctx, fx, W, H) {
 }
 
 // ── 공용 조각 ─────────────────────────────────────────
-function Figure({ s, className = '' }) {
+function Figure({ s, className = '', lazy = false }) {
   return s.img
-    ? <img className={`pa-fig ${className}`} src={s.img} alt={s.name} draggable={false} />
+    ? <img className={`pa-fig ${className}`} src={s.img} alt={s.name} draggable={false} loading={lazy ? 'lazy' : 'eager'} />
     : <span className={`pa-fig pa-fig-emoji ${className}`} role="img" aria-label={s.name}>{s.emoji}</span>
 }
 
@@ -859,6 +874,13 @@ const MAKING_LINES = [localize('요리조리 살펴보는 중…', 'Taking a clo
 function PaperArmy() {
   const [mine, setMine] = useState(loadMine)
   const [ready, setReady] = useState(false)
+  const [remote, setRemote] = useState([])
+  const [cloudStatus, setCloudStatus] = useState('loading')
+  const [cloudLimit, setCloudLimit] = useState(40)
+  const [hasMore, setHasMore] = useState(false)
+  const [cloudRefresh, setCloudRefresh] = useState(0)
+  const [syncFailed, setSyncFailed] = useState(false)
+  const [syncRetry, setSyncRetry] = useState(0)
   const [hidden, setHidden] = useState(() => {
     try { const list = JSON.parse(localStorage.getItem(HIDE_KEY) || '[]'); return Array.isArray(list) ? list : [] } catch { return [] }
   })
@@ -917,7 +939,72 @@ function PaperArmy() {
     return () => clearInterval(id)
   }, [screen])
 
-  const all = [...mine, ...STARTERS.filter((s) => !hidden.includes(s.id))]
+  // 공용 병영을 화면 복귀/재접속 시 즉시 갱신한다. 전투 중에는 상대가 바뀌지 않는다.
+  useEffect(() => {
+    if (inBattle) return
+    const controller = new AbortController()
+    let busy = false
+    async function refresh() {
+      if (busy || document.hidden) return
+      busy = true
+      try {
+        const data = await listCloud(cloudLimit, controller.signal)
+        if (!controller.signal.aborted) {
+          setRemote(cleanList(data.heroes))
+          setHasMore(Boolean(data.hasMore))
+          setCloudStatus('online')
+        }
+      } catch {
+        if (!controller.signal.aborted) setCloudStatus('offline')
+      } finally { busy = false }
+    }
+    refresh()
+    const timer = setInterval(refresh, 12000)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('online', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      controller.abort()
+      clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('online', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [inBattle, cloudLimit, cloudRefresh])
+
+  // 기기에 먼저 저장하므로 오프라인/일시적인 서버 오류에도 작품을 잃지 않는다.
+  useEffect(() => {
+    if (!ready || !mine.some((s) => s.cloudDirty)) return
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      let failed = false
+      for (const hero of mine.filter((s) => s.cloudDirty)) {
+        if (controller.signal.aborted) break
+        try {
+          await saveCloud(hero, controller.signal)
+          if (controller.signal.aborted) break
+          setMine((list) => list.map((s) => s.id === hero.id && s.cloudRevision === hero.cloudRevision ? { ...s, cloudDirty: false } : s))
+          setCloudRefresh((n) => n + 1)
+        } catch {
+          if (controller.signal.aborted) break
+          failed = true
+        }
+      }
+      if (!controller.signal.aborted) {
+        setSyncFailed(failed)
+        if (!failed) setCloudRefresh((n) => n + 1)
+      }
+    }, 450)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [mine, ready, syncRetry])
+
+  useEffect(() => {
+    const retry = () => setSyncRetry((n) => n + 1)
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+  }, [])
+
+  const all = mergeHeroes(mine, remote, STARTERS, hidden)
   const byId = (id) => all.find((s) => s.id === id)
   const detail = byId(detailId)
   const newbie = byId(newbieId)
@@ -938,10 +1025,33 @@ function PaperArmy() {
     setSize(n)
     setPicked((p) => p.slice(0, n ? n * 2 : 6))
   }
-  const patch = (id, change) => setMine((list) => list.map((s) => (s.id === id ? { ...s, ...change } : s)))
-  const remove = (id) => {
-    if (!window.confirm(localize('이 병사를 병영에서 내보낼까요?', 'Remove this hero from camp?'))) return
-    if (STARTERS.some((s) => s.id === id)) setHidden((h) => [...h, id])
+  const patch = (id, change, share = false) => setMine((list) => list.map((s) => {
+    if (s.id !== id) return s
+    const next = { ...s, ...change }
+    return (s.cloudId || share) ? prepareCloud(next) : next
+  }))
+  const shareExisting = (id) => {
+    if (!window.confirm(localize('이 작품 그림과 이름, 능력치를 모두가 보는 공용 병영에 올려요. 사람 얼굴이나 개인정보가 없는 작품만 올려 주세요.', 'Share this cutout, name and stats in the public camp? Only share toys or crafts without faces or personal information.'))) return
+    patch(id, {}, true)
+    setDetailId(null)
+  }
+  const remove = async (id) => {
+    const own = mine.find((s) => s.id === id)
+    if (!window.confirm(own?.cloudId
+      ? localize('이 용사를 내 기기와 공용 병영 모두에서 삭제할까요?', 'Remove this hero from your device and the public camp?')
+      : localize('이 병사를 병영에서 내보낼까요?', 'Remove this hero from camp?'))) return
+    if (own?.cloudId) {
+      try {
+        await removeCloud(own)
+        setRemote((list) => list.filter((s) => s.id !== own.cloudId))
+        setCloudRefresh((n) => n + 1)
+      } catch {
+        setError(localize('공용 병영에서 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.', 'Could not remove the shared hero. Please try again.'))
+        setDetailId(null)
+        return
+      }
+    }
+    if (!own) setHidden((h) => [...h, id])
     else setMine((list) => list.filter((s) => s.id !== id))
     setPicked((p) => p.filter((x) => x !== id))
     setDetailId(null)
@@ -958,22 +1068,30 @@ function PaperArmy() {
     setScreen('making')
     try {
       const src = await fileToCanvas(file, 768)
-      const jpeg = src.toDataURL('image/jpeg', 0.8)
-      setPreview(jpeg)
-      const ask = fetch('/api/origami', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: jpeg, locale: language }) })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error('api'))))
-        .catch(() => localGuess(src)) // AI 연결이 안 돼도 병사는 만들어 준다
+      setPreview(src.toDataURL('image/jpeg', 0.8)) // 기기 안에서만 잠깐 미리보기
       const cut = smartCutout(src).catch(() => null)
-      const [info] = await Promise.all([ask, sleep(2200)])
-      const smart = await Promise.race([cut, sleep(CUT_WAIT)])
-      const { box, ...stats } = info
-      const soldier = { ...stats, id: `m-${Date.now()}`, img: smart || makeCutout(src, box), wins: 0 }
-      if (smart === undefined) cut.then((img) => img && patch(soldier.id, { img }))
+      const fast = makeCutout(src, [0, 0, 1000, 1000])
+      let smart = await Promise.race([cut, sleep(CUT_WAIT)])
+      if (smart === undefined && !fast.isolated) smart = await Promise.race([cut, sleep(5500)])
+      const safeImage = smart || (fast.isolated ? fast.img : null)
+      // 오리기에 성공한 경우에만 감정 API를 사용한다. 원본/배경 제거 실패 사진은 기기를 떠나지 않는다.
+      const ask = safeImage ? cutoutForAppraisal(safeImage)
+        .then((image) => fetch('/api/origami', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, locale: language }) }))
+        .then((r) => r.ok ? r.json() : Promise.reject(new Error('api')))
+        .catch(() => localGuess(src)) : Promise.resolve(localGuess(src))
+      const [info] = await Promise.all([ask, sleep(900)])
+      const stats = { ...info }
+      delete stats.box
+      const created = { ...stats, id: 'm-' + crypto.randomUUID(), img: safeImage || fast.img, wins: 0 }
+      const soldier = safeImage ? prepareCloud(created) : created
+      if (smart === undefined) cut.then((img) => img && patch(soldier.id, { img }, true))
       setMine((list) => [soldier, ...list])
+      setPreview('')
       setNewbieId(soldier.id)
       setScreen('reveal')
       sfx.summon()
     } catch {
+      setPreview('')
       setError(localize('사진을 읽지 못했어요. 다른 사진으로 해 볼까요?', 'Could not read the photo. Try another one.'))
       setScreen('camp')
     }
@@ -1002,10 +1120,17 @@ function PaperArmy() {
                 </label>
               </div>
             )}
-            <p className="pa-fine">{localize('주인공이 사진 가운데에 크게 나오게 찍으면 더 깔끔하게 오려져요. 사진은 병사 감정을 위해 AI 서비스로 전송돼요.', 'Center your toy and fill the frame for a clean cutout. Your photo goes to an AI service to create your hero.')}</p>
+            <p className="pa-fine">{localize('장난감이나 작품만 찍어요. 사람 얼굴이나 개인정보는 찍지 마세요. 원본은 기기에서만 처리해요. 오려낸 용사 그림만 AI 감정에 보내고, 용사 그림·이름·능력치는 누구나 보는 공용 병영에 올라가요.', 'Photograph toys and crafts only, without faces or personal information. The original stays on your device. Only the cutout goes to AI appraisal; the cutout, hero name and stats are shared in a public camp.')}</p>
             {error && <p className="pa-warn" role="alert">{error}</p>}
           </section>
 
+          <section className="pa-cloud" aria-label={localize('공용 병영 연결', 'Public camp connection')}>
+            <div><strong>🌍 {localize('모두의 병영', 'Everyone’s camp')}</strong>
+              <small role="status">{cloudStatus === 'online' ? localize('다른 휴대폰의 용사와 함께 싸울 수 있어요!', 'Battle heroes from other phones!') : cloudStatus === 'loading' ? localize('용사들을 불러오는 중…', 'Loading heroes…') : localize('연결이 끊겼어요. 내 용사는 계속 사용할 수 있어요.', 'Offline. Your own heroes are still available.')}</small>
+              {mine.some((s) => s.cloudDirty) && <small>{syncFailed ? localize('아직 올리지 못한 용사가 있어요. 다시 시도해 주세요.', 'Some heroes are not uploaded yet. Try again.') : localize('새 용사를 공용 병영에 올리는 중…', 'Sending your heroes to camp…')}</small>}
+            </div>
+            <button className="pa-cloud-refresh" onClick={() => { setCloudRefresh((n) => n + 1); setSyncRetry((n) => n + 1) }} aria-label={localize('공용 병영 새로고침', 'Refresh public camp')}>↻</button>
+          </section>
           <h2 className="pa-h2">{localize('병영', 'Camp')}
             <span className="pa-modes" role="group" aria-label={localize("놀이 방식", "Game mode")}>
               {[1, 2, 3].map((n) => (
@@ -1022,9 +1147,12 @@ function PaperArmy() {
                 <div className={`pa-card ${order >= 0 ? 'pa-card-on' : ''}`} key={s.id} style={{ '--el': EL[s.element].color }}>
                   <button className="pa-card-main" onClick={() => togglePick(s.id)} aria-pressed={order >= 0}>
                     {order >= 0 && <span className={`pa-order ${!race && order >= size ? 'pa-order-b' : ''}`}>{order + 1}</span>}
-                    <div className="pa-card-fig"><Figure s={s} /><Sparkles count={4} /></div>
+                    <div className="pa-card-fig"><Figure s={s} lazy /><Sparkles count={4} /></div>
                     <ElementBadge el={s.element} />
                     <strong>{s.name}</strong>
+                    <span className={'pa-cloud-badge' + (s.cloudDirty ? ' pa-cloud-pending' : '')}>{mine.some((m) => m.id === s.id)
+                      ? (s.cloudDirty ? localize('☁ 올리는 중', '☁ Uploading') : s.cloudId ? localize('✓ 내 용사 · 공유', '✓ Mine · Shared') : localize('내 기기 용사', 'My device'))
+                      : STARTERS.some((m) => m.id === s.id) ? localize('연습 용사', 'Training') : localize('🌍 공용 용사', '🌍 Shared hero')}</span>
                     <span className="pa-mini">{STATS.map(([key, , icon]) => <span key={key}>{icon}{s[key]}</span>)}</span>
                     {(s.wins > 0 || s.losses > 0) && <span className="pa-wins">🏆 {s.wins || 0}{localize('승', 'W')} {s.losses || 0}{localize('패', 'L')}</span>}
                   </button>
@@ -1034,7 +1162,8 @@ function PaperArmy() {
             })}
           </div>
 
-          {hidden.length > 0 && <button className="pa-btn pa-recall" onClick={() => setHidden([])}>{localize('연습 병사 다시 부르기', 'Bring back training heroes')}</button>}
+          {hasMore && <button className="pa-btn pa-recall" onClick={() => setCloudLimit((n) => n + 40)}>{localize('공용 용사 더 보기', 'More shared heroes')}</button>}
+          {hidden.length > 0 && <button className="pa-btn pa-recall" onClick={() => setHidden([])}>{localize('숨긴 병사 다시 부르기', 'Bring back hidden heroes')}</button>}
 
           <div className="pa-dock">
             <div className={`pa-dock-slots ${need > 2 ? 'pa-dock-duo' : ''} ${need === 6 ? 'pa-dock-trio' : ''}`}>
@@ -1064,6 +1193,9 @@ function PaperArmy() {
         <main className="pa-reveal">
           <p className="pa-reveal-title">{localize('✨ 새 병사 탄생! ✨', '✨ New hero! ✨')}</p>
           <Sheet s={newbie} onRename={(name) => patch(newbie.id, { name })} />
+          <p className="pa-share-note">{newbie.cloudId
+            ? (newbie.cloudDirty ? localize('☁ 공용 병영에 올리는 중이에요!', '☁ Sending to the public camp!') : localize('🌍 다른 휴대폰에서도 이 용사를 볼 수 있어요!', '🌍 Your hero is visible on other phones!'))
+            : localize('배경이 남은 그림은 내 기기에만 저장돼요. 작품만 남도록 다시 찍어 보세요.', 'This image may contain background, so it stays on your device. Try photographing the toy again.')}</p>
           <button className="pa-btn pa-btn-main" onClick={() => setScreen('camp')}>{localize('병영으로 보내기', 'Send to camp')}</button>
         </main>
       )}
@@ -1085,10 +1217,12 @@ function PaperArmy() {
       {detail && screen === 'camp' && (
         <div className="pa-modal" onClick={() => setDetailId(null)}>
           <div className="pa-modal-box" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={detail.name}>
-            <Sheet s={detail} onRename={detail.img ? (name) => patch(detail.id, { name }) : null} />
+            <Sheet s={detail} onRename={mine.some((s) => s.id === detail.id) ? (name) => patch(detail.id, { name }) : null} />
+            {mine.some((s) => s.id === detail.id) && !detail.cloudId && detail.img &&
+              <button className="pa-btn pa-btn-main pa-share-existing" onClick={() => shareExisting(detail.id)}>{localize('🌍 공용 병영에 올리기', '🌍 Share in public camp')}</button>}
             <div className="pa-result-btns">
               <button className="pa-btn pa-btn-main" onClick={() => setDetailId(null)}>{localize('닫기', 'Close')}</button>
-              <button className="pa-btn pa-btn-danger" onClick={() => remove(detail.id)}>{localize('내보내기', 'Remove')}</button>
+              <button className="pa-btn pa-btn-danger" onClick={() => remove(detail.id)}>{mine.some((s) => s.id === detail.id) ? localize('내보내기', 'Remove') : localize('내 화면에서 숨기기', 'Hide on this device')}</button>
             </div>
           </div>
         </div>

@@ -232,3 +232,14 @@
 .pr-board span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pr-board small { color: #6b5f85; font-weight: 700; }
 .pa-recall { display: block; margin: 14px auto 0; font-size: 14px; }
+
+/* 공용 병영: 작은 화면에서도 설명과 상태, 새로고침을 바로 볼 수 있게. */
+.pa-cloud { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:20px 0 0; padding:12px 14px; background:#e9f6ff; border:2px solid var(--ink); border-radius:16px; box-shadow:3px 3px 0 #84c5ff; }
+.pa-cloud strong { display:block; font-weight:900; font-size:16px; }
+.pa-cloud small { display:block; font-size:12px; line-height:1.4; margin-top:4px; }
+.pa-cloud-refresh { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; background:#fff; border:2px solid var(--ink); border-radius:13px; font-size:26px !important; font-weight:900; cursor:pointer; }
+.pa-cloud-refresh:focus-visible { outline:3px solid #3d8bff; outline-offset:2px; }
+.pa-cloud-badge { display:block; padding:3px 8px; border-radius:999px; color:#17567a; background:#e8f5ff; font-size:10px; font-weight:800; line-height:1.25; }
+.pa-cloud-pending { background:#fff3c4; color:#775400; }
+.pa-share-note { font-size:13px; font-weight:700; line-height:1.5; text-align:center; }
+.pa-share-existing { width:100%; margin-top:12px; }
