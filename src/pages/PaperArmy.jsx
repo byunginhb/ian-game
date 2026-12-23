@@ -1129,7 +1129,7 @@ function PaperArmy() {
               <small role="status">{cloudStatus === 'online' ? localize('다른 휴대폰의 용사와 함께 싸울 수 있어요!', 'Battle heroes from other phones!') : cloudStatus === 'loading' ? localize('용사들을 불러오는 중…', 'Loading heroes…') : localize('연결이 끊겼어요. 내 용사는 계속 사용할 수 있어요.', 'Offline. Your own heroes are still available.')}</small>
               {mine.some((s) => s.cloudDirty) && <small>{syncFailed ? localize('아직 올리지 못한 용사가 있어요. 다시 시도해 주세요.', 'Some heroes are not uploaded yet. Try again.') : localize('새 용사를 공용 병영에 올리는 중…', 'Sending your heroes to camp…')}</small>}
             </div>
-            <button className="pa-cloud-refresh" onClick={() => { setCloudRefresh((n) => n + 1); setSyncRetry((n) => n + 1) }} aria-label={localize('공용 병영 새로고침', 'Refresh public camp')}>↻</button>
+            <button className="pa-cloud-refresh" onClick={() => { setCloudStatus('loading'); setCloudRefresh((n) => n + 1); setSyncRetry((n) => n + 1) }} aria-label={localize('공용 병영 새로고침', 'Refresh public camp')}><span key={cloudRefresh}>↻</span></button>
           </section>
           <h2 className="pa-h2">{localize('병영', 'Camp')}
             <span className="pa-modes" role="group" aria-label={localize("놀이 방식", "Game mode")}>

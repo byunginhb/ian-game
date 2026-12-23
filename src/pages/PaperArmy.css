@@ -237,7 +237,10 @@
 .pa-cloud { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:20px 0 0; padding:12px 14px; background:#e9f6ff; border:2px solid var(--ink); border-radius:16px; box-shadow:3px 3px 0 #84c5ff; }
 .pa-cloud strong { display:block; font-weight:900; font-size:16px; }
 .pa-cloud small { display:block; font-size:12px; line-height:1.4; margin-top:4px; }
-.pa-cloud-refresh { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; background:#fff; border:2px solid var(--ink); border-radius:13px; font-size:26px !important; font-weight:900; cursor:pointer; }
+.pa-cloud-refresh { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; padding:0; line-height:1; background:#fff; border:2px solid var(--ink); border-radius:13px; font-size:26px !important; font-weight:900; cursor:pointer; }
+/* 누를 때마다 한 바퀴 돌아 눌린 것이 보이게 */
+.pa-cloud-refresh span { display:block; animation:pa-cloud-turn .6s ease-out; }
+@keyframes pa-cloud-turn { from { transform:rotate(-360deg); } }
 .pa-cloud-refresh:focus-visible { outline:3px solid #3d8bff; outline-offset:2px; }
 .pa-cloud-badge { display:block; padding:3px 8px; border-radius:999px; color:#17567a; background:#e8f5ff; font-size:10px; font-weight:800; line-height:1.25; }
 .pa-cloud-pending { background:#fff3c4; color:#775400; }
