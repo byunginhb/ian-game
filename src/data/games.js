@@ -4,6 +4,14 @@ export const gameRedirects = { "who-is-there": "hide-and-boom" };
 
 export const games = [
     {
+      id: "building-puzzle",
+      title: localize("빌딩을 잘못 만들었잖아!", "You Built It Wrong!"),
+      emoji: "🏗️",
+      description: localize("네 줄 슬라이드에서 동그라미·네모·세모를 움직여 24장 카드의 앞뒤를 완성해요. 내 카드를 만들고 로봇에게 도전!", "Slide shapes to match 24 double-sided cards, or design a puzzle for the robot!"),
+      color: "#db783d",
+      tags: ["new", "puzzle", "edu"],
+    },
+    {
       id: "paper-army",
       title: localize("색종이 용사단", "Paper Army"),
       emoji: "🦢",

@@ -75,7 +75,7 @@ test('home categories and mobile scrolling remain available after playing', asyn
   await page.goto('/')
   await expect(page.locator('.game-card')).toHaveCount(games.length)
   await page.getByRole('button', { name: /생각하는 퍼즐/ }).click()
-  await expect(page.locator('.game-card')).toHaveCount(5)
+  await expect(page.locator('.game-card')).toHaveCount(games.filter(game => game.tags.includes('puzzle')).length)
   await page.getByRole('button', { name: /모든 게임/ }).click()
   await page.locator('.game-card').last().scrollIntoViewIfNeeded()
   await expect(page.locator('.game-card').last()).toBeInViewport()

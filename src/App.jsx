@@ -7,6 +7,7 @@ import { gameRedirects, games } from './data/games'
 import './App.css'
 
 const gamePages = {
+  'building-puzzle': lazy(() => import('./pages/BuildingPuzzle')),
   'paper-army': lazy(() => import('./pages/PaperArmy')),
   'hide-and-boom': lazy(() => import('./pages/HideAndBoom')),
   'light-lab': lazy(() => import('./pages/LightLab')),
