@@ -1035,6 +1035,12 @@ function PaperArmy() {
     patch(id, {}, true)
     setDetailId(null)
   }
+  // 공용 병영이 생기기 전에 만든 용사는 자동으로 올라가지 않는다. 한 번 확인받고 한꺼번에 올린다.
+  const unshared = mine.filter((s) => !s.cloudId && s.img).length
+  const shareAll = () => {
+    if (!window.confirm(localize(`아직 올리지 않은 내 용사 ${unshared}명의 그림과 이름, 능력치를 모두가 보는 공용 병영에 올려요. 사람 얼굴이나 개인정보가 없는 작품만 올려 주세요.`, `Share your ${unshared} unshared heroes (cutout, name and stats) in the public camp? Only share toys or crafts without faces or personal information.`))) return
+    setMine((list) => list.map((s) => (!s.cloudId && s.img ? prepareCloud(s) : s)))
+  }
   const remove = async (id) => {
     const own = mine.find((s) => s.id === id)
     if (!window.confirm(own?.cloudId
@@ -1131,6 +1137,7 @@ function PaperArmy() {
             </div>
             <button className="pa-cloud-refresh" onClick={() => { setCloudStatus('loading'); setCloudRefresh((n) => n + 1); setSyncRetry((n) => n + 1) }} aria-label={localize('공용 병영 새로고침', 'Refresh public camp')}><span key={cloudRefresh}>↻</span></button>
           </section>
+          {unshared > 0 && <button className="pa-btn pa-recall" onClick={shareAll}>{localize(`🌍 이 기기에만 있는 내 용사 ${unshared}명 모두 올리기`, `🌍 Share my ${unshared} device-only heroes`)}</button>}
           <h2 className="pa-h2">{localize('병영', 'Camp')}
             <span className="pa-modes" role="group" aria-label={localize("놀이 방식", "Game mode")}>
               {[1, 2, 3].map((n) => (
