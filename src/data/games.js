@@ -143,9 +143,9 @@ export const games = [
       id: "suika",
       title: localize("수박 게임", "Watermelon Merge"),
       emoji: "🍉",
-      description: localize("같은 과일을 합쳐 수박을 만드세요!", "Merge matching fruit to grow a watermelon."),
-      color: "#27ae60",
-      tags: ["hot", "puzzle"],
+      description: localize("까치가 물어다 주는 과일을 상자에 담아요. 같은 과일끼리 합쳐 커다란 수박을 만드는 여름 과일 좌판 퍼즐.", "Drop the fruit a magpie brings into the crate and merge matching pairs into a giant watermelon."),
+      color: "#1f7a3d",
+      tags: ["new", "hot", "puzzle"],
     },
     {
       id: "song-ian",
