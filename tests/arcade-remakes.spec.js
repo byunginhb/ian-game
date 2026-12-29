@@ -29,7 +29,7 @@ test.describe('arcade remakes', () => {
       const area = page.locator(root)
       const hangul = () => area.evaluate((element) => [element.textContent, ...[...element.querySelectorAll('[aria-label], [title]')].flatMap((node) => [node.getAttribute('aria-label'), node.getAttribute('title')])].filter((text) => /[가-힣]/.test(text ?? '')))
       const button = page.getByRole('button', { name: start[1], exact: true })
-      await expect(button).toBeInViewport({ ratio: 1 })
+      await expect(button).toBeInViewport({ ratio: 0.99 }) // 기울인 카드는 비율이 0.9999로 나온다.
       expect(await hangul()).toEqual([])
       await button.click()
       await expect(button).toHaveCount(0)
