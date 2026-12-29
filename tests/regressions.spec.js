@@ -41,8 +41,8 @@ test('Tetris cannot lock the same piece twice during line clear', async ({ page 
 test('Stack Tower accepts a mouse placement and reports actual floors', async ({ page }) => {
   await page.goto('/game/stack-tower')
   await page.getByRole('button', { name: '게임 시작', exact: true }).click()
-  await page.clock.runFor(672)
-  await page.locator('.st-game-area').click({ position: { x: 120, y: 150 } })
+  await page.clock.runFor(1650) // 크레인이 건물 바로 위를 지나는 때
+  await page.locator('.st-game-area').click({ position: { x: 420, y: 250 } })
   await expect(page.locator('.st-hud-score')).toHaveText('1')
   await expect(page.locator('.st-gameover')).toHaveCount(0)
 })

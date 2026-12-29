@@ -1,580 +1,170 @@
-import { localize } from '../lib/locale.js'
-import { gameClock } from '../lib/gameClock'
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useGameScale } from '../hooks/useGameScale'
+import SoundButton from '../components/SoundButton'
+import { count, useArcade } from '../hooks/useArcade'
 import { useTouchLock } from '../hooks/useTouchLock'
+import { gameClock } from '../lib/gameClock'
+import { DIGS, LIVES } from '../lib/brickBreaker'
+import { createDigAudio } from '../lib/digAudio'
+import { createDigStage } from '../lib/digStage'
+import { FOSSIL_BOX, drawFossil } from '../lib/fossilArt'
+import { localize } from '../lib/locale.js'
 import './BrickBreaker.css'
 
-const GAME_W = 400
-const GAME_H = 600
-const TICK = 16
+/** found[i]는 그 발굴지의 최고 점수. 0이면 아직 못 찾은 화석이다. */
+const parse = (raw) => ({ found: DIGS.map((_, i) => count(raw.found?.[i])), clean: DIGS.map((_, i) => raw.clean?.[i] === true) })
 
-const PADDLE_W = 70
-const PADDLE_H = 12
-const PADDLE_Y = GAME_H - 40
-const PADDLE_SPEED = 7
-
-const BALL_R = 6
-const BALL_SPEED_BASE = 5
-const BALL_SPEED_PER_STAGE = 0.3
-
-const BRICK_ROWS = 6
-const BRICK_COLS = 8
-const BRICK_W = 44
-const BRICK_H = 18
-const BRICK_GAP = 3
-const BRICK_TOP = 50
-const BRICK_LEFT = (GAME_W - BRICK_COLS * (BRICK_W + BRICK_GAP) + BRICK_GAP) / 2
-
-const ITEM_SIZE = 20
-const ITEM_SPEED = 2.5
-const ITEM_DROP_CHANCE = 0.15
-
-const ROW_COLORS = [
-  '#cc2222', '#cc6622', '#cc9900', '#228822',
-  '#2266cc', '#7722cc', '#cc2288', '#22aaaa',
-]
-
-const ROW_GRADIENTS = [
-  'linear-gradient(135deg, #ff4444, #cc2222)',
-  'linear-gradient(135deg, #ff8844, #cc6622)',
-  'linear-gradient(135deg, #ffcc00, #cc9900)',
-  'linear-gradient(135deg, #44cc44, #228822)',
-  'linear-gradient(135deg, #4488ff, #2266cc)',
-  'linear-gradient(135deg, #aa44ff, #7722cc)',
-  'linear-gradient(135deg, #ff44aa, #cc2288)',
-  'linear-gradient(135deg, #44dddd, #22aaaa)',
-]
-
-const ITEM_TYPES = [
-  { type: 'wide', emoji: '📏', duration: 8000 },
-  { type: 'multi', emoji: '⚡' },
-  { type: 'life', emoji: '❤️' },
-  { type: 'slow', emoji: '🐢', duration: 6000 },
-]
-
-function buildBricks(stage) {
-  const bricks = []
-  const rows = Math.min(BRICK_ROWS + Math.floor(stage / 2), 10)
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < BRICK_COLS; c++) {
-      const hp = r < 2 && stage > 1 ? Math.min(1 + Math.floor(stage / 2), 4) : 1
-      bricks.push({
-        id: `${r}-${c}`,
-        row: r,
-        col: c,
-        x: BRICK_LEFT + c * (BRICK_W + BRICK_GAP),
-        y: BRICK_TOP + r * (BRICK_H + BRICK_GAP),
-        w: BRICK_W,
-        h: BRICK_H,
-        hp,
-        maxHp: hp,
-        alive: true,
-      })
-    }
-  }
-  return bricks
+function Fossil({ id, width }) {
+  const ref = useRef(null), height = (width * FOSSIL_BOX.h) / FOSSIL_BOX.w
+  useEffect(() => { const c = ref.current.getContext('2d'); c.clearRect(0, 0, width * 2, height * 2); drawFossil(c, id, 0, 0, width * 2, height * 2) }, [id, width, height])
+  return <canvas ref={ref} className="bb-fossil" width={width * 2} height={height * 2} aria-hidden="true" />
 }
 
-let nextBallId = 1
-
-function makeBall(stageNum) {
-  const speed = BALL_SPEED_BASE + stageNum * BALL_SPEED_PER_STAGE
-  const angle = -Math.PI / 2 + (Math.random() - 0.5) * 0.6
-  return {
-    id: nextBallId++,
-    x: GAME_W / 2,
-    y: PADDLE_Y - BALL_R - 2,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed,
-    speed,
-  }
+function Panel({ label, className = '', children }) {
+  const ref = useRef(null)
+  useEffect(() => { ref.current.focus({ preventScroll: true }) }, [])
+  return <div className="bb-overlay is-result"><section ref={ref} tabIndex={-1} className={`bb-panel ${className}`} role="dialog" aria-label={label}>{children}</section></div>
 }
 
-function BrickBreaker() {
-  const scale = useGameScale(GAME_W, GAME_H)
-  const containerRef = useRef(null)
+export default function BrickBreaker() {
+  const [phase, setPhase] = useState('menu')
+  const [stage, setStage] = useState(0)
+  const [hud, setHud] = useState({ score: 0, lives: LIVES, left: 1, ready: true })
+  const [result, setResult] = useState(null)
+  const phaseRef = useRef('menu'), containerRef = useRef(null), keys = useRef(new Set()), pointer = useRef(null), outcome = useRef(null)
   useTouchLock(containerRef)
 
-  const [gameState, setGameState] = useState('menu')
-  const [stageBanner, setStageBanner] = useState(false)
-  const [view, setView] = useState(() => ({ score: 0, stage: 1, lives: 3, paddleX: 165, balls: [], bricks: [], items: [], particles: [], wide: false }))
-
-  // all game data lives in refs
-  const stageRef = useRef(1)
-  const scoreRef = useRef(0)
-  const livesRef = useRef(3)
-  const paddleXRef = useRef((GAME_W - PADDLE_W) / 2)
-  const ballsRef = useRef([])
-  const bricksRef = useRef([])
-  const itemsRef = useRef([])
-  const particlesRef = useRef([])
-  const keysRef = useRef({})
-  const wideRef = useRef(false)
-  const slowRef = useRef(false)
-  const wideTimerRef = useRef(null)
-  const slowTimerRef = useRef(null)
-  const gameStateRef = useRef('menu')
-
-  const syncView = useCallback(() => {
-    setView(structuredClone({
-      score: scoreRef.current,
-      stage: stageRef.current,
-      lives: livesRef.current,
-      paddleX: paddleXRef.current,
-      balls: ballsRef.current,
-      bricks: bricksRef.current,
-      items: itemsRef.current,
-      particles: particlesRef.current,
-      wide: wideRef.current,
-    }))
-  }, [])
-
-  const pw = () => wideRef.current ? PADDLE_W * 1.5 : PADDLE_W
-
-  const startGame = useCallback(() => {
-    gameClock.clearTimeouts()
-    stageRef.current = 1
-    scoreRef.current = 0
-    livesRef.current = 3
-    paddleXRef.current = (GAME_W - PADDLE_W) / 2
-    bricksRef.current = buildBricks(1)
-    ballsRef.current = [makeBall(1)]
-    itemsRef.current = []
-    particlesRef.current = []
-    wideRef.current = false
-    slowRef.current = false
-    gameStateRef.current = 'playing'
-    setGameState('playing')
-    setStageBanner(true)
-    gameClock.setTimeout(() => setStageBanner(false), 1500)
-  }, [])
-
-  const startStage = useCallback((stageNum) => {
-    stageRef.current = stageNum
-    bricksRef.current = buildBricks(stageNum)
-    ballsRef.current = [makeBall(stageNum)]
-    itemsRef.current = []
-    particlesRef.current = []
-    paddleXRef.current = (GAME_W - PADDLE_W) / 2
-    gameStateRef.current = 'playing'
-    setGameState('playing')
-    setStageBanner(true)
-    gameClock.setTimeout(() => setStageBanner(false), 1500)
-  }, [])
-
-  // keyboard
-  useEffect(() => {
-    const onDown = (e) => {
-      if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
-        e.preventDefault()
-        keysRef.current[e.key] = true
+  const { hostRef, canvasRef, stageRef, save, saveRef, keep, play, unlock, toggleSound } = useArcade({
+    saveKey: 'ian-dig-v1', parse, createStage: createDigStage, createAudio: createDigAudio,
+    onEvent(event) {
+      const game = stageRef.current.game()
+      play(event.type, event)
+      if (event.type === 'break' || event.type === 'lost' || event.type === 'item') setHud({ score: game.score, lives: game.lives, left: game.bricks.length / game.total, ready: game.phase === 'ready' })
+      if (event.type === 'blast') navigator.vibrate?.(40)
+      if (event.type === 'clear') {
+        // 화석이 드러나는 동안 나가도 기록은 남도록 바로 저장한다.
+        const { found, clean } = saveRef.current, isNew = !found[game.stage]
+        outcome.current = { score: game.score, combo: game.bestCombo, isNew, isRecord: !isNew && game.score > found[game.stage], clean: game.retries === 0 }
+        keep({ found: found.map((best, i) => (i === game.stage ? Math.max(best, game.score) : best)), clean: clean.map((was, i) => was || (i === game.stage && game.retries === 0)) })
+        phaseRef.current = 'ending'; setPhase('ending'); setHud({ score: game.score, lives: game.lives, left: 0, ready: false })
       }
-    }
-    const onUp = (e) => { keysRef.current[e.key] = false }
-    window.addEventListener('keydown', onDown)
-    window.addEventListener('keyup', onUp)
-    return () => {
-      window.removeEventListener('keydown', onDown)
-      window.removeEventListener('keyup', onUp)
-    }
-  }, [])
+      if (event.type === 'empty') { phaseRef.current = 'empty'; setPhase('empty'); setHud((old) => ({ ...old, lives: 0 })) }
+      if (event.type === 'revealed') {
+        setResult(outcome.current)
+        phaseRef.current = 'result'; setPhase('result')
+      }
+    },
+  })
+  const open = DIGS.findIndex((_, i) => !save.found[i]), reached = open < 0 ? DIGS.length - 1 : open
 
-  // touch controls
-  const touchTargetXRef = useRef(null)
-  const gameAreaRef = useRef(null)
+  const start = (next) => {
+    gameClock.clearTimeouts(); unlock()
+    keys.current.clear(); pointer.current = null
+    stageRef.current.start(next)
+    setStage(next); setResult(null); setHud({ score: 0, lives: LIVES, left: 1, ready: true })
+    phaseRef.current = 'playing'; setPhase('playing')
+  }
+  const retry = () => {
+    const game = stageRef.current.game()
+    unlock(); game.retry()
+    setHud({ score: game.score, lives: LIVES, left: game.bricks.length / game.total, ready: true })
+    phaseRef.current = 'playing'; setPhase('playing')
+  }
+  const toMenu = () => { stageRef.current.demo(); setResult(null); phaseRef.current = 'menu'; setPhase('menu') }
+  const launch = () => { if (phaseRef.current === 'playing' && stageRef.current.game().launch()) { play('launch'); setHud((old) => ({ ...old, ready: false })) } }
 
   useEffect(() => {
-    const area = gameAreaRef.current
-    if (!area) return
-
-    const handleTouch = (e) => {
-      if (e.target.closest('button, a') || !e.isPrimary) return
-      if (e.type === 'pointerdown') area.setPointerCapture(e.pointerId)
-      if (gameStateRef.current !== 'playing') return
-      e.preventDefault()
-      const rect = area.getBoundingClientRect()
-      const touchX = e.clientX
-      const x = (touchX - rect.left) / (rect.width / GAME_W) - pw() / 2
-      touchTargetXRef.current = Math.max(0, Math.min(GAME_W - pw(), x))
+    const held = keys.current
+    const steer = () => stageRef.current?.setInput({ direction: Number(held.has('ArrowRight')) - Number(held.has('ArrowLeft')), ...(held.size ? { target: null } : {}) })
+    const onDown = (event) => {
+      if (phaseRef.current !== 'playing') return
+      if (event.key.startsWith('Arrow') && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') { event.preventDefault(); held.add(event.key); steer() }
+      if ([' ', 'ArrowUp', 'Enter'].includes(event.key) && !event.repeat) { event.preventDefault(); if (stageRef.current.game().launch()) { play('launch'); setHud((old) => ({ ...old, ready: false })) } }
     }
-    const handleTouchEnd = () => { touchTargetXRef.current = null }
+    const onUp = (event) => { if (held.delete(event.key)) steer() }
+    const release = () => { held.clear(); pointer.current = null; stageRef.current?.setInput({ direction: 0, target: null }) }
+    window.addEventListener('keydown', onDown); window.addEventListener('keyup', onUp); window.addEventListener('blur', release)
+    return () => { window.removeEventListener('keydown', onDown); window.removeEventListener('keyup', onUp); window.removeEventListener('blur', release) }
+  }, [play, stageRef])
 
-    area.addEventListener('pointerdown', handleTouch, { passive: false })
-    area.addEventListener('pointermove', handleTouch, { passive: false })
-    area.addEventListener('pointerup', handleTouchEnd)
-    area.addEventListener('pointercancel', handleTouchEnd)
-    window.addEventListener('blur', handleTouchEnd)
-    area.addEventListener('lostpointercapture', handleTouchEnd)
-    return () => {
-      window.removeEventListener('blur', handleTouchEnd)
-      area.removeEventListener('lostpointercapture', handleTouchEnd)
-      area.removeEventListener('pointerdown', handleTouch)
-      area.removeEventListener('pointermove', handleTouch)
-      area.removeEventListener('pointerup', handleTouchEnd)
-      area.removeEventListener('pointercancel', handleTouchEnd)
-    }
-  }, [])
-
-  // game loop - all logic on refs, single render trigger
-  useEffect(() => {
-    if (gameState !== 'playing') return
-
-    const loop = gameClock.setInterval(() => {
-      if (gameStateRef.current !== 'playing') return
-
-      // paddle
-      const padW = pw()
-      let px = paddleXRef.current
-      if (keysRef.current['ArrowLeft']) px = Math.max(0, px - PADDLE_SPEED)
-      if (keysRef.current['ArrowRight']) px = Math.min(GAME_W - padW, px + PADDLE_SPEED)
-
-      // touch: move toward touch position
-      if (touchTargetXRef.current !== null) {
-        const diff = touchTargetXRef.current - px
-        if (Math.abs(diff) < PADDLE_SPEED * 2) {
-          px = touchTargetXRef.current
-        } else {
-          px = px + (diff > 0 ? PADDLE_SPEED * 2 : -PADDLE_SPEED * 2)
-        }
-      }
-
-      px = Math.max(0, Math.min(GAME_W - padW, px))
-      paddleXRef.current = px
-
-      const speedMult = slowRef.current ? 0.6 : 1
-      const balls = ballsRef.current
-      const bricks = bricksRef.current
-      let bricksChanged = false
-      const newItems = []
-      const newParticles = []
-
-      // update each ball
-      for (let bi = 0; bi < balls.length; bi++) {
-        const ball = balls[bi]
-        let { x, y, vx, vy, speed } = ball
-        x += vx * speedMult
-        y += vy * speedMult
-
-        // wall bounce
-        if (x - BALL_R <= 0) { x = BALL_R; vx = Math.abs(vx) }
-        if (x + BALL_R >= GAME_W) { x = GAME_W - BALL_R; vx = -Math.abs(vx) }
-        if (y - BALL_R <= 0) { y = BALL_R; vy = Math.abs(vy) }
-
-        // paddle bounce
-        if (
-          vy > 0 &&
-          y + BALL_R >= PADDLE_Y &&
-          y + BALL_R <= PADDLE_Y + PADDLE_H + 4 &&
-          x >= px - BALL_R &&
-          x <= px + padW + BALL_R
-        ) {
-          const hitPos = (x - px) / padW
-          const angle = -Math.PI / 2 + (hitPos - 0.5) * 1.2
-          vx = Math.cos(angle) * speed
-          vy = Math.sin(angle) * speed
-          y = PADDLE_Y - BALL_R
-        }
-
-        // brick collision
-        for (let i = 0; i < bricks.length; i++) {
-          const b = bricks[i]
-          if (!b.alive) continue
-
-          if (x + BALL_R > b.x && x - BALL_R < b.x + b.w &&
-              y + BALL_R > b.y && y - BALL_R < b.y + b.h) {
-            // bounce direction
-            const overlapL = (x + BALL_R) - b.x
-            const overlapR = (b.x + b.w) - (x - BALL_R)
-            const overlapT = (y + BALL_R) - b.y
-            const overlapB = (b.y + b.h) - (y - BALL_R)
-            const minOverlap = Math.min(overlapL, overlapR, overlapT, overlapB)
-
-            if (minOverlap === overlapT || minOverlap === overlapB) {
-              y = minOverlap === overlapT ? b.y - BALL_R : b.y + b.h + BALL_R
-              vy = -vy
-            } else {
-              x = minOverlap === overlapL ? b.x - BALL_R : b.x + b.w + BALL_R
-              vx = -vx
-            }
-
-            bricks[i] = { ...b, hp: b.hp - 1, alive: b.hp - 1 > 0 }
-            bricksChanged = true
-
-            if (b.hp - 1 <= 0) {
-              scoreRef.current += 10 * b.maxHp
-              const cx = b.x + b.w / 2
-              const cy = b.y + b.h / 2
-              const color = ROW_COLORS[b.row % ROW_COLORS.length]
-              for (let pi = 0; pi < 4; pi++) {
-                newParticles.push({
-                  id: gameClock.now() + Math.random() + pi,
-                  x: cx + (Math.random() - 0.5) * b.w,
-                  y: cy + (Math.random() - 0.5) * b.h,
-                  color,
-                  size: 3 + Math.random() * 4,
-                  born: gameClock.now(),
-                })
-              }
-              if (Math.random() < ITEM_DROP_CHANCE) {
-                const itemDef = ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)]
-                newItems.push({
-                  id: gameClock.now() + Math.random(),
-                  x: cx - ITEM_SIZE / 2,
-                  y: cy,
-                  type: itemDef.type,
-                  emoji: itemDef.emoji,
-                  duration: itemDef.duration || 0,
-                })
-              }
-            }
-            break // one brick per ball per tick
-          }
-        }
-
-        balls[bi] = { ...ball, x, y, vx, vy }
-      }
-
-      // remove fallen balls
-      const aliveBalls = balls.filter((b) => b.y - BALL_R < GAME_H)
-      if (aliveBalls.length === 0 && balls.length > 0) {
-        livesRef.current -= 1
-        if (livesRef.current <= 0) {
-          gameStateRef.current = 'gameover'
-          setGameState('gameover')
-          ballsRef.current = []
-          syncView()
-          return
-        }
-        ballsRef.current = [makeBall(stageRef.current)]
-      } else {
-        ballsRef.current = aliveBalls
-      }
-
-      if (bricksChanged) {
-        bricksRef.current = [...bricks]
-      }
-
-      // add new particles & items
-      if (newParticles.length > 0) {
-        particlesRef.current = [...particlesRef.current, ...newParticles]
-      }
-      if (newItems.length > 0) {
-        itemsRef.current = [...itemsRef.current, ...newItems]
-      }
-
-      // expire old particles
-      const now = gameClock.now()
-      particlesRef.current = particlesRef.current.filter((p) => now - p.born < 400)
-
-      // items fall & collect
-      itemsRef.current = itemsRef.current.filter((item) => {
-        item.y += ITEM_SPEED
-        if (item.y > GAME_H) return false
-
-        const padLeft = paddleXRef.current
-        if (
-          item.y + ITEM_SIZE >= PADDLE_Y &&
-          item.y <= PADDLE_Y + PADDLE_H &&
-          item.x + ITEM_SIZE >= padLeft &&
-          item.x <= padLeft + padW
-        ) {
-          if (item.type === 'wide') {
-            wideRef.current = true
-            if (wideTimerRef.current) gameClock.clearTimeout(wideTimerRef.current)
-            wideTimerRef.current = gameClock.setTimeout(() => { wideRef.current = false }, item.duration)
-          } else if (item.type === 'multi') {
-            const base = ballsRef.current[0]
-            if (base) {
-              ballsRef.current = [
-                ...ballsRef.current,
-                { ...base, id: nextBallId++, vx: -base.vx, vy: base.vy - 1 },
-                { ...base, id: nextBallId++, vx: base.vx * 0.5, vy: -Math.abs(base.vy) },
-              ]
-            }
-          } else if (item.type === 'life') {
-            livesRef.current = Math.min(livesRef.current + 1, 5)
-          } else if (item.type === 'slow') {
-            slowRef.current = true
-            if (slowTimerRef.current) gameClock.clearTimeout(slowTimerRef.current)
-            slowTimerRef.current = gameClock.setTimeout(() => { slowRef.current = false }, item.duration)
-          }
-          scoreRef.current += 5
-          return false
-        }
-        return true
-      })
-
-      // stage clear
-      if (bricksRef.current.length > 0 && bricksRef.current.every((b) => !b.alive)) {
-        const next = stageRef.current + 1
-        stageRef.current = next
-        gameStateRef.current = 'clear'
-        setGameState('clear')
-        gameClock.setTimeout(() => startStage(next), 1000)
-        syncView()
-        return
-      }
-
-      // single render trigger
-      syncView()
-    }, TICK)
-
-    return () => gameClock.clearInterval(loop)
-  }, [gameState, startStage, syncView])
-
-  // cleanup timers
-  useEffect(() => {
-    return () => {
-      if (wideTimerRef.current) gameClock.clearTimeout(wideTimerRef.current)
-      if (slowTimerRef.current) gameClock.clearTimeout(slowTimerRef.current)
-    }
-  }, [])
-
-  // Render the published snapshot.
-  const score = view.score
-  const stage = view.stage
-  const lives = view.lives
-  const paddleX = view.paddleX
-  const balls = view.balls
-  const bricks = view.bricks
-  const items = view.items
-  const particles = view.particles
-  const currentPaddleW = view.wide ? PADDLE_W * 1.5 : PADDLE_W
+  const follow = (event) => stageRef.current.setInput({ target: stageRef.current.toField(event.clientX, hostRef.current.getBoundingClientRect()) })
+  const dig = DIGS[stage], playing = ['playing', 'ending', 'empty'].includes(phase)
 
   return (
-    <div ref={containerRef} className="bb-container">
-      <Link to="/" className="bb-back">{localize("← 홈으로", "← Home")}</Link>
-
-      <div className="bb-game-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
-        <div
-          ref={gameAreaRef}
-          className="bb-game-area"
-          style={{ width: GAME_W, height: GAME_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}
-        >
-          {/* HUD */}
-          <div className="bb-hud">
-            <span className="bb-hud-score">{localize("점수:", "Score:")} {score}</span>
-            <span className="bb-hud-stage">STAGE {stage}</span>
-            <span className="bb-hud-lives">
-              {Array.from({ length: lives }, () => '❤️').join('')}
-            </span>
-          </div>
-
-          {/* bricks */}
-          {bricks.map((b) =>
-            b.alive ? (
-              <div
-                key={b.id}
-                className={`bb-brick${b.hp < b.maxHp ? ' bb-brick-crack' : ''}`}
-                style={{
-                  left: b.x,
-                  top: b.y,
-                  width: b.w,
-                  height: b.h,
-                  background: ROW_GRADIENTS[b.row % ROW_GRADIENTS.length],
-                }}
-              >
-                {b.maxHp > 1 ? b.hp : ''}
-              </div>
-            ) : null
-          )}
-
-          {/* balls */}
-          {balls.map((ball) => (
-            <div
-              key={ball.id}
-              className="bb-ball"
-              style={{
-                transform: `translate3d(${ball.x - BALL_R}px, ${ball.y - BALL_R}px, 0)`,
-                width: BALL_R * 2,
-                height: BALL_R * 2,
-              }}
-            />
-          ))}
-
-          {/* paddle */}
-          <div
-            className={`bb-paddle${view.wide ? ' bb-paddle-wide' : ''}`}
-            style={{
-              transform: `translate3d(${paddleX}px, ${PADDLE_Y}px, 0)`,
-              width: currentPaddleW,
-              height: PADDLE_H,
-            }}
-          />
-
-          {/* items */}
-          {items.map((item) => (
-            <div
-              key={item.id}
-              className="bb-item"
-              style={{ left: item.x, top: item.y, width: ITEM_SIZE, height: ITEM_SIZE }}
-            >
-              {item.emoji}
-            </div>
-          ))}
-
-          {/* particles */}
-          {particles.map((p) => (
-            <div
-              key={p.id}
-              className="bb-particle"
-              style={{ left: p.x, top: p.y, width: p.size, height: p.size, background: p.color }}
-            />
-          ))}
-
-          {/* stage banner */}
-          {stageBanner && (
-            <div className="bb-stage-banner">
-              <span>STAGE {stage}</span>
-            </div>
-          )}
-
-          {/* menu */}
-          {gameState === 'menu' && (
-            <div className="bb-overlay">
-              <div className="bb-menu">
-                <div className="bb-menu-icon">🧱</div>
-                <h2>{localize("벽돌깨기", "Brick Breaker")}</h2>
-                <p>{localize("공을 튕겨서 벽돌을 모두 부수세요!", "Bounce the ball to break every brick!")}</p>
-                <p className="bb-menu-controls">{localize("← → 패들 이동", "← → Move paddle")}</p>
-                <button onClick={startGame}>{localize("게임 시작", "Play")}</button>
-                <p className="bb-menu-hint">{localize("아이템: 📏확장 ⚡멀티볼 ❤️생명 🐢슬로우", "Items: 📏Wide ⚡Multiball ❤️Life 🐢Slow")}</p>
-              </div>
-            </div>
-          )}
-
-          {/* clear */}
-          {gameState === 'clear' && (
-            <div className="bb-overlay">
-              <div className="bb-clear">
-                <h2>🎉 STAGE {stage - 1} {localize("클리어!", "clear!")}</h2>
-                <p>{localize("점수:", "Score:")} {score}</p>
-              </div>
-            </div>
-          )}
-
-          {/* gameover */}
-          {gameState === 'gameover' && (
-            <div className="bb-overlay">
-              <div className="bb-gameover">
-                <h2>{localize("게임 오버", "Game over")}</h2>
-                <p>{localize("최종 점수:", "Final score:")} {score}</p>
-                <p>{localize("도달 스테이지:", "Stage reached:")} {stage}</p>
-                <div className="overlay-btns">
-                  <button onClick={startGame}>{localize("다시 시작", "Restart")}</button>
-                  <Link to="/" className="overlay-btn-home">{localize("홈으로", "Home")}</Link>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
+    <div ref={containerRef} className="bb-container" data-phase={phase}>
+      <div
+        ref={hostRef} className="bb-game-area"
+        onPointerDown={(event) => { if (event.button !== 0 || phaseRef.current !== 'playing' || pointer.current !== null) return; unlock(); pointer.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); follow(event) }}
+        onPointerMove={(event) => { if (phaseRef.current === 'playing' && (event.pointerId === pointer.current || (event.pointerType === 'mouse' && pointer.current === null && !keys.current.size))) follow(event) }}
+        onPointerUp={(event) => { if (event.pointerId !== pointer.current) return; pointer.current = null; launch() }}
+        onPointerCancel={(event) => { if (event.pointerId === pointer.current) pointer.current = null }}
+      >
+        <canvas ref={canvasRef} aria-hidden="true" />
       </div>
 
-      <div className="bb-instructions">{localize("← → 방향키 · 마우스 이동 · 화면 드래그로 패들 이동", "← → Move the paddle with arrow keys, mouse or touch")}</div>
+      {playing && (
+        <div className="bb-hud">
+          <div className="bb-tag">
+            <span>{localize(`${stage + 1}번 발굴지`, `Dig site ${stage + 1}`)}</span>
+            <strong>{hud.score.toLocaleString()}</strong>
+          </div>
+          <div className="bb-progress" role="progressbar" aria-label={localize('발굴 진행', 'Dig progress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((1 - hud.left) * 100)}><i style={{ transform: `scaleX(${1 - hud.left})` }} /></div>
+          <div className="bb-side">
+            <div className="bb-balls" role="img" aria-label={localize(`남은 공 ${hud.lives}개`, `${hud.lives} balls left`)}>{[0, 1, 2].map((i) => <i key={i} className={i < hud.lives ? '' : 'is-gone'} />)}</div>
+            <SoundButton className="bb-button bb-sound" muted={save.muted} onToggle={toggleSound} />
+          </div>
+          {phase === 'playing' && hud.ready && <p className="bb-guide">{localize('판자를 움직이고, 손을 떼면 공이 튀어 올라요', 'Move the plank, let go to launch the ball')}</p>}
+        </div>
+      )}
+
+      {phase === 'menu' && (
+        <div className="bb-overlay">
+          <section className="bb-panel bb-notebook" aria-labelledby="bb-title">
+            <h1 id="bb-title">{localize('벽돌깨기', 'Brick Breaker')}</h1>
+            <p>{localize('땅속 두더지 발굴단이 되어 지층을 깨 보세요. 벽 뒤에는 아주 오래된 화석이 잠들어 있어요.', 'Join the mole dig team and break through the rock. An ancient fossil is asleep behind every wall.')}</p>
+            <div className="bb-actions">
+              <button className="bb-button is-primary" onClick={() => start(reached)}>{localize('게임 시작', 'Start game')}</button>
+              <SoundButton className="bb-button bb-sound" muted={save.muted} onToggle={toggleSound} />
+            </div>
+            <h2>{localize('발굴 수첩', 'Field notebook')} <span>{save.found.filter(Boolean).length} / {DIGS.length}</span></h2>
+            <ul>
+              {DIGS.map((item, i) => (
+                <li key={item.fossil}>
+                  <button disabled={i > reached} onClick={() => start(i)} aria-label={save.found[i] ? localize(`${i + 1}번 ${item.name}, 최고 ${save.found[i]}점`, `Site ${i + 1}, ${item.name}, best ${save.found[i]}`) : localize(`${i + 1}번 발굴지${i > reached ? ', 잠김' : ''}`, `Site ${i + 1}${i > reached ? ', locked' : ''}`)}>
+                    {save.found[i] ? <Fossil id={item.fossil} width={92} /> : <b aria-hidden="true">{i + 1}</b>}
+                    <small>{save.found[i] ? item.name : i > reached ? localize('잠김', 'Locked') : localize('파 볼까?', 'Dig here')}</small>
+                    {save.clean[i] && <em aria-hidden="true" title={localize('한 번에 발굴', 'Cleared in one go')} />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      )}
+
+      {phase === 'result' && result && (
+        <Panel label={localize('발굴 완료', 'Fossil found')} className="bb-specimen">
+          <div className="bb-plate"><Fossil id={dig.fossil} width={260} /></div>
+          <h2>{dig.name}</h2>
+          <p>{dig.fact}</p>
+          <p className="bb-score-line"><strong>{localize(`${result.score.toLocaleString()}점`, `${result.score.toLocaleString()} pts`)}</strong><span>{result.isNew ? localize('새로 찾은 화석!', 'New fossil!') : result.isRecord ? localize('최고 기록!', 'New best!') : localize(`최고 ${save.found[stage].toLocaleString()}점`, `Best ${save.found[stage].toLocaleString()}`)}{result.clean && localize(' 공 세 개로 한 번에 파냈어요.', ' Cleared in one go.')}</span></p>
+          <div className="bb-actions">
+            {stage + 1 < DIGS.length ? <button className="bb-button is-primary" onClick={() => start(stage + 1)}>{localize('다음 발굴지', 'Next site')}</button> : <button className="bb-button is-primary" onClick={() => start(stage)}>{localize('다시 파기', 'Dig again')}</button>}
+            <button className="bb-button" onClick={toMenu}>{localize('발굴 수첩', 'Notebook')}</button>
+          </div>
+        </Panel>
+      )}
+      {phase === 'empty' && (
+        <Panel label={localize('공을 다 썼어요', 'Out of balls')} className="bb-empty">
+          <h2>{localize('공을 다 썼어요', 'Out of balls')}</h2>
+          <p>{localize(`벽이 ${Math.max(1, Math.round(hud.left * 100))}% 남았어요. 파낸 곳은 그대로 있으니 이어서 파 봐요.`, `${Math.max(1, Math.round(hud.left * 100))}% of the wall is left. Keep going from here!`)}</p>
+          <div className="bb-actions">
+            <button className="bb-button is-primary" onClick={retry}>{localize('이어서 파기', 'Keep digging')}</button>
+            <button className="bb-button" onClick={toMenu}>{localize('발굴 수첩', 'Notebook')}</button>
+            <Link className="bb-button" to="/">{localize('그만하기', 'Quit')}</Link>
+          </div>
+        </Panel>
+      )}
     </div>
   )
 }
-
-export default BrickBreaker

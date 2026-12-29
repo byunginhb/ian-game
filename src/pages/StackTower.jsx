@@ -1,355 +1,149 @@
-import { localize } from '../lib/locale.js'
-import { gameClock } from '../lib/gameClock'
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useGameScale } from '../hooks/useGameScale'
+import SoundButton from '../components/SoundButton'
+import { count, readOldBest, useArcade } from '../hooks/useArcade'
 import { useTouchLock } from '../hooks/useTouchLock'
+import { gameClock } from '../lib/gameClock'
+import { localize } from '../lib/locale.js'
+import { createStackAudio } from '../lib/stackAudio'
+import { createStackStage } from '../lib/stackStage'
+import { SHOPS } from '../lib/stackTower'
 import './StackTower.css'
 
-const GAME_W = 400
-const GAME_H = 600
-const TICK = 16
-
-const BLOCK_H = 24
-const BASE_W = 200
-const BASE_Y = GAME_H - BLOCK_H
-const SPEED_BASE = 2.5
-const SPEED_ACCEL = 0.12
-const SPEED_MAX = 10
-const PERFECT_THRESHOLD = 4
-const PERFECT_BONUS_GROW = 6
-
-function hslColor(index) {
-  const hue = (index * 28 + 200) % 360
-  return `hsl(${hue}, 70%, 55%)`
+const parse = (raw) => ({ best: Math.max(count(raw.best), readOldBest('stack-best')) })
+/** 이 높이에 닿으면 하늘이 달라진다. */
+const SIGHTS = {
+  10: localize('10층! 구름에 닿았어요', 'Floor 10! You reached the clouds'),
+  20: localize('20층! 비행기가 지나가요', 'Floor 20! A plane flies by'),
+  30: localize('30층! 노을이 져요', 'Floor 30! The sun is setting'),
+  45: localize('45층! 별이 보여요', 'Floor 45! Stars are out'),
+  60: localize('60층! 우주예요', 'Floor 60! You are in space'),
 }
 
-function hslColorDark(index) {
-  const hue = (index * 28 + 200) % 360
-  return `hsl(${hue}, 70%, 42%)`
-}
-
-function StackTower() {
-  const scale = useGameScale(GAME_W, GAME_H)
-  const containerRef = useRef(null)
-  useTouchLock(containerRef)
-
-  const [gameState, setGameState] = useState('menu')
-  const [view, setView] = useState(() => ({ stack: [], moving: null, score: 0, best: 0, combo: 0, cutPieces: [], perfectFlash: false, camY: 0 }))
-
-  const stackRef = useRef([])
-  const movingRef = useRef(null)
-  const dirRef = useRef(1)
-  const scoreRef = useRef(0)
-  const bestRef = useRef(0)
-  const comboRef = useRef(0)
-  const cutPiecesRef = useRef([])
-  const perfectFlashRef = useRef(false)
-  const gameStateRef = useRef('menu')
-  const cameraYRef = useRef(0)
-
-  const syncView = useCallback(() => {
-    setView(structuredClone({
-      stack: stackRef.current,
-      moving: movingRef.current,
-      score: scoreRef.current,
-      best: bestRef.current,
-      combo: comboRef.current,
-      cutPieces: cutPiecesRef.current,
-      perfectFlash: perfectFlashRef.current,
-      camY: cameraYRef.current,
-    }))
-  }, [])
-
-  useEffect(() => {
-    try { bestRef.current = Number(localStorage.getItem('stack-best')) || 0 } catch { /* noop */ }
-    syncView()
-  }, [syncView])
-
-  const getSpeed = useCallback((level) => {
-    return Math.min(SPEED_MAX, SPEED_BASE + level * SPEED_ACCEL)
-  }, [])
-
-  const spawnMoving = useCallback((level, width) => {
-    const speed = getSpeed(level)
-    const y = BASE_Y - (level + 1) * BLOCK_H
-    movingRef.current = {
-      x: -width,
-      y,
-      w: width,
-      level: level + 1,
-      speed,
-    }
-    dirRef.current = 1
-  }, [getSpeed])
-
-  const startGame = useCallback(() => {
-    gameClock.clearTimeouts()
-    const base = { x: (GAME_W - BASE_W) / 2, y: BASE_Y, w: BASE_W, level: 0 }
-    stackRef.current = [base]
-    movingRef.current = null
-    scoreRef.current = 0
-    comboRef.current = 0
-    cutPiecesRef.current = []
-    perfectFlashRef.current = false
-    cameraYRef.current = 0
-    gameStateRef.current = 'playing'
-    setGameState('playing')
-    spawnMoving(0, BASE_W)
-    syncView()
-  }, [spawnMoving, syncView])
-
-  const placeBlock = useCallback(() => {
-    if (gameStateRef.current !== 'playing' || !movingRef.current) return
-
-    const moving = movingRef.current
-    const stack = stackRef.current
-    const top = stack[stack.length - 1]
-
-    // calculate overlap
-    const overlapLeft = Math.max(moving.x, top.x)
-    const overlapRight = Math.min(moving.x + moving.w, top.x + top.w)
-    const overlapW = overlapRight - overlapLeft
-
-    if (overlapW <= 0) {
-      // miss - game over
-      cutPiecesRef.current.push({
-        id: gameClock.now(),
-        x: moving.x,
-        y: moving.y,
-        w: moving.w,
-        level: moving.level,
-        born: gameClock.now(),
-      })
-      movingRef.current = null
-      if (scoreRef.current > bestRef.current) {
-        bestRef.current = scoreRef.current
-        try { localStorage.setItem('stack-best', String(scoreRef.current)) } catch { /* noop */ }
-      }
-      gameStateRef.current = 'gameover'
-      setGameState('gameover')
-      syncView()
-      return
-    }
-
-    // check perfect
-    const isPerfect = Math.abs(overlapW - top.w) < PERFECT_THRESHOLD
-    let placedW = overlapW
-    let placedX = overlapLeft
-
-    if (isPerfect) {
-      // snap to perfect
-      placedW = top.w + PERFECT_BONUS_GROW
-      placedX = top.x - PERFECT_BONUS_GROW / 2
-      // clamp to game bounds
-      if (placedX < 0) placedX = 0
-      if (placedX + placedW > GAME_W) placedW = GAME_W - placedX
-      comboRef.current++
-      perfectFlashRef.current = true
-      gameClock.setTimeout(() => { perfectFlashRef.current = false }, 800)
-    } else {
-      comboRef.current = 0
-
-      // cut piece
-      const cutLeft = moving.x < top.x
-      const cutX = cutLeft ? moving.x : overlapRight
-      const cutW = moving.w - overlapW
-      if (cutW > 1) {
-        cutPiecesRef.current.push({
-          id: gameClock.now(),
-          x: cutX,
-          y: moving.y,
-          w: cutW,
-          level: moving.level,
-          born: gameClock.now(),
-        })
-      }
-    }
-
-    // place
-    const placed = {
-      x: placedX,
-      y: moving.y,
-      w: placedW,
-      level: moving.level,
-    }
-    stackRef.current = [...stack, placed]
-    scoreRef.current = placed.level
-
-    // spawn next
-    spawnMoving(placed.level, placedW)
-    syncView()
-  }, [spawnMoving, syncView])
-
-  // input
-  useEffect(() => {
-    const onKey = (e) => {
-      if (!e.repeat && (e.key === ' ' || e.key === 'ArrowDown')) {
-        e.preventDefault()
-        placeBlock()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [placeBlock])
-
-  // game loop
-  useEffect(() => {
-    if (gameState !== 'playing') return
-
-    const loop = gameClock.setInterval(() => {
-      if (gameStateRef.current !== 'playing') return
-
-      const m = movingRef.current
-      if (!m) return
-
-      // move block
-      m.x += m.speed * dirRef.current
-      if (m.x + m.w >= GAME_W) {
-        m.x = GAME_W - m.w
-        dirRef.current = -1
-      }
-      if (m.x <= 0) {
-        m.x = 0
-        dirRef.current = 1
-      }
-
-      // camera follows stack height
-      const targetCameraY = Math.max(0, (stackRef.current.length - 10) * BLOCK_H)
-      cameraYRef.current += (targetCameraY - cameraYRef.current) * 0.08
-
-      // expire cut pieces
-      const now = gameClock.now()
-      cutPiecesRef.current = cutPiecesRef.current.filter((c) => now - c.born < 600)
-
-      syncView()
-    }, TICK)
-
-    return () => gameClock.clearInterval(loop)
-  }, [gameState, syncView])
-
-  // render
-  const stack = view.stack
-  const moving = view.moving
-  const score = view.score
-  const best = view.best
-  const combo = view.combo
-  const cutPieces = view.cutPieces
-  const perfectFlash = view.perfectFlash
-  const camY = view.camY
-
+function Directory({ result, onRestart }) {
+  const ref = useRef(null)
+  useEffect(() => { ref.current.focus({ preventScroll: true }) }, [])
+  const rows = result.floors.map((shop, i) => ({ floor: i + 1, shop: SHOPS[shop] })).reverse().slice(0, 6)
   return (
-    <div ref={containerRef} className="st-container">
-      <Link to="/" className="st-back">{localize('← 홈으로', '← Home')}</Link>
-
-      <div className="st-game-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
-        <div
-          className="st-game-area"
-          onPointerDown={(event) => {
-            if (event.target.closest('button, a') || !event.isPrimary || event.button !== 0) return
-            event.preventDefault()
-            placeBlock()
-          }}
-          style={{ width: GAME_W, height: GAME_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}
-        >
-          {/* HUD */}
-          <div className="st-hud">
-            <div>
-              <div className="st-hud-score">{score}</div>
-              {best > 0 && <div className="st-hud-best">BEST {best}</div>}
-            </div>
-            {combo >= 2 && gameState === 'playing' && (
-              <div className="st-hud-combo" key={combo}>
-                COMBO x{combo}
-              </div>
-            )}
-          </div>
-
-          {/* stacked blocks */}
-          {stack.filter((block) => block.y + camY < GAME_H).map((block) => (
-            <div
-              key={block.level}
-              className="st-block"
-              style={{
-                transform: `translate3d(${block.x}px, ${block.y + camY}px, 0)`,
-                width: block.w,
-                height: BLOCK_H,
-                background: `linear-gradient(to bottom, ${hslColor(block.level)}, ${hslColorDark(block.level)})`,
-                borderBottom: `2px solid ${hslColorDark(block.level)}`,
-              }}
-            />
-          ))}
-
-          {/* moving block */}
-          {moving && (
-            <div
-              className="st-block"
-              style={{
-                transform: `translate3d(${moving.x}px, ${moving.y + camY}px, 0)`,
-                width: moving.w,
-                height: BLOCK_H,
-                background: `linear-gradient(to bottom, ${hslColor(moving.level)}, ${hslColorDark(moving.level)})`,
-                borderBottom: `2px solid ${hslColorDark(moving.level)}`,
-              }}
-            />
-          )}
-
-          {/* cut pieces */}
-          {cutPieces.map((c) => (
-            <div
-              key={c.id}
-              className="st-cut"
-              style={{
-                left: c.x,
-                top: c.y + camY,
-                width: c.w,
-                height: BLOCK_H,
-                background: `linear-gradient(to bottom, ${hslColor(c.level)}, ${hslColorDark(c.level)})`,
-              }}
-            />
-          ))}
-
-          {/* perfect flash */}
-          {perfectFlash && (
-            <div className="st-perfect">
-              <span>PERFECT!</span>
-            </div>
-          )}
-
-          {/* menu */}
-          {gameState === 'menu' && (
-            <div className="st-overlay">
-              <div className="st-menu">
-                <div className="st-menu-icon">🏗️</div>
-                <h2>{localize('스택 타워', 'Stack Tower')}</h2>
-                <p>{localize('블록을 정확히 쌓아 올리세요!', 'Line up the blocks!')}</p>
-                <p className="st-menu-controls">{localize('Space / 클릭 / 터치로 블록 배치', 'Space / Click / Tap to drop')}</p>
-                <button onClick={startGame}>{localize('게임 시작', 'Start')}</button>
-                <p className="st-menu-hint">{localize('정확히 맞추면 PERFECT → 블록이 커집니다!', 'Perfect drops make your block bigger!')}</p>
-              </div>
-            </div>
-          )}
-
-          {/* gameover */}
-          {gameState === 'gameover' && (
-            <div className="st-overlay">
-              <div className="st-gameover">
-                <h2>{localize('게임 오버', 'Game over')}</h2>
-                <p>{localize('높이:', 'Height:')} {score}{localize('층', ' floors')}</p>
-                {best > 0 && <p>{localize('최고 기록:', 'Best:')} {best}{localize('층', ' floors')}</p>}
-                <div className="overlay-btns">
-                  <button onClick={startGame}>{localize('다시 시작', 'Restart')}</button>
-                  <Link to="/" className="overlay-btn-home">{localize('홈으로', 'Home')}</Link>
-                </div>
-              </div>
-            </div>
-          )}
+    <div className="st-overlay is-result">
+      <section ref={ref} tabIndex={-1} className="st-gameover" role="dialog" aria-labelledby="st-directory">
+        <h2 id="st-directory">{localize('층별 안내', 'Directory')}</h2>
+        <p className="st-total"><strong>{result.height}</strong>{localize('층', result.height === 1 ? ' floor' : ' floors')}{result.isRecord && <em>{localize('최고 기록!', 'New best!')}</em>}</p>
+        {rows.length > 0 && (
+          <ol>
+            {rows.map(({ floor, shop }) => <li key={floor}><b style={{ background: shop.sign, color: shop.ink }}>{floor}F</b>{shop.name}</li>)}
+            {result.floors.length > 6 && <li className="is-more"><b>⋮</b>{localize(`아래로 ${result.floors.length - 6}층 더`, `${result.floors.length - 6} more floors below`)}</li>}
+          </ol>
+        )}
+        <p className="st-stats">{localize(`딱 맞춘 층 ${result.perfects}개, 최고 ${result.bestStreak}연속`, `${result.perfects} perfect floors, best streak ${result.bestStreak}`)}{!result.isRecord && localize(` · 최고 기록 ${result.best}층`, ` · Best ${result.best}`)}</p>
+        <div className="st-actions">
+          <button className="st-button is-primary" onClick={onRestart}>{localize('다시 짓기', 'Build again')}</button>
+          <Link className="st-button" to="/">{localize('그만하기', 'Quit')}</Link>
         </div>
-      </div>
-
-      <div className="st-instructions">{localize('Space · 마우스 클릭 · 화면 터치로 블록을 쌓으세요', 'Space · Click or tap to stack blocks')}</div>
+      </section>
     </div>
   )
 }
 
-export default StackTower
+export default function StackTower() {
+  const [phase, setPhase] = useState('menu')
+  const [hud, setHud] = useState({ height: 0, streak: 0 })
+  const [notice, setNotice] = useState(null)
+  const [result, setResult] = useState(null)
+  const phaseRef = useRef('menu')
+  const record = useRef(false)
+  const containerRef = useRef(null)
+  useTouchLock(containerRef)
+
+  const { hostRef, canvasRef, stageRef, save, saveRef, keep, play, unlock, toggleSound } = useArcade({
+    saveKey: 'ian-stack-v2', parse, createStage: createStackStage, createAudio: createStackAudio,
+    onEvent(event) {
+      if (event.type === 'land') {
+        play('land', event)
+        if (event.perfect && event.streak % 3 === 0) play('grow')
+        if (SIGHTS[event.height]) {
+          play('milestone')
+          setNotice({ text: SIGHTS[event.height], id: event.height })
+          gameClock.setTimeout(() => setNotice(null), 2400)
+        }
+      }
+      if (event.type === 'ended') {
+        setResult({ ...event, isRecord: record.current, best: saveRef.current.best })
+        phaseRef.current = 'result'; setPhase('result')
+      }
+    },
+  })
+
+  const start = useCallback(() => {
+    gameClock.clearTimeouts()
+    unlock()
+    stageRef.current.start()
+    setHud({ height: 0, streak: 0 }); setNotice(null); setResult(null)
+    phaseRef.current = 'playing'; setPhase('playing')
+  }, [stageRef, unlock])
+
+  const place = useCallback(() => {
+    if (phaseRef.current !== 'playing' || gameClock.isPaused()) return
+    unlock()
+    const placed = stageRef.current.drop()
+    if (!placed) return
+    const game = stageRef.current.game()
+    setHud({ height: game.height, streak: game.streak })
+    play(placed.type === 'miss' ? 'miss' : 'release')
+    if (placed.type === 'miss') {
+      // 무너지는 연출 도중에 나가도 기록은 남도록 바로 저장한다.
+      record.current = game.height > saveRef.current.best
+      keep({ best: Math.max(saveRef.current.best, game.height) })
+      phaseRef.current = 'ending'; setPhase('ending'); navigator.vibrate?.(120)
+    } else if (placed.type === 'perfect') navigator.vibrate?.(18)
+  }, [keep, play, saveRef, stageRef, unlock])
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (phaseRef.current !== 'playing' || event.repeat || ![' ', 'ArrowDown', 'Enter'].includes(event.key)) return
+      event.preventDefault()
+      place()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [place])
+
+  return (
+    <div ref={containerRef} className="st-container" data-phase={phase}>
+      <div ref={hostRef} className="st-game-area" onPointerDown={(event) => { if (event.isPrimary && event.button === 0) place() }}>
+        <canvas ref={canvasRef} className="st-canvas" aria-hidden="true" />
+      </div>
+
+      {(phase === 'playing' || phase === 'ending') && (
+        <>
+          <div className="st-hud">
+            <p><strong className="st-hud-score">{hud.height}</strong>{localize('층', 'F')}</p>
+            {save.best > 0 && <small>{localize('최고', 'Best')} {Math.max(save.best, hud.height)}</small>}
+          </div>
+          <SoundButton className="st-button st-sound" muted={save.muted} onToggle={toggleSound} />
+          <div className="st-streak" role="img" aria-label={localize(`딱 맞추기 ${hud.streak % 3}번, 3번이면 넓어져요`, `${hud.streak % 3} of 3 perfect drops`)}>
+            {[0, 1, 2].map((i) => <i key={i} className={i < hud.streak % 3 ? 'is-lit' : ''} />)}
+            <span>{localize('세 번 딱 맞추면 넓어져요', '3 perfects in a row: wider')}</span>
+          </div>
+          {phase === 'playing' && hud.height === 0 && <p className="st-guide">{localize('건물 바로 위에 왔을 때 톡 눌러 내려놓아요', 'Tap when the floor is right above the building')}</p>}
+          {notice && <p key={notice.id} className="st-notice" role="status">{notice.text}</p>}
+        </>
+      )}
+
+      {phase === 'menu' && (
+        <div className="st-overlay">
+          <section className="st-board" aria-labelledby="st-title">
+            <h1 id="st-title">{localize('스택 타워', 'Stack Tower')}</h1>
+            <p>{localize('분식집 위에 태권도장, 그 위에 수영장! 크레인으로 가게를 쌓아 우주까지 올라가요. 어긋난 만큼 잘려 나가니 조심하세요.', 'A pool on top of a taekwondo gym on top of a snack bar! Stack shops with the crane all the way to space. Whatever hangs over gets cut off.')}</p>
+            <div className="st-actions">
+              <button className="st-button is-primary" onClick={start}>{localize('게임 시작', 'Start game')}</button>
+              <SoundButton className="st-button st-sound-menu" muted={save.muted} onToggle={toggleSound} />
+            </div>
+            <p className="st-note">{save.best > 0 ? localize(`최고 기록 ${save.best}층`, `Best: ${save.best} floors`) : localize('화면을 누르거나 스페이스로 내려놓기', 'Tap the screen or press Space to drop')}</p>
+          </section>
+        </div>
+      )}
+      {phase === 'result' && result && <Directory result={result} onRestart={start} />}
+    </div>
+  )
+}
