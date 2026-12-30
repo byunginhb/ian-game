@@ -28,21 +28,13 @@
 .game-content .swim-topbar { grid-template-columns: 1fr auto; }
 .game-content .swim-title-lockup { justify-self: center; }
 .game-content > .ft-menu { padding-block: 30px; }
-.game-content :is(.wp-level-grid, .ms2-level-grid, .ca-level-grid) { gap: 8px; }
-.game-content :is(.wp-level-btn, .ms2-level-btn, .ca-level-btn) { min-width: 44px; min-height: 44px; }
-.game-content :is(.wp-menu, .ms2-menu, .ca-menu) { max-height: 100%; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding-bottom: 20px; }
-.game-content :is(.bb-menu, .st-menu, .tt-menu) { border-color: #7eb4fa66; box-shadow: 0 16px 48px #0005, inset 0 1px #ffffff15; }
-.game-content :is(.bb-menu, .st-menu, .tt-menu) p { word-break: keep-all; text-wrap: balance; }
-.game-content :is(.bb-game-wrapper, .st-game-wrapper, .tt-game-wrapper) { box-shadow: 0 12px 40px #030b1633; border-radius: 14px; }
-.game-content .tt-menu { padding: 22px 18px; max-width: calc(100% - 20px); }
+.game-content .ms2-level-grid { gap: 8px; }
+.game-content .ms2-level-btn { min-width: 44px; min-height: 44px; }
+.game-content .ms2-menu { max-height: 100%; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding-bottom: 20px; }
 .game-content .tt-touch-btn { min-width: 48px; min-height: 48px; font-size: 24px; }
-.game-content :is(.bb-ball, .bb-paddle, .st-block) { will-change: transform; }
-@media (max-width: 480px) { .game-content .swim-title-lockup { justify-self: start; }.game-content .tt-instructions { font-size: 12px; } }
+@media (max-width: 480px) { .game-content .swim-title-lockup { justify-self: start; }}
 @media (prefers-reduced-motion: reduce) { .game-card { animation: none; }.home-doodle { animation: none; } }
-.game-content :is(.bb-ball, .bb-paddle, .st-block) { top: 0; left: 0; }
-.game-content :is(.wp-level-btns, .ms2-level-btns, .ca-level-btns) { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 100%; gap: 8px; }
-.game-content :is(.wp-level-btn, .ms2-level-btn, .ca-level-btn) { width: 100%; min-width: 0; height: max(44px, calc(44px / var(--game-scale, 1))); }
+.game-content .ms2-level-btn { width: 100%; min-width: 0; height: max(44px, calc(44px / var(--game-scale, 1))); }
 .game-content { outline: none; }
-.t48-overlay .overlay-btn-home { color: #61564d !important; background: #e5ddd2 !important; border-color: #a6937c !important; }
-.game-content :is(.wp-menu, .ms2-menu, .ca-menu) { justify-content: safe center; }
-.game-content :is(.wp-menu, .ms2-menu, .ca-menu) > * { flex-shrink: 0; }
+.game-content .ms2-menu { justify-content: safe center; }
+.game-content .ms2-menu > * { flex-shrink: 0; }

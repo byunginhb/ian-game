@@ -1,264 +1,85 @@
+@import url('https://fonts.googleapis.com/css2?family=Diphylleia&display=swap');
+
+/* 성당의 색유리 창. 돌, 납, 유리는 캔버스가 그리고 글씨는 돌에 새긴 것처럼 얹는다. */
+.game-session:has(.tt-container) { background: #0b0912; }
+.game-session:has(.tt-container) .session-toolbar { background: #15121c; }
+.game-session:has(.tt-container) .game-content { padding: 0; }
 .tt-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 12px;
+  --tt-lead: #131217; --tt-pale: #f3ead9; --tt-stone: #cfc5bd; --tt-amber: #f2b632;
+  position: relative; width: 100%; height: calc(100dvh - 57px); min-height: 300px; overflow: hidden; background: #0b0912; color: var(--tt-pale);
+  font-family: 'Diphylleia', 'AppleMyungjo', 'Batang', serif; font-size: 16px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.tt-container :is(h1, h2, p, dl, dd) { margin: 0; padding: 0; }
+.tt-container :focus-visible { outline: 3px solid var(--tt-pale); outline-offset: 2px; }
+.tt-game-area { position: absolute; inset: 0; touch-action: none; }
+.tt-canvas { display: block; width: 100%; height: 100%; }
+
+.tt-button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 4px 26px; border: 3px solid var(--tt-lead); border-radius: 0; background: #6d6870; color: #fff; font: inherit; font-size: 21px; text-decoration: none; white-space: nowrap; cursor: pointer; box-shadow: 0 0 0 1px #8f8a92; }
+.tt-button.is-primary { background: radial-gradient(circle at 50% 40%, #ffdf86, #f2ae22 62%, #c67c0c); color: #2b1602; }
+.tt-button:hover { filter: brightness(1.12); }
+.tt-button:active { filter: brightness(0.86); }
+
+.tt-sound { position: absolute; z-index: 5; top: 8px; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--tt-stone); cursor: pointer; }
+.tt-sound:hover { color: #fff; }
+
+/* 보관 창 자체가 버튼이다. */
+.tt-hold { position: absolute; z-index: 2; left: calc(var(--hold-x) - 4px); top: calc(var(--hold-y) - 4px); width: calc(var(--hold-w) + 8px); height: calc(var(--hold-h) + 8px); border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+.tt-hold:active { background: #fff3; }
+.tt-label { position: absolute; z-index: 2; text-align: center; font-size: 17px; line-height: 1; color: var(--tt-stone); text-shadow: 0 1px 0 #000; pointer-events: none; }
+.tt-label.is-hold { left: var(--hold-x); width: var(--hold-w); top: calc(var(--hold-y) + var(--hold-h) + 10px); }
+.tt-label.is-next { left: var(--next-x); width: var(--next-w); top: calc(var(--next-y) + var(--next-h) + 10px); }
+.tt-side { position: absolute; z-index: 2; left: calc(var(--hold-x) - 6px); width: calc(var(--hold-w) + 12px); top: calc(var(--hold-y) + var(--hold-h) + 52px); display: grid; gap: 16px; text-align: center; pointer-events: none; text-shadow: 0 1px 0 #000; }
+.tt-side dt { font-size: 15px; line-height: 1.2; color: var(--tt-stone); }
+.tt-side-value { font-size: 20px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.tt-side-value.is-long { font-size: 16px; }
+
+.tt-notice { position: absolute; z-index: 3; left: var(--board-x); width: var(--board-w); top: calc(var(--board-y) + var(--cell) * 4); text-align: center; font-size: clamp(24px, calc(var(--cell) * 1.35), 40px); line-height: 1.2; word-break: keep-all; pointer-events: none; text-shadow: 0 0 3px #1b0d25, 0 2px 0 #1b0d25, 0 0 22px #1b0d25; animation: tt-notice 1.5s both; }
+@keyframes tt-notice { 0% { opacity: 0; letter-spacing: 0.25em; } 15% { opacity: 1; letter-spacing: 0; } 75% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 바닥 돌에 얹힌 버튼. 색빛이 비쳐 보이도록 반쯤 투명하다. */
+.tt-touch-controls { position: absolute; z-index: 3; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: min(calc(100% - 20px), 420px); transform: translateX(-50%); }
+.tt-touch-btn { display: grid; place-items: center; min-width: 44px; height: 62px; padding: 0; border: 2px solid #0a0810; border-radius: 0; background: rgba(14, 10, 22, 0.26); color: #fff; box-shadow: inset 0 0 0 1.5px #ffffff66; cursor: pointer; touch-action: none; }
+.tt-touch-btn svg { filter: drop-shadow(0 0 2px #000) drop-shadow(0 1px 1px #000); }
+.tt-touch-btn.is-turn { background: rgba(255, 240, 208, 0.2); box-shadow: inset 0 0 0 3px #f3ead9; }
+.tt-touch-btn:active { background: rgba(255, 244, 214, 0.55); }
+[data-phase='ending'] :is(.tt-touch-btn, .tt-hold) { opacity: 0; transition: opacity 0.4s; }
+.tt-keys { display: none; }
+
+/* 첫 화면: 아직 비어 있는 하늘 자리에 제목이 온다. */
+.tt-intro { position: absolute; z-index: 4; left: calc(var(--board-x, 10%) + 8px); width: calc(var(--board-w, 80%) - 16px); top: calc(var(--board-y, 90px) + var(--cell, 20px) * 0.7); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.tt-intro .tt-button { min-height: max(46px, calc(var(--cell, 22px) * 2.1)); padding: 2px calc(var(--cell, 22px) * 1.05); font-size: clamp(18px, calc(var(--cell, 22px) * 0.88), 26px); }
+.tt-intro h1 { font-size: calc(var(--cell, 22px) * 2.15); font-weight: 400; line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; color: #fff8e6; text-shadow: 0 2px 0 #241a3c, 0 0 18px #241a3c; }
+.tt-intro p { margin: calc(var(--cell, 22px) * 0.25) 0 calc(var(--cell, 22px) * 0.55); font-size: clamp(14px, calc(var(--cell, 22px) * 0.68), 20px); line-height: 1.5; word-break: keep-all; text-wrap: balance; text-shadow: 0 1px 2px #241a3c, 0 0 10px #241a3c; }
+.tt-intro .tt-best { margin: 14px 0 0; }
+
+.tt-result { position: absolute; z-index: 4; left: 50%; bottom: 12px; width: min(calc(100% - 24px), 370px); padding: 18px 22px 20px; transform: translateX(-50%); background: #221e2af2; border: 5px solid var(--tt-lead); box-shadow: 0 0 0 1.5px #8f8a92, 0 24px 60px #000c; text-align: center; animation: tt-rise 0.5s ease-out; }
+@keyframes tt-rise { from { opacity: 0; } }
+.tt-result:focus { outline: none; }
+.tt-result h2 { font-size: 27px; font-weight: 400; line-height: 1.2; }
+.tt-final { margin: 8px 0 10px !important; font-size: 20px; line-height: 1; }
+.tt-final strong { margin-right: 4px; font-size: 54px; font-weight: 400; color: var(--tt-amber); font-variant-numeric: tabular-nums; }
+.tt-tally { font-size: 16px; line-height: 1.55; word-break: keep-all; color: #ddd3ca; }
+.tt-tally.is-best { color: #fff; }
+/* 넓은 화면에서는 완성한 창을 가리지 않게 옆 벽에 건다. */
+@media (min-aspect-ratio: 11/10) { .tt-result { left: auto; right: max(16px, calc((100% - var(--board-x) - var(--board-w)) / 2 - 185px)); bottom: 50%; width: min(370px, calc(100% - var(--board-x) - var(--board-w) - 28px)); transform: translateY(50%); } }
+.tt-actions { display: flex; gap: 12px; margin-top: 18px; }
+.tt-actions .is-primary { flex: 1; }
+
+@media (min-width: 900px) and (min-height: 481px) {
+  .tt-side { gap: 24px; } .tt-side dt { font-size: 18px; } .tt-side-value { font-size: 34px; } .tt-label { font-size: 20px; }
+}
+@media (min-width: 900px) and (min-height: 481px) and (hover: hover) and (pointer: fine) {
+  .tt-touch-controls { display: none; }
+  .tt-keys { position: absolute; z-index: 2; left: calc(var(--next-x) + var(--next-w) + 56px); top: calc(var(--next-y) + 40px); display: grid; grid-template-columns: auto auto; gap: 8px 20px; font-size: 18px; color: #e4d9cf; text-shadow: 0 1px 0 #000; pointer-events: none; }
+  .tt-keys dt { color: #fff; }
 }
 
-.tt-back {
-  display: inline-block;
-  color: white;
-  text-decoration: none;
-  font-size: 16px;
-  margin-bottom: 8px;
-  opacity: 0.8;
-  transition: opacity 0.2s;
-  align-self: flex-start;
-}
-
-.tt-back:hover {
-  opacity: 1;
-}
-
-.tt-game-wrapper {
-  position: relative;
-  overflow: hidden;
-  border-radius: 8px;
-}
-
-.tt-layout {
-  display: flex;
-  gap: 8px;
-}
-
-.tt-game-area {
-  position: relative;
-  background: #0a0a1a;
-  border: 2px solid rgba(100, 150, 255, 0.3);
-  border-radius: 8px;
-  overflow: hidden;
-  box-shadow: 0 0 20px rgba(50, 100, 255, 0.15);
-}
-
-/* side panel */
-.tt-side {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 90px;
-}
-
-.tt-side-box {
-  background: rgba(10, 10, 30, 0.9);
-  border: 1px solid rgba(100, 150, 255, 0.3);
-  border-radius: 8px;
-  padding: 8px;
-  text-align: center;
-}
-
-.tt-side-label {
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 10px;
-  font-weight: bold;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  margin-bottom: 4px;
-}
-
-.tt-side-value {
-  color: white;
-  font-size: 18px;
-  font-weight: bold;
-  text-shadow: 0 0 8px rgba(0, 200, 255, 0.5);
-}
-
-.tt-side-value-sm {
-  font-size: 14px;
-  color: #ffd700;
-}
-
-/* next piece preview */
-.tt-next-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 14px);
-  grid-template-rows: repeat(4, 14px);
-  gap: 1px;
-  justify-content: center;
-  margin-top: 4px;
-}
-
-.tt-next-cell {
-  width: 14px;
-  height: 14px;
-  border-radius: 2px;
-}
-
-/* grid cells */
-.tt-cell {
-  position: absolute;
-  border-radius: 3px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -1px 0 rgba(0, 0, 0, 0.3);
-}
-
-.tt-cell-ghost {
-  opacity: 0.25;
-  box-shadow: none;
-  border: 1px dashed rgba(255, 255, 255, 0.4);
-}
-
-/* grid lines */
-.tt-grid-lines {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* line clear flash */
-.tt-line-flash {
-  position: absolute;
-  left: 0;
-  right: 0;
-  background: rgba(255, 255, 255, 0.8);
-  z-index: 10;
-  animation: ttFlash 0.3s ease-out forwards;
-  pointer-events: none;
-}
-
-@keyframes ttFlash {
-  0% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
-/* overlays */
-.tt-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.7);
-  z-index: 50;
-  border-radius: 6px;
-  padding: 16px;
-}
-
-.tt-menu,
-.tt-gameover {
-  background: rgba(10, 10, 40, 0.95);
-  border: 2px solid rgba(100, 150, 255, 0.5);
-  border-radius: 16px;
-  padding: 28px 32px;
-  text-align: center;
-  color: white;
-  max-width: calc(100% - 32px);
-  box-shadow: 0 0 30px rgba(50, 100, 255, 0.3);
-}
-
-.tt-menu-icon {
-  font-size: 56px;
-  margin-bottom: 12px;
-}
-
-.tt-menu h2,
-.tt-gameover h2 {
-  font-size: 24px;
-  margin-bottom: 10px;
-  white-space: nowrap;
-}
-
-.tt-gameover h2 {
-  color: #ff4444;
-}
-
-.tt-menu p,
-.tt-gameover p {
-  font-size: 15px;
-  margin-bottom: 8px;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.tt-menu-controls {
-  color: #0ff !important;
-  font-size: 13px !important;
-  margin-bottom: 16px !important;
-}
-
-.tt-menu button,
-.tt-gameover button {
-  background: linear-gradient(135deg, #2060d0, #4080ff);
-  color: white;
-  border: none;
-  padding: 12px 36px;
-  font-size: 18px;
-  border-radius: 25px;
-  cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
-  font-weight: bold;
-  white-space: nowrap;
-}
-
-.tt-menu button:hover,
-.tt-gameover button:hover {
-  transform: scale(1.05);
-  box-shadow: 0 5px 20px rgba(64, 128, 255, 0.5);
-}
-
-.tt-menu button:active,
-.tt-gameover button:active {
-  transform: scale(0.98);
-}
-
-.tt-menu-hint {
-  font-size: 12px !important;
-  color: rgba(255, 255, 255, 0.4) !important;
-  margin-top: 8px !important;
-}
-
-/* Touch controls */
-.tt-touch-controls {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-  justify-content: center;
-}
-
-.tt-touch-btn {
-  width: 52px;
-  height: 48px;
-  border: none;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.15);
-  color: #fff;
-  font-size: 20px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: background 0.12s;
-}
-
-.tt-touch-btn:active {
-  background: rgba(255, 255, 255, 0.3);
-  transform: scale(0.93);
-}
-
-.tt-touch-drop {
-  background: rgba(255, 100, 100, 0.25);
-}
-
-@media (min-width: 769px) and (hover: hover) and (pointer: fine) {
-  .tt-touch-controls {
-    display: none;
-  }
-}
-
-.tt-instructions {
-  color: white;
-  font-size: 14px;
-  margin-top: 12px;
-  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
-  opacity: 0.8;
-}
+/* 눕힌 폰: 버튼은 두 엄지 자리, 글씨는 왼쪽 벽. */
+.is-flat .tt-side { left: 14px; top: 18px; width: calc(var(--hold-x) - 34px); grid-template-columns: 1.4fr 1fr 1fr; gap: 4px; }
+.is-flat .tt-touch-controls { left: 0; bottom: 14px; width: 100%; padding: 0 16px; transform: none; grid-template-columns: 74px 74px 1fr 74px 74px; grid-template-areas: 'left right . drop turn' 'down down . drop turn'; pointer-events: none; }
+.is-flat .tt-touch-btn { pointer-events: auto; height: 64px; }
+.is-flat .tt-touch-btn:nth-child(1) { grid-area: left; } .is-flat .tt-touch-btn:nth-child(2) { grid-area: down; height: 48px; } .is-flat .tt-touch-btn:nth-child(3) { grid-area: turn; height: 100%; } .is-flat .tt-touch-btn:nth-child(4) { grid-area: right; } .is-flat .tt-touch-btn:nth-child(5) { grid-area: drop; height: 100%; }
+.is-flat .tt-intro { left: 28px; width: calc(var(--hold-x) - 60px); top: 50%; transform: translateY(-50%); text-align: left; align-items: flex-start; }
+.is-flat .tt-intro h1 { font-size: clamp(36px, 5.6vw, 54px); } .is-flat .tt-intro p { font-size: 16px; }
+.is-flat .tt-result { padding: 12px 14px; } .is-flat .tt-result h2 { font-size: 21px; } .is-flat .tt-tally { font-size: 15px; line-height: 1.4; } .is-flat .tt-result .tt-button { padding: 4px 12px; font-size: 18px; min-height: 46px; } .is-flat .tt-final strong { font-size: 40px; } .is-flat .tt-actions { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .tt-container * { animation: none !important; transition: none !important; } }

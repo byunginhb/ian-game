@@ -1,385 +1,224 @@
-import { localize } from '../lib/locale.js'
-import { gameClock } from '../lib/gameClock'
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useGameScale } from '../hooks/useGameScale'
+import SoundButton from '../components/SoundButton'
+import { readOldBest } from '../hooks/useArcade'
 import { useTouchLock } from '../hooks/useTouchLock'
+import { keepPlaying, move, newGame, pack, parseSave, topValue, undo } from '../lib/blocks2048'
+import { createBlockAudio } from '../lib/blocks2048Audio'
+import { materialOf, MATERIALS, OPEN_SHELF } from '../lib/blocks2048Materials'
+import { createBlockScene } from '../lib/blocks2048Scene'
+import { gameClock } from '../lib/gameClock'
+import { localize } from '../lib/locale.js'
 import './SongIan.css'
 
-const SIZE = 4
-const BOARD_PX = 360
-const GAP = 8
-const CELL_PX = (BOARD_PX - GAP * (SIZE + 1)) / SIZE
-const LAYOUT_W = BOARD_PX + 16
-const LAYOUT_H = BOARD_PX + 140
+const SAVE_KEY = 'ian-2048-v2'
+const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
+const SWIPE = 22, HIT_AT = 0.13
 
-const TILE_COLORS = {
-  2:    { bg: '#eee4da', color: '#776e65', size: 36 },
-  4:    { bg: '#ede0c8', color: '#776e65', size: 36 },
-  8:    { bg: '#f2b179', color: '#f9f6f2', size: 36 },
-  16:   { bg: '#f59563', color: '#f9f6f2', size: 34 },
-  32:   { bg: '#f67c5f', color: '#f9f6f2', size: 34 },
-  64:   { bg: '#f65e3b', color: '#f9f6f2', size: 34 },
-  128:  { bg: '#edcf72', color: '#f9f6f2', size: 30 },
-  256:  { bg: '#edcc61', color: '#f9f6f2', size: 30 },
-  512:  { bg: '#edc850', color: '#f9f6f2', size: 28 },
-  1024: { bg: '#edc53f', color: '#f9f6f2', size: 22 },
-  2048: { bg: '#edc22e', color: '#f9f6f2', size: 22 },
+function load() {
+  let raw = null
+  try { raw = JSON.parse(localStorage.getItem(SAVE_KEY)) } catch { /* 저장을 못 읽으면 처음부터 논다. */ }
+  const save = parseSave(raw, readOldBest('2048-best')), game = save.game ?? newGame()
+  return { game, best: Math.max(save.best, game.score), top: Math.max(save.top, topValue(game.tiles)), muted: save.muted }
 }
 
-function getStyle(val) {
-  if (TILE_COLORS[val]) return TILE_COLORS[val]
-  return { bg: '#3c3a32', color: '#f9f6f2', size: 20 }
-}
-
-function createEmpty() {
-  return Array.from({ length: SIZE }, () => Array(SIZE).fill(0))
-}
-
-function getEmpty(grid) {
-  const cells = []
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      if (grid[r][c] === 0) cells.push([r, c])
-    }
-  }
-  return cells
-}
-
-function addRandom(grid) {
-  const empty = getEmpty(grid)
-  if (empty.length === 0) return { grid, pos: null }
-  const [r, c] = empty[Math.floor(Math.random() * empty.length)]
-  const newGrid = grid.map((row) => [...row])
-  newGrid[r][c] = Math.random() < 0.9 ? 2 : 4
-  return { grid: newGrid, pos: [r, c] }
-}
-
-function slideRow(row) {
-  const filtered = row.filter((v) => v !== 0)
-  const result = []
-  let score = 0
-  const mergedIndices = []
-
-  for (let i = 0; i < filtered.length; i++) {
-    if (i + 1 < filtered.length && filtered[i] === filtered[i + 1]) {
-      const merged = filtered[i] * 2
-      result.push(merged)
-      mergedIndices.push(result.length - 1)
-      score += merged
-      i++
-    } else {
-      result.push(filtered[i])
-    }
-  }
-
-  while (result.length < SIZE) result.push(0)
-  return { row: result, score, mergedIndices }
-}
-
-function moveGrid(grid, direction) {
-  let totalScore = 0
-  const newGrid = createEmpty()
-  const mergedCells = []
-  let moved = false
-
-  if (direction === 'left' || direction === 'right') {
-    for (let r = 0; r < SIZE; r++) {
-      let row = [...grid[r]]
-      if (direction === 'right') row.reverse()
-      const { row: slid, score, mergedIndices } = slideRow(row)
-      if (direction === 'right') slid.reverse()
-      totalScore += score
-      for (let c = 0; c < SIZE; c++) {
-        newGrid[r][c] = slid[c]
-        if (grid[r][c] !== slid[c]) moved = true
-      }
-      for (const mi of mergedIndices) {
-        const actualC = direction === 'right' ? SIZE - 1 - mi : mi
-        mergedCells.push([r, actualC])
-      }
-    }
-  } else {
-    for (let c = 0; c < SIZE; c++) {
-      let col = []
-      for (let r = 0; r < SIZE; r++) col.push(grid[r][c])
-      if (direction === 'down') col.reverse()
-      const { row: slid, score, mergedIndices } = slideRow(col)
-      if (direction === 'down') slid.reverse()
-      totalScore += score
-      for (let r = 0; r < SIZE; r++) {
-        newGrid[r][c] = slid[r]
-        if (grid[r][c] !== slid[r]) moved = true
-      }
-      for (const mi of mergedIndices) {
-        const actualR = direction === 'down' ? SIZE - 1 - mi : mi
-        mergedCells.push([actualR, c])
-      }
-    }
-  }
-
-  return { grid: newGrid, score: totalScore, moved, mergedCells }
-}
-
-function canMove(grid) {
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      if (grid[r][c] === 0) return true
-      if (c + 1 < SIZE && grid[r][c] === grid[r][c + 1]) return true
-      if (r + 1 < SIZE && grid[r][c] === grid[r + 1][c]) return true
-    }
-  }
-  return false
-}
-
-function hasWon(grid) {
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      if (grid[r][c] >= 2048) return true
-    }
-  }
-  return false
-}
-
-function SongIan() {
-  const scale = useGameScale(LAYOUT_W, LAYOUT_H)
-  const containerRef = useRef(null)
-  useTouchLock(containerRef)
-
-  const [grid, setGrid] = useState(() => addRandom(addRandom(createEmpty()).grid).grid)
-  const [score, setScore] = useState(0)
-  const [best, setBest] = useState(() => {
-    try { return Number(localStorage.getItem('2048-best')) || 0 } catch { return 0 }
-  })
-  const [gameOver, setGameOver] = useState(false)
-  const [won, setWon] = useState(false)
-  const [keepPlaying, setKeepPlaying] = useState(false)
-  const [newTile, setNewTile] = useState(null)
-  const [mergedTiles, setMergedTiles] = useState([])
-  const movingRef = useRef(false)
-
-  const boardRef = useRef(null)
-
-  const initGame = useCallback(() => {
-    gameClock.clearTimeouts()
-    movingRef.current = false
-    let g = createEmpty()
-    const r1 = addRandom(g)
-    g = r1.grid
-    const r2 = addRandom(g)
-    g = r2.grid
-    setGrid(g)
-    setScore(0)
-    setGameOver(false)
-    setWon(false)
-    setKeepPlaying(false)
-    setNewTile(r2.pos)
-    setMergedTiles([])
-  }, [])
-
-  const doMove = useCallback((direction) => {
-    if (movingRef.current || gameOver || (won && !keepPlaying)) return
-    movingRef.current = true
-
-    {
-      const result = moveGrid(grid, direction)
-      if (!result.moved) {
-        movingRef.current = false
-        return
-      }
-
-      const added = addRandom(result.grid)
-      const newScore = score + result.score
-
-      setScore(newScore)
-      if (newScore > best) {
-        setBest(newScore)
-        try { localStorage.setItem('2048-best', String(newScore)) } catch { /* noop */ }
-      }
-
-      setMergedTiles(result.mergedCells)
-      setNewTile(added.pos)
-
-      if (!keepPlaying && hasWon(added.grid)) {
-        setWon(true)
-      } else if (!canMove(added.grid)) {
-        setGameOver(true)
-      }
-
-      gameClock.setTimeout(() => {
-        movingRef.current = false
-        setMergedTiles([])
-      }, 150)
-
-      setGrid(added.grid)
-    }
-  }, [grid, gameOver, won, keepPlaying, score, best])
-
-  // keyboard
+function Sample({ item, made, chosen, onPick, sceneRef, version }) {
+  const ref = useRef(null)
   useEffect(() => {
-    const onKey = (e) => {
-      const map = {
-        ArrowLeft: 'left',
-        ArrowRight: 'right',
-        ArrowUp: 'up',
-        ArrowDown: 'down',
-      }
-      if (map[e.key]) {
-        e.preventDefault()
-        doMove(map[e.key])
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [doMove])
-
-  // A swipe belongs to the board; scrolling instructions never moves tiles.
-  useEffect(() => {
-    const board = boardRef.current
-    if (!board) return
-    let start = null
-    const onStart = (event) => {
-      if (!event.isPrimary || event.button !== 0 || event.target.closest('button, a')) return
-      start = { x: event.clientX, y: event.clientY, id: event.pointerId }
-      board.setPointerCapture(event.pointerId)
-    }
-    const onEnd = (event) => {
-      if (!start || event.pointerId !== start.id) return
-      const dx = event.clientX - start.x, dy = event.clientY - start.y
-      start = null
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return
-      doMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'))
-    }
-    const cancel = () => { start = null }
-    board.addEventListener('pointerdown', onStart)
-    board.addEventListener('pointerup', onEnd)
-    board.addEventListener('pointercancel', cancel)
-    window.addEventListener('blur', cancel)
-    return () => {
-      board.removeEventListener('pointerdown', onStart)
-      board.removeEventListener('pointerup', onEnd)
-      board.removeEventListener('pointercancel', cancel)
-      window.removeEventListener('blur', cancel)
-    }
-  }, [doMove])
-
-  const isMerged = (r, c) => mergedTiles.some(([mr, mc]) => mr === r && mc === c)
-  const isNew = (r, c) => newTile && newTile[0] === r && newTile[1] === c
-
-  // build tiles
-  const tiles = []
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      const val = grid[r][c]
-      if (val === 0) continue
-      const style = getStyle(val)
-      const left = c * (CELL_PX + GAP)
-      const top = r * (CELL_PX + GAP)
-      let className = 't48-tile'
-      if (isNew(r, c)) className += ' t48-tile-new'
-      else if (isMerged(r, c)) className += ' t48-tile-merged'
-
-      tiles.push(
-        <div
-          key={`${r}-${c}`}
-          className={className}
-          style={{
-            left,
-            top,
-            width: CELL_PX,
-            height: CELL_PX,
-            background: style.bg,
-            color: style.color,
-            fontSize: style.size,
-          }}
-        >
-          {val}
-        </div>
-      )
-    }
-  }
-
+    if (!made || !version) return
+    // 한꺼번에 구우면 첫 화면이 멈추니 하나씩 차례로 찍는다.
+    const timer = window.setTimeout(() => sceneRef.current?.portrait(item.value, ref.current), 60 + Math.log2(item.value) * 45)
+    return () => window.clearTimeout(timer)
+  }, [item, made, sceneRef, version])
   return (
-    <div ref={containerRef} className="t48-container">
-      <Link to="/" className="t48-back">{localize('← 홈으로', '← Home')}</Link>
-
-      <div className="t48-game-wrapper" style={{ width: LAYOUT_W * scale, height: LAYOUT_H * scale }}>
-        <div style={{ width: LAYOUT_W, height: LAYOUT_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left', padding: '0 8px' }}>
-
-          {/* header */}
-          <div className="t48-header">
-            <div className="t48-title">2048</div>
-            <div className="t48-scores">
-              <div className="t48-score-box">
-                <div className="t48-score-label">{localize('점수', 'Score')}</div>
-                <div className="t48-score-value">{score}</div>
-              </div>
-              <div className="t48-score-box">
-                <div className="t48-score-label">{localize('최고', 'Best')}</div>
-                <div className="t48-score-value">{best}</div>
-              </div>
-            </div>
-          </div>
-
-          {/* board */}
-          <div
-            ref={boardRef}
-            className="t48-board"
-            style={{
-              width: BOARD_PX,
-              height: BOARD_PX,
-              gridTemplateColumns: `repeat(${SIZE}, ${CELL_PX}px)`,
-              gridTemplateRows: `repeat(${SIZE}, ${CELL_PX}px)`,
-            }}
-          >
-            {/* bg cells */}
-            {Array.from({ length: SIZE * SIZE }, (_, i) => (
-              <div key={i} className="t48-cell-bg" />
-            ))}
-
-            {/* tile layer */}
-            <div className="t48-tile-layer">
-              {tiles}
-            </div>
-
-            {/* game over overlay */}
-            {gameOver && (
-              <div className="t48-overlay">
-                <div className="t48-overlay-box">
-                  <h2>{localize('게임 오버', 'Game over')}</h2>
-                  <p>{localize('점수:', 'Score:')} {score}</p>
-                  <div className="overlay-btns">
-                    <button onClick={initGame}>{localize('다시 시작', 'Restart')}</button>
-                    <Link to="/" className="overlay-btn-home" style={{ color: '#776e65', borderColor: 'rgba(119,110,101,0.3)' }}>{localize('홈으로', 'Home')}</Link>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* win overlay */}
-            {won && !keepPlaying && (
-              <div className="t48-overlay t48-overlay-win">
-                <div className="t48-overlay-box">
-                  <h2>🎉 2048!</h2>
-                  <p>{localize('점수:', 'Score:')} {score}</p>
-                  <button onClick={() => { setKeepPlaying(true); setGameOver(!canMove(grid)) }} style={{ marginRight: 8 }}>{localize('계속하기', 'Keep playing')}</button>
-                  <button onClick={initGame}>{localize('새 게임', 'New game')}</button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* actions */}
-          <div className="t48-actions">
-            <button className="t48-btn" onClick={initGame}>{localize('새 게임', 'New game')}</button>
-            <Link to="/" className="t48-btn" style={{ textDecoration: 'none', textAlign: 'center' }}>{localize('홈으로', 'Home')}</Link>
-          </div>
-        </div>
-      </div>
-
-      <div className="t48-instructions">{localize('방향키 또는 보드 위 스와이프로 같은 숫자를 합치세요', 'Use arrow keys or swipe to merge matching numbers')}</div>
-    </div>
+    <li>
+      <button className={`t48-sample${made ? ' is-made' : ''}`} aria-pressed={chosen} onClick={() => onPick(item.value)} style={{ '--flat': item.flat[0], '--flat-ink': item.flat[1] }}
+        aria-label={made ? `${item.name}, ${item.value}` : localize(`${item.value}, 아직 만들지 않음`, `${item.value}, not made yet`)}>
+        {made ? <canvas ref={ref} width="128" height="128" aria-hidden="true" /> : <span aria-hidden="true">{item.value}</span>}
+      </button>
+    </li>
   )
 }
 
-export default SongIan
+function Ending({ status, score, top, isRecord, onKeep, onAgain, onUndo }) {
+  const ref = useRef(null), won = status === 'won', item = materialOf(top)
+  useEffect(() => { ref.current.focus({ preventScroll: true }) }, [])
+  return (
+    <section ref={ref} tabIndex={-1} className="t48-ending" role="dialog" aria-labelledby="t48-ending-title">
+      <h2 id="t48-ending-title">{won ? localize('다이아몬드 완성', 'You made a diamond') : localize('더 밀 곳이 없어요', 'No moves left')}</h2>
+      <p>{won ? localize('소나무 토막에서 시작해 2048까지 왔어요.', 'From a block of pine all the way to 2048.') : localize(`이번 판에서 만든 가장 귀한 블록, ${item.name} ${top}.`, `Your finest block was ${item.name.toLowerCase()}, ${top}.`)}</p>
+      <p className="t48-ending-score"><strong>{score.toLocaleString()}</strong>{localize('점', score === 1 ? ' point' : ' points')}{isRecord && <em>{localize('최고 기록', 'New best')}</em>}</p>
+      <div className="t48-ending-actions">
+        {won ? <button className="t48-button is-solid" onClick={onKeep}>{localize('계속하기', 'Keep playing')}</button> : <button className="t48-button is-solid" onClick={onAgain}>{localize('다시 하기', 'Play again')}</button>}
+        {won ? <button className="t48-button" onClick={onAgain}>{localize('처음부터', 'Start over')}</button> : onUndo && <button className="t48-button" onClick={onUndo}>{localize('한 수 무르기', 'Take back one move')}</button>}
+        <Link className="t48-button" to="/">{localize('그만하기', 'Quit')}</Link>
+      </div>
+    </section>
+  )
+}
+
+export default function SongIan() {
+  const [state, setState] = useState(load)
+  const [picked, setPicked] = useState(null)
+  const [fresh, setFresh] = useState(0)
+  const [ending, setEnding] = useState(() => (state.game.status === 'playing' ? null : state.game.status))
+  const [flat, setFlat] = useState(false)
+  const [version, setVersion] = useState(0)
+  const [studio, setStudio] = useState(0)
+  const stateRef = useRef(state), containerRef = useRef(null), canvasRef = useRef(null), slotRef = useRef(null), sceneRef = useRef(null), audioRef = useRef(null)
+  const [startBest, setStartBest] = useState(state.best)
+  useTouchLock(containerRef)
+  const { game, best, top, muted } = state
+
+  const commit = useCallback((patch) => {
+    const next = { ...stateRef.current, ...patch }
+    stateRef.current = next
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ best: next.best, top: next.top, muted: next.muted, game: pack(next.game) })) } catch { /* 저장 없이도 놀 수 있다. */ }
+    setState(next)
+  }, [])
+
+  // 글자와 단추를 먼저 보여 준 다음 무대를 세운다.
+  useEffect(() => {
+    let close = null
+    const frame = window.requestAnimationFrame(() => { close = raise() })
+    function raise() {
+      const container = containerRef.current, canvas = canvasRef.current, slot = slotRef.current
+      let scene = null, size = ''
+      try { scene = createBlockScene(canvas) } catch { setFlat(true); return null } // WebGL이 없으면 글자 타일로 논다.
+      sceneRef.current = scene
+      const layout = () => {
+        const area = container.getBoundingClientRect(), box = slot.getBoundingClientRect(), dpr = window.devicePixelRatio || 1
+        const now = [area.width, area.height, box.left - area.left, box.top - area.top, box.width, box.height, dpr].map(Math.round).join()
+        if (!area.width || !box.height || now === size) return
+        size = now
+        scene.layout({ width: area.width, height: area.height, dpr, slot: { left: box.left - area.left, top: box.top - area.top, width: box.width, height: box.height } })
+      }
+      layout()
+      scene.open(stateRef.current.game.tiles).then(() => setVersion((n) => n + 1))
+      let waiting = 0
+      const observer = new ResizeObserver(() => { window.cancelAnimationFrame(waiting); waiting = window.requestAnimationFrame(layout) })
+      observer.observe(container); observer.observe(slot)
+      const lost = (event) => { event.preventDefault(); setFlat(true) }, back = () => { setFlat(false); setStudio((n) => n + 1) } // 조명을 구워 둔 그림도 함께 사라지므로 무대를 처음부터 다시 세운다.
+      canvas.addEventListener('webglcontextlost', lost); canvas.addEventListener('webglcontextrestored', back)
+      return () => { canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', back); observer.disconnect(); window.cancelAnimationFrame(waiting); scene.dispose(); sceneRef.current = null }
+    }
+    return () => { window.cancelAnimationFrame(frame); close?.() }
+  }, [studio])
+
+  useEffect(() => {
+    const audio = createBlockAudio()
+    audio.setEnabled(!stateRef.current.muted)
+    audioRef.current = audio
+    return () => audio.dispose()
+  }, [])
+
+  const place = useCallback((next) => {
+    gameClock.clearTimeouts()
+    setEnding(null); setFresh(0); setPicked(null)
+    commit({ game: next })
+    sceneRef.current?.show(next.tiles)
+  }, [commit])
+
+  const restart = useCallback(() => { setStartBest(stateRef.current.best); audioRef.current?.unlock(); place(newGame()) }, [place])
+  const takeBack = useCallback(() => {
+    const previous = undo(stateRef.current.game)
+    if (previous) { place(previous); audioRef.current?.play('back') }
+  }, [place])
+  const goOn = useCallback(() => {
+    const next = keepPlaying(stateRef.current.game)
+    place(next)
+    if (next.status === 'over') setEnding('over')
+  }, [place])
+
+  const push = useCallback((direction) => {
+    if (gameClock.isPaused()) return
+    const result = move(stateRef.current.game, direction)
+    if (!result) return
+    const audio = audioRef.current, next = result.game, high = topValue(next.tiles), before = stateRef.current.top
+    sceneRef.current?.play({ ...result, tiles: next.tiles }, direction)
+    commit({ game: next, best: Math.max(stateRef.current.best, next.score), top: Math.max(before, high) })
+    setPicked(null)
+    if (high > before) { setFresh(high); navigator.vibrate?.(24) }
+    audio?.unlock(); audio?.play('slide')
+    const loudest = [...result.merges].sort((a, b) => b.value - a.value).slice(0, 2)
+    loudest.forEach(({ value }, i) => audio?.play('hit', { key: materialOf(value).key, delay: HIT_AT + i * 0.05 }))
+    if (!loudest.length) audio?.play('set', { delay: 0.34 })
+    if (next.status !== 'playing') {
+      if (next.status === 'over') audio?.play('over')
+      gameClock.setTimeout(() => setEnding(next.status), 900)
+    }
+  }, [commit])
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (KEYS[event.key]) { event.preventDefault(); push(KEYS[event.key]) }
+      else if (event.key === 'Backspace') { event.preventDefault(); takeBack() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [push, takeBack])
+
+  // 손가락을 뗄 때까지 기다리지 않고, 방향이 정해지는 순간 민다.
+  const swipe = useRef(null)
+  const onDown = (event) => {
+    if (!event.isPrimary || event.button !== 0) return
+    swipe.current = { x: event.clientX, y: event.clientY, id: event.pointerId }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    audioRef.current?.unlock() // 첫 소리 준비가 블록이 움직이는 순간과 겹치지 않게 미리 연다.
+  }
+  const onMove = (event) => {
+    const start = swipe.current
+    if (!start || event.pointerId !== start.id) return
+    const dx = event.clientX - start.x, dy = event.clientY - start.y
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE) return
+    swipe.current = null
+    push(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'))
+  }
+  const onLift = () => { swipe.current = null }
+
+  const toggleSound = () => {
+    const quiet = !stateRef.current.muted
+    audioRef.current?.unlock(); audioRef.current?.setEnabled(!quiet)
+    commit({ muted: quiet })
+  }
+  const pick = (value) => {
+    setPicked(value)
+    if (value > top) return
+    audioRef.current?.unlock(); audioRef.current?.play('hit', { key: materialOf(value).key })
+  }
+
+  const shelf = MATERIALS.filter(({ value }, i) => i < OPEN_SHELF || value <= top)
+  const shown = picked ?? topValue(game.tiles), item = materialOf(shown), known = shown <= top
+  return (
+    <div ref={containerRef} className={`t48-container${flat ? ' is-flat' : ''}`} data-phase={ending ?? 'playing'}>
+      <div className="t48-field" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onLift} onPointerCancel={onLift}>
+        <canvas ref={canvasRef} className="t48-canvas" aria-hidden="true" />
+      </div>
+      <header className="t48-head">
+        <h1>2048</h1>
+        <dl>
+          <div><dt>{localize('점수', 'Score')}</dt><dd className="t48-score-value">{game.score.toLocaleString()}</dd></div>
+          <div><dt>{localize('최고', 'Best')}</dt><dd className="t48-score-value">{best.toLocaleString()}</dd></div>
+        </dl>
+      </header>
+      <div ref={slotRef} className="t48-board" role="group" aria-label={localize('블록 판', 'Block tray')}>
+        <div className="t48-tiles">
+          {[...game.tiles].sort((a, b) => a.r - b.r || a.c - b.c).map(({ id, value, r, c }) => <span key={id} className="t48-tile" style={{ gridArea: `${r + 1} / ${c + 1}`, '--flat': materialOf(value).flat[0], '--flat-ink': materialOf(value).flat[1] }}>{value}</span>)}
+        </div>
+      </div>
+      <div className="t48-label" role="status">
+        <h2>{known ? item.name : localize('아직 비어 있어요', 'Still empty')}<b>{shown}</b>{fresh === shown && <em>{localize('처음 만들었어요', 'First one')}</em>}</h2>
+        <p>{known ? item.fact : localize(`${shown / 2} 두 개를 합치면 이 자리가 채워져요.`, `Merge two ${shown / 2}s to fill this spot.`)}</p>
+      </div>
+      <ul className="t48-shelf" aria-label={localize('재질 표본', 'Material samples')} style={{ '--cols': shelf.length > 12 ? 7 : 6 }}>
+        {shelf.map((sample) => <Sample key={sample.value} item={sample} made={sample.value <= top} chosen={shown === sample.value} onPick={pick} sceneRef={sceneRef} version={flat ? 0 : version} />)}
+      </ul>
+      <div className="t48-tools">
+        <button className="t48-button" onClick={restart}>{localize('새 게임', 'New game')}</button>
+        <button className="t48-button" onClick={takeBack} disabled={!game.previous}>{localize('되돌리기', 'Undo')}</button>
+        <SoundButton className="t48-button t48-sound" muted={muted} onToggle={toggleSound} />
+      </div>
+      {ending && <Ending status={ending} score={game.score} top={topValue(game.tiles)} isRecord={game.score > 0 && game.score >= best && best > startBest} onKeep={goOn} onAgain={restart} onUndo={game.previous ? takeBack : null} />}
+    </div>
+  )
+}

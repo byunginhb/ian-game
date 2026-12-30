@@ -1,898 +1,257 @@
-import { localize } from '../lib/locale.js'
-import { gameClock } from '../lib/gameClock'
-import { useState, useCallback, useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
-import { useGameScale } from '../hooks/useGameScale'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import SoundButton from '../components/SoundButton'
 import { useTouchLock } from '../hooks/useTouchLock'
+import { keyOf } from '../lib/keys'
+import { gameClock } from '../lib/gameClock'
+import { localize } from '../lib/locale.js'
+import { addCommand, cycleRepeat, firstOpen, keepUntilMistake, rate, readStars, runProgram } from '../lib/pixelCat'
+import { createPixelCatAudio } from '../lib/pixelCatAudio'
+import { LEVELS, LEVELS_PER_WORLD, WORLDS } from '../lib/pixelCatLevels'
+import { SCREENS } from '../lib/pixelCatScreen'
+import { createPixelCatStage } from '../lib/pixelCatStage'
 import './CodeAdventure.css'
 
-const GAME_W = 400
-const GAME_H = 650
+const SAVE_KEY = 'ian-pixelcat-v1'
+const DIR_NAMES = { up: localize('위', 'Up'), down: localize('아래', 'Down'), left: localize('왼쪽', 'Left'), right: localize('오른쪽', 'Right') }
+const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
+/** 액정 밖의 몸체와 버튼이 차지하는 자리(CSS px). */
+const BODY = { tall: [{ x: 28, y: 204 }, { x: 28, y: 315 }], wide: [{ x: 308, y: 22 }, { x: 516, y: 120 }] }
+/** CodeAdventure.css에서 버튼과 테두리가 커지는 조건과 같아야 한다. */
+const ROOMY = { tall: '(min-height: 720px) and (max-aspect-ratio: 11/10)', wide: '(min-width: 1000px) and (min-height: 640px)' }
 
-const DIR = {
-  up: { dx: 0, dy: -1, emoji: '⬆️', label: localize('위', "Up") },
-  down: { dx: 0, dy: 1, emoji: '⬇️', label: localize('아래', "Down") },
-  left: { dx: -1, dy: 0, emoji: '⬅️', label: localize('왼쪽', "Left") },
-  right: { dx: 1, dy: 0, emoji: '➡️', label: localize('오른쪽', "Right") },
+function loadSave() {
+  const read = (key) => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
+  const raw = read(SAVE_KEY)
+  return { stars: readStars(raw, read('code-adventure-cleared')), muted: raw?.muted === true }
 }
 
-const CELL_EMPTY = 0
-const CELL_WALL = 1
-const CELL_STAR = 2
-const CELL_GEM = 3
+function mistakeLine(outcome, at, level) {
+  if (outcome === 'bump') return localize(`${at + 1}번 명령에서 쿵! A로 고쳐요`, `Bonk at step ${at + 1}! A to fix`)
+  return level.repeat ? localize('아직 별이 아니야. A로 이어 짜요', 'Not there yet. A to add more') : localize('별까지 더! A로 이어 짜요', 'Almost! A to add more')
+}
+function clearLine(level, earned) {
+  if (earned === 3) return localize('완벽해! 최고의 프로그램이야', 'Perfect! The best program')
+  if (level.gems.length) return localize('보석을 다 모으면 별이 세 개!', 'Get every gem for three stars!')
+  return localize(`명령 ${level.best}개로도 갈 수 있어!`, `You can do it with ${level.best}!`)
+}
 
-const LEVELS = [
-  // === 1~5: 튜토리얼 (3x3, 4x4) ===
-  {
-    name: localize('한 칸 이동', "One step"),
-    hint: localize('오른쪽 버튼을 한 번 눌러보세요!', "Tap right once!"),
-    cols: 3, rows: 3,
-    start: { x: 0, y: 1 },
-    grid: [
-      [0, 0, 0],
-      [0, 2, 0],
-      [0, 0, 0],
-    ],
-    maxCommands: 2,
-  },
-  {
-    name: localize('두 칸 이동', "Two steps"),
-    hint: localize('오른쪽으로 두 번!', "Go right twice!"),
-    cols: 3, rows: 3,
-    start: { x: 0, y: 1 },
-    grid: [
-      [0, 0, 0],
-      [0, 0, 2],
-      [0, 0, 0],
-    ],
-    maxCommands: 3,
-  },
-  {
-    name: localize('위로 가자', "Head up"),
-    hint: localize('위쪽 버튼을 눌러보세요!', "Tap up!"),
-    cols: 3, rows: 3,
-    start: { x: 1, y: 2 },
-    grid: [
-      [0, 2, 0],
-      [0, 0, 0],
-      [0, 0, 0],
-    ],
-    maxCommands: 3,
-  },
-  {
-    name: localize('꺾어 가기', "Turn"),
-    hint: localize('오른쪽으로 간 다음 위로!', "Go right, then up!"),
-    cols: 3, rows: 3,
-    start: { x: 0, y: 2 },
-    grid: [
-      [0, 0, 0],
-      [0, 0, 0],
-      [0, 0, 2],
-    ],
-    maxCommands: 4,
-  },
-  {
-    name: localize('ㄱ자 길', "Corner path"),
-    hint: localize('위로 간 다음 오른쪽으로!', "Go up, then right!"),
-    cols: 4, rows: 4,
-    start: { x: 0, y: 3 },
-    grid: [
-      [0, 0, 0, 2],
-      [0, 0, 0, 0],
-      [0, 0, 0, 0],
-      [0, 0, 0, 0],
-    ],
-    maxCommands: 7,
-  },
-  // === 6~10: 벽 등장 (4x4) ===
-  {
-    name: localize('첫 번째 벽', "First wall"),
-    hint: localize('벽을 피해서 가세요!', "Avoid the wall!"),
-    cols: 4, rows: 4,
-    start: { x: 0, y: 1 },
-    grid: [
-      [0, 0, 0, 0],
-      [0, 0, 1, 2],
-      [0, 0, 0, 0],
-      [0, 0, 0, 0],
-    ],
-    maxCommands: 6,
-  },
-  {
-    name: localize('벽 돌아가기', "Detour"),
-    hint: localize('벽 아래로 돌아가세요!', "Go under the wall!"),
-    cols: 4, rows: 4,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 0, 0, 0],
-      [0, 1, 1, 0],
-      [0, 0, 0, 0],
-      [0, 0, 0, 2],
-    ],
-    maxCommands: 8,
-  },
-  {
-    name: localize('좁은 통로', "Narrow path"),
-    hint: localize('벽 사이로 지나가세요!', "Go between the walls!"),
-    cols: 4, rows: 4,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 0, 0, 0],
-      [1, 1, 0, 1],
-      [0, 0, 0, 0],
-      [2, 0, 0, 0],
-    ],
-    maxCommands: 8,
-  },
-  {
-    name: localize('지그재그', "Zigzag"),
-    hint: localize('벽 사이를 지그재그로!', "Weave through the walls!"),
-    cols: 4, rows: 4,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 0, 0, 0],
-      [1, 1, 1, 0],
-      [0, 0, 0, 0],
-      [0, 1, 1, 2],
-    ],
-    maxCommands: 8,
-  },
-  {
-    name: localize('ㄴ자 미로', "L-shaped maze"),
-    hint: localize('벽을 따라 길을 찾으세요!', "Follow the wall!"),
-    cols: 4, rows: 4,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 1, 0, 0],
-      [0, 1, 0, 1],
-      [0, 0, 0, 1],
-      [0, 0, 0, 2],
-    ],
-    maxCommands: 8,
-  },
-  // === 11~15: 보석 등장 (4x4, 5x5) ===
-  {
-    name: localize('첫 보석', "First gem"),
-    hint: localize('보석을 모으고 별로 가세요!', "Get the gem, then reach the star!"),
-    cols: 4, rows: 4,
-    start: { x: 0, y: 1 },
-    grid: [
-      [0, 0, 0, 0],
-      [0, 0, 3, 2],
-      [0, 0, 0, 0],
-      [0, 0, 0, 0],
-    ],
-    maxCommands: 5,
-  },
-  {
-    name: localize('보석 두 개', "Two gems"),
-    hint: localize('보석을 다 모아보세요!', "Collect both gems!"),
-    cols: 4, rows: 4,
-    start: { x: 0, y: 3 },
-    grid: [
-      [0, 0, 0, 2],
-      [0, 0, 0, 0],
-      [0, 3, 0, 0],
-      [0, 0, 0, 3],
-    ],
-    maxCommands: 10,
-  },
-  {
-    name: localize('보석과 벽', "Gems and walls"),
-    hint: localize('벽을 피하면서 보석을 모으세요!', "Avoid walls and collect gems!"),
-    cols: 5, rows: 5,
-    start: { x: 0, y: 2 },
-    grid: [
-      [0, 0, 0, 0, 0],
-      [0, 0, 1, 0, 0],
-      [0, 0, 1, 0, 2],
-      [0, 3, 0, 0, 0],
-      [0, 0, 0, 0, 0],
-    ],
-    maxCommands: 10,
-  },
-  {
-    name: localize('보석 사냥꾼', "Gem hunter"),
-    hint: localize('보석을 모으고 별까지!', "Grab the gems, then the star!"),
-    cols: 5, rows: 5,
-    start: { x: 0, y: 4 },
-    grid: [
-      [0, 0, 0, 0, 2],
-      [0, 1, 0, 1, 0],
-      [0, 0, 3, 0, 0],
-      [0, 1, 0, 1, 0],
-      [0, 0, 0, 0, 0],
-    ],
-    maxCommands: 10,
-  },
-  {
-    name: localize('보석 삼총사', "Three gems"),
-    hint: localize('보석 세 개를 다 모으세요!', "Collect all three gems!"),
-    cols: 5, rows: 5,
-    start: { x: 2, y: 4 },
-    grid: [
-      [0, 0, 2, 0, 0],
-      [0, 3, 0, 3, 0],
-      [0, 0, 0, 0, 0],
-      [0, 0, 3, 0, 0],
-      [0, 0, 0, 0, 0],
-    ],
-    maxCommands: 12,
-  },
-  // === 16~20: 5x5 미로 ===
-  {
-    name: localize('방향 전환', "Change direction"),
-    hint: localize('여러 방향을 써보세요!', "Try different directions!"),
-    cols: 5, rows: 5,
-    start: { x: 0, y: 4 },
-    grid: [
-      [0, 0, 0, 0, 0],
-      [0, 0, 2, 0, 0],
-      [0, 0, 0, 0, 0],
-      [0, 0, 0, 0, 0],
-      [0, 0, 0, 0, 0],
-    ],
-    maxCommands: 6,
-  },
-  {
-    name: localize('벽 미로', "Wall maze"),
-    hint: localize('벽을 피해서 별까지!', "Avoid walls and reach the star!"),
-    cols: 5, rows: 5,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 0, 1, 0, 0],
-      [1, 0, 1, 0, 0],
-      [0, 0, 0, 0, 1],
-      [0, 1, 1, 0, 0],
-      [0, 0, 0, 0, 2],
-    ],
-    maxCommands: 10,
-  },
-  {
-    name: localize('S자 길', "S path"),
-    hint: localize('구불구불 길을 따라가세요!', "Follow the winding path!"),
-    cols: 5, rows: 5,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 0, 0, 0, 0],
-      [1, 1, 1, 1, 0],
-      [0, 0, 0, 0, 0],
-      [0, 1, 1, 1, 1],
-      [0, 0, 0, 0, 2],
-    ],
-    maxCommands: 12,
-  },
-  {
-    name: localize('미로 탈출', "Escape"),
-    hint: localize('출구를 찾으세요!', "Find the exit!"),
-    cols: 5, rows: 5,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 1, 0, 0, 0],
-      [0, 0, 0, 1, 0],
-      [1, 1, 0, 1, 0],
-      [0, 0, 0, 0, 0],
-      [0, 1, 1, 0, 2],
-    ],
-    maxCommands: 10,
-  },
-  {
-    name: localize('보석 미로', "Gem maze"),
-    hint: localize('보석도 모으면서 가세요!', "Get gems along the way!"),
-    cols: 5, rows: 5,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 0, 1, 0, 0],
-      [0, 0, 1, 3, 0],
-      [3, 0, 0, 0, 0],
-      [0, 1, 1, 0, 1],
-      [0, 0, 0, 0, 2],
-    ],
-    maxCommands: 12,
-  },
-  // === 21~25: 6x6 고급 ===
-  {
-    name: localize('ㄹ자 길', "Winding path"),
-    hint: localize('구불구불 길을 따라가세요!', "Follow the winding path!"),
-    cols: 6, rows: 6,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 0, 0, 0, 0, 0],
-      [1, 1, 1, 1, 1, 0],
-      [0, 0, 0, 0, 0, 0],
-      [0, 1, 1, 1, 1, 1],
-      [0, 0, 0, 0, 0, 0],
-      [1, 1, 1, 1, 1, 2],
-    ],
-    maxCommands: 14,
-  },
-  {
-    name: localize('보석 대탐험', "Gem quest"),
-    hint: localize('보석도 모으면서 가세요!', "Get gems along the way!"),
-    cols: 6, rows: 6,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 0, 1, 0, 0, 0],
-      [0, 0, 1, 0, 1, 0],
-      [0, 3, 0, 0, 1, 0],
-      [1, 1, 0, 1, 0, 0],
-      [0, 0, 0, 1, 3, 0],
-      [0, 1, 0, 0, 0, 2],
-    ],
-    maxCommands: 14,
-  },
-  {
-    name: localize('이중 미로', "Double maze"),
-    hint: localize('길이 두 갈래! 잘 골라가세요!', "Two paths! Choose wisely!"),
-    cols: 6, rows: 6,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 0, 0, 1, 0, 0],
-      [1, 1, 0, 1, 0, 1],
-      [0, 0, 0, 0, 0, 0],
-      [0, 1, 0, 1, 1, 0],
-      [0, 1, 0, 0, 0, 0],
-      [0, 0, 0, 1, 0, 2],
-    ],
-    maxCommands: 14,
-  },
-  {
-    name: localize('보석 회전', "Gem spiral"),
-    hint: localize('가운데 보석을 모아가세요!', "Get the center gem!"),
-    cols: 6, rows: 6,
-    start: { x: 0, y: 5 },
-    grid: [
-      [0, 0, 0, 0, 0, 2],
-      [0, 1, 1, 1, 0, 0],
-      [0, 1, 3, 0, 0, 1],
-      [0, 0, 0, 3, 1, 0],
-      [1, 0, 1, 0, 0, 0],
-      [0, 0, 0, 0, 1, 0],
-    ],
-    maxCommands: 16,
-  },
-  {
-    name: localize('보석 고수', "Gem expert"),
-    hint: localize('보석을 전부 모아보세요!', "Collect every gem!"),
-    cols: 6, rows: 6,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 0, 0, 1, 3, 0],
-      [0, 1, 0, 0, 0, 0],
-      [0, 1, 3, 1, 1, 0],
-      [0, 0, 0, 0, 0, 0],
-      [1, 1, 0, 1, 0, 1],
-      [3, 0, 0, 0, 0, 2],
-    ],
-    maxCommands: 16,
-  },
-  // === 26~30: 7x7 최상급 ===
-  {
-    name: localize('대미로', "Grand maze"),
-    hint: localize('끝까지 길을 찾아보세요!', "Find your way to the end!"),
-    cols: 7, rows: 7,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 0, 1, 0, 0, 0, 0],
-      [1, 0, 1, 0, 1, 1, 0],
-      [0, 0, 0, 0, 0, 1, 0],
-      [0, 1, 1, 1, 0, 0, 0],
-      [0, 0, 0, 1, 0, 1, 0],
-      [1, 1, 0, 0, 0, 1, 0],
-      [0, 0, 0, 1, 0, 0, 2],
-    ],
-    maxCommands: 16,
-  },
-  {
-    name: localize('보석 대미로', "Grand gem maze"),
-    hint: localize('보석도 챙기면서 탈출!', "Escape with the gems!"),
-    cols: 7, rows: 7,
-    start: { x: 0, y: 0 },
-    grid: [
-      [0, 0, 1, 0, 0, 0, 0],
-      [1, 0, 1, 0, 1, 1, 0],
-      [0, 0, 0, 0, 0, 1, 0],
-      [0, 1, 1, 1, 0, 0, 0],
-      [0, 0, 0, 1, 0, 1, 3],
-      [1, 1, 0, 0, 0, 1, 0],
-      [0, 0, 0, 1, 0, 0, 2],
-    ],
-    maxCommands: 18,
-  },
-  {
-    name: localize('미로의 왕', "Maze master"),
-    hint: localize('가장 긴 미로에 도전!', "Try the longest maze!"),
-    cols: 7, rows: 7,
-    start: { x: 0, y: 6 },
-    grid: [
-      [0, 0, 0, 0, 0, 0, 2],
-      [0, 1, 1, 1, 1, 0, 1],
-      [0, 0, 0, 0, 0, 0, 0],
-      [1, 0, 1, 1, 1, 1, 0],
-      [0, 0, 0, 0, 0, 0, 0],
-      [0, 1, 1, 1, 1, 0, 1],
-      [0, 0, 0, 0, 0, 0, 0],
-    ],
-    maxCommands: 20,
-  },
-  {
-    name: localize('보석 왕', "Gem king"),
-    hint: localize('보석을 다 모으고 별로!', "Get every gem, then the star!"),
-    cols: 7, rows: 7,
-    start: { x: 3, y: 3 },
-    grid: [
-      [0, 0, 0, 1, 0, 0, 0],
-      [0, 3, 0, 1, 0, 3, 0],
-      [0, 0, 0, 0, 0, 0, 0],
-      [1, 1, 0, 0, 0, 1, 1],
-      [0, 0, 0, 0, 0, 0, 0],
-      [0, 3, 0, 1, 0, 3, 0],
-      [0, 0, 0, 1, 0, 0, 2],
-    ],
-    maxCommands: 20,
-  },
-  {
-    name: localize('코딩 마스터', "Coding master"),
-    hint: localize('최종 레벨! 모든 보석과 별!', "Final level! Get every gem and the star!"),
-    cols: 7, rows: 7,
-    start: { x: 0, y: 6 },
-    grid: [
-      [3, 0, 1, 0, 0, 3, 2],
-      [0, 0, 1, 0, 1, 0, 0],
-      [0, 1, 0, 0, 1, 0, 1],
-      [0, 1, 0, 1, 0, 0, 0],
-      [0, 0, 0, 1, 0, 1, 0],
-      [1, 0, 1, 0, 0, 0, 0],
-      [0, 0, 0, 0, 1, 3, 0],
-    ],
-    maxCommands: 22,
-  },
-]
+/** 화면 크기에 맞춰 액정 한 점의 크기를 기기 픽셀의 정수배로 정한다. */
+function measureBody(room) {
+  const w = room.clientWidth, h = room.clientHeight, dpr = window.devicePixelRatio || 1, name = w > h * 1.1 ? 'wide' : 'tall', screen = SCREENS[name], rim = BODY[name][window.matchMedia(ROOMY[name]).matches ? 1 : 0]
+  const fit = Math.min((w - rim.x) / screen.w, (h - rim.y) / screen.h) * dpr + 0.01
+  return { name, px: Math.max(1, fit < 3 ? Math.floor(fit * 2) / 2 : Math.floor(fit)) / dpr, hair: 1 / dpr }
+}
 
-function getGemCount(grid) {
-  let count = 0
-  for (const row of grid) {
-    for (const cell of row) {
-      if (cell === CELL_GEM) count++
+const Arrow = () => <svg viewBox="0 0 10 10" width="16" height="16" shapeRendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M4 1h2v1h1v1h1v1h1v2H1V4h1V3h1V2h1z" /></svg>
+
+export default function CodeAdventure() {
+  const [save, setSave] = useState(loadSave)
+  const [game, setGame] = useState(() => { const cursor = firstOpen(save.stars); return { screen: 'menu', cursor, world: LEVELS[cursor].world, level: LEVELS[cursor], program: [], mode: 'edit', mark: -1, line: '', earned: 0 } })
+  const [body, setBody] = useState(null)
+  const roomRef = useRef(null), canvasRef = useRef(null), stageRef = useRef(null), audioRef = useRef(null), resultRef = useRef(null)
+  const gameRef = useRef(game), saveRef = useRef(save)
+  useTouchLock(roomRef)
+
+  const keep = useCallback((patch) => {
+    saveRef.current = { ...saveRef.current, ...patch }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveRef.current)) } catch { /* 저장 없이도 놀 수 있다. */ }
+    setSave(saveRef.current)
+  }, [])
+  const update = useCallback((patch) => { gameRef.current = { ...gameRef.current, ...patch }; setGame(gameRef.current) }, [])
+  const play = useCallback((name, detail) => audioRef.current?.play(name, detail), [])
+
+  const onStage = useEffectEvent((event) => {
+    const { level, program } = gameRef.current
+    if (event.type === 'beat') play('beat', event)
+    if (event.type === 'step') { if (gameRef.current.mark !== event.index) update({ mark: event.index }); play('step') }
+    if (event.type === 'gem') play('gem')
+    if (event.type === 'bump') { play('bump'); navigator.vibrate?.(60) }
+    if (event.type !== 'end') return
+    if (event.outcome !== 'clear') {
+      if (event.outcome === 'short') play('short')
+      update({ mode: event.outcome, mark: event.at, line: mistakeLine(event.outcome, event.at, level) })
+      return
     }
-  }
-  return count
-}
-
-function calculateStars(gemCount, gemsCollected, commandCount, maxCommands) {
-  if (gemCount > 0 && gemsCollected >= gemCount) return 3
-  if (commandCount <= Math.ceil(maxCommands * 0.6)) return 2
-  return 1
-}
-
-function CodeAdventure() {
-  const scale = useGameScale(GAME_W, GAME_H)
-  const containerRef = useRef(null)
-  useTouchLock(containerRef)
-
-  const [gameState, setGameState] = useState('menu')
-  const [levelIdx, setLevelIdx] = useState(0)
-  const [commands, setCommands] = useState([])
-  const [playerPos, setPlayerPos] = useState(() => ({ ...LEVELS[0].start }))
-  const [executing, setExecuting] = useState(false)
-  const [execStep, setExecStep] = useState(-1)
-  const [collectedGems, setCollectedGems] = useState(new Set())
-  const [result, setResult] = useState(null)
-  const [earnedStars, setEarnedStars] = useState(0)
-  const [totalStars, setTotalStars] = useState(0)
-  const [shakeCell, setShakeCell] = useState(null)
-  const [clearedLevels, setClearedLevels] = useState(() => {
-    try {
-      const saved = localStorage.getItem('code-adventure-cleared')
-      return saved ? new Set(JSON.parse(saved)) : new Set()
-    } catch {
-      return new Set()
-    }
+    const earned = rate(level, program, resultRef.current)
+    keep({ stars: saveRef.current.stars.map((value, i) => (i === level.index ? Math.max(value, earned) : value)) })
+    play('clear')
+    for (let i = 0; i < earned; i++) gameClock.setTimeout(() => play('star', { nth: i }), 760 + i * 280)
+    update({ mode: 'clear', mark: -1, earned, line: clearLine(level, earned) })
   })
 
-  const execTimerRef = useRef(null)
-  const playerPosRef = useRef({ x: 0, y: 0 })
-  const collectedGemsRef = useRef(new Set())
-  const level = LEVELS[levelIdx]
-
   useEffect(() => {
-    playerPosRef.current = playerPos
-  }, [playerPos])
-
-  useEffect(() => {
-    collectedGemsRef.current = collectedGems
-  }, [collectedGems])
-
-  const resetLevel = useCallback((idx) => {
-    gameClock.clearTimeout(execTimerRef.current)
-    setLevelIdx(idx)
-    setCommands([])
-    setPlayerPos({ ...LEVELS[idx].start })
-    playerPosRef.current = { ...LEVELS[idx].start }
-    collectedGemsRef.current = new Set()
-    setExecuting(false)
-    setExecStep(-1)
-    setCollectedGems(new Set())
-    setResult(null)
-    setShakeCell(null)
-    setEarnedStars(0)
+    const audio = createPixelCatAudio(), stage = createPixelCatStage({ canvas: canvasRef.current, emit: (event) => onStage(event) })
+    audio.setEnabled(!saveRef.current.muted)
+    audioRef.current = audio; stageRef.current = stage
+    return () => { stage.dispose(); audio.dispose() }
   }, [])
 
-  const startGame = useCallback(() => {
-    setGameState('playing')
-    resetLevel(0)
-    setTotalStars(0)
-  }, [resetLevel])
+  useLayoutEffect(() => {
+    const room = roomRef.current
+    const fit = () => setBody((old) => { const next = measureBody(room); return old && old.name === next.name && old.px === next.px && old.hair === next.hair ? old : next })
+    const observer = new ResizeObserver(fit)
+    observer.observe(room); fit()
+    return () => observer.disconnect()
+  }, [])
+  const shape = body?.name ?? 'tall'
+  useEffect(() => { stageRef.current.reshape(shape) }, [shape])
+  useEffect(() => { stageRef.current.show({ ...game, hint: game.level.hint, stars: save.stars }) }, [game, save.stars])
 
-  const startFromLevel = useCallback((idx) => {
-    setGameState('playing')
-    resetLevel(idx)
-    setTotalStars(0)
-  }, [resetLevel])
+  const touch = useCallback(() => { audioRef.current?.unlock(); stageRef.current?.skipBoot() }, [])
 
-  const addCommand = useCallback((dir) => {
-    if (executing || result) return
-    setCommands(prev => {
-      if (prev.length >= level.maxCommands) return prev
-      return [...prev, dir]
-    })
-  }, [executing, result, level])
+  const openLevel = useCallback((index) => {
+    const level = LEVELS[index]
+    touch(); gameClock.clearTimeouts(); play('go')
+    stageRef.current.home(level); stageRef.current.wipe()
+    update({ screen: 'play', cursor: index, world: level.world, level, program: [], mode: 'edit', mark: -1, line: '', earned: 0 })
+  }, [play, touch, update])
 
-  const removeLastCommand = useCallback(() => {
-    if (executing || result) return
-    setCommands(prev => prev.slice(0, -1))
-  }, [executing, result])
+  const point = useCallback((index) => {
+    const cursor = Math.max(0, Math.min(LEVELS.length - 1, index))
+    touch(); play('move')
+    update({ cursor, world: LEVELS[cursor].world, level: LEVELS[cursor] })
+  }, [play, touch, update])
 
-  const clearCommands = useCallback(() => {
-    if (executing) return
-    setCommands([])
-    setPlayerPos({ ...level.start })
-    setCollectedGems(new Set())
-    setResult(null)
-    setShakeCell(null)
-    setEarnedStars(0)
-  }, [executing, level])
+  const openMenu = useCallback(() => {
+    touch(); gameClock.clearTimeouts(); play('undo')
+    stageRef.current.home(gameRef.current.level); stageRef.current.wipe()
+    update({ screen: 'menu', program: [], mode: 'edit', mark: -1, line: '' })
+  }, [play, touch, update])
 
-  const executeCommands = useCallback(() => {
-    if (commands.length === 0 || executing) return
-    setExecuting(true)
-    setExecStep(0)
-    setPlayerPos({ ...level.start })
-    setCollectedGems(new Set())
-    setResult(null)
-    setShakeCell(null)
-    setEarnedStars(0)
-  }, [commands, executing, level])
+  /** 틀린 뒤에 무엇을 누르든, 맞은 데까지 남기고 다시 짜기로 돌아간다. */
+  const repair = useCallback(() => {
+    const { mode, level, program } = gameRef.current
+    if (mode !== 'bump' && mode !== 'short') return false
+    stageRef.current.home(level)
+    update({ mode: 'edit', mark: -1, line: '', program: keepUntilMistake(program, resultRef.current) })
+    return true
+  }, [update])
+
+  const press = useCallback((dir) => {
+    const { screen, mode, cursor, world } = gameRef.current
+    if (gameClock.isPaused()) return
+    if (screen === 'menu') {
+      if (dir === 'left' || dir === 'right') point(cursor + (dir === 'left' ? -1 : 1))
+      else point(Math.max(0, Math.min(WORLDS.length - 1, world + (dir === 'up' ? -1 : 1))) * LEVELS_PER_WORLD + (cursor % LEVELS_PER_WORLD))
+      return
+    }
+    if (screen !== 'play' || mode === 'run' || mode === 'clear') return
+    touch(); repair()
+    const { level, program } = gameRef.current, next = addCommand(level, program, dir)
+    if (next === program) { play('full'); return }
+    play('add', { dir }); update({ program: next })
+  }, [play, point, repair, touch, update])
+
+  const repeat = useCallback(() => {
+    const { screen, mode, level, program } = gameRef.current
+    if (screen !== 'play' || mode === 'run' || mode === 'clear' || !level.repeat) return
+    touch(); repair()
+    const next = cycleRepeat(level, gameRef.current.program)
+    if (next === program && !program.length) { play('full'); return }
+    play('repeat', { times: next.at(-1)?.times ?? 1 }); update({ program: next })
+  }, [play, repair, touch, update])
+
+  const undo = useCallback(() => {
+    const { screen, mode, program } = gameRef.current
+    if (screen !== 'play' || mode === 'run' || mode === 'clear') return
+    touch(); play('undo')
+    if (!repair()) update({ program: program.slice(0, -1) })
+  }, [play, repair, touch, update])
+
+  const wipeProgram = useCallback(() => {
+    const { screen, mode, level } = gameRef.current
+    if (screen !== 'play' || mode === 'run' || mode === 'clear') return
+    touch(); play('undo'); stageRef.current.home(level)
+    update({ program: [], mode: 'edit', mark: -1, line: '' })
+  }, [play, touch, update])
+
+  const confirm = useCallback(() => {
+    const { screen, mode, level, program, cursor } = gameRef.current
+    if (gameClock.isPaused()) return
+    if (screen === 'menu') { openLevel(cursor); return }
+    if (screen === 'ending') { openMenu(); return }
+    if (mode === 'clear') {
+      if (level.index < LEVELS.length - 1) openLevel(level.index + 1)
+      else { gameClock.clearTimeouts(); play('ending'); stageRef.current.wipe(); update({ screen: 'ending', line: localize('서른 판을 모두 해냈어! 고양이가 별나라에 닿았어.', 'All thirty stages done! The cat has reached the stars.') }) }
+      return
+    }
+    if (mode === 'run') return
+    touch()
+    if (repair()) { play('go'); return }
+    if (!program.length) { play('full'); return }
+    play('go')
+    resultRef.current = runProgram(level, program)
+    stageRef.current.run(level, resultRef.current)
+    update({ mode: 'run', mark: 0, line: '' })
+  }, [openLevel, openMenu, play, repair, touch, update])
 
   useEffect(() => {
-    if (!executing || execStep < 0) return
-
-    execTimerRef.current = gameClock.setTimeout(() => {
-      const dir = DIR[commands[execStep]]
-      const prev = playerPosRef.current
-      const nx = prev.x + dir.dx
-      const ny = prev.y + dir.dy
-
-      if (nx < 0 || nx >= level.cols || ny < 0 || ny >= level.rows) {
-        setExecuting(false)
-        setResult('crash')
-        setShakeCell({ x: prev.x, y: prev.y })
-        return
-      }
-
-      if (level.grid[ny][nx] === CELL_WALL) {
-        setExecuting(false)
-        setResult('crash')
-        setShakeCell({ x: nx, y: ny })
-        return
-      }
-
-      const newPos = { x: nx, y: ny }
-      setPlayerPos(newPos)
-
-      if (level.grid[ny][nx] === CELL_GEM) {
-        const gemKey = `${nx},${ny}`
-        setCollectedGems(prev2 => {
-          const next = new Set(prev2)
-          next.add(gemKey)
-          return next
-        })
-      }
-
-      if (level.grid[ny][nx] === CELL_STAR) {
-        setExecuting(false)
-        setResult('success')
-
-        const gemCount = getGemCount(level.grid)
-        const gemsCollected = collectedGemsRef.current.size
-        const stars = calculateStars(gemCount, gemsCollected, commands.length, level.maxCommands)
-        setEarnedStars(stars)
-        setTotalStars(t => t + stars)
-
-        setClearedLevels(prev2 => {
-          const next = new Set(prev2)
-          next.add(levelIdx)
-          try {
-            localStorage.setItem('code-adventure-cleared', JSON.stringify([...next]))
-          } catch { /* noop */ }
-          return next
-        })
-        return
-      }
-
-      if (execStep + 1 >= commands.length) {
-        setExecuting(false)
-        setResult('fail')
-      } else {
-        setExecStep(s => s + 1)
-      }
-    }, 400)
-
-    return () => gameClock.clearTimeout(execTimerRef.current)
-  }, [executing, execStep, commands, level, levelIdx])
-
-  const nextLevel = useCallback(() => {
-    if (levelIdx < LEVELS.length - 1) {
-      resetLevel(levelIdx + 1)
-    } else {
-      setGameState('complete')
+    const onKey = (event) => {
+      const dir = KEYS[event.key], act = dir ? () => press(dir) : { Enter: confirm, Backspace: undo, Escape: wipeProgram, x: repeat }[keyOf(event)]
+      if (!act) return
+      event.preventDefault()
+      if (!event.repeat || dir) act()
     }
-  }, [levelIdx, resetLevel])
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [confirm, press, repeat, undo, wipeProgram])
 
-  useEffect(() => {
-    const handleKey = (e) => {
-      if (gameState !== 'playing') return
-      if (executing) return
+  const toggleSound = () => { const muted = !save.muted; touch(); audioRef.current.setEnabled(!muted); keep({ muted }) }
 
-      switch (e.key) {
-        case 'ArrowUp': e.preventDefault(); addCommand('up'); break
-        case 'ArrowDown': e.preventDefault(); addCommand('down'); break
-        case 'ArrowLeft': e.preventDefault(); addCommand('left'); break
-        case 'ArrowRight': e.preventDefault(); addCommand('right'); break
-        case 'Enter': e.preventDefault(); result ? (result === 'success' ? nextLevel() : clearCommands()) : executeCommands(); break
-        case 'Backspace': e.preventDefault(); removeLastCommand(); break
-        case 'Escape': e.preventDefault(); clearCommands(); break
-        default: break
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [gameState, executing, addCommand, removeLastCommand, clearCommands, executeCommands, result, nextLevel])
-
-  const cellSize = Math.min(
-    Math.floor((GAME_W - 40) / level.cols),
-    Math.floor(280 / level.rows)
-  )
-  const gridW = cellSize * level.cols
-  const gridH = cellSize * level.rows
-
-  const renderGrid = () => (
-    <div
-      className="ca-grid"
-      style={{ width: gridW, height: gridH }}
-    >
-      {level.grid.map((row, y) =>
-        row.map((cell, x) => {
-          const isPlayer = playerPos.x === x && playerPos.y === y
-          const isGemCollected = collectedGems.has(`${x},${y}`)
-          const isShake = shakeCell && shakeCell.x === x && shakeCell.y === y
-
-          return (
-            <div
-              key={`${x}-${y}`}
-              className={[
-                'ca-cell',
-                cell === CELL_WALL ? 'ca-cell-wall' : '',
-                isShake ? 'ca-cell-shake' : '',
-              ].join(' ')}
-              style={{
-                width: cellSize,
-                height: cellSize,
-                left: x * cellSize,
-                top: y * cellSize,
-              }}
-            >
-              {cell === CELL_STAR && !isPlayer && (
-                <span className="ca-cell-icon ca-star">⭐</span>
-              )}
-              {cell === CELL_GEM && !isGemCollected && (
-                <span className="ca-cell-icon ca-gem">💎</span>
-              )}
-              {cell === CELL_WALL && (
-                <span className="ca-cell-icon">🧱</span>
-              )}
-              {isPlayer && (
-                <span className={`ca-player ${result === 'success' ? 'ca-player-win' : ''} ${result === 'crash' ? 'ca-player-crash' : ''}`}>
-                  🐱
-                </span>
-              )}
-            </div>
-          )
-        })
-      )}
-    </div>
-  )
-
-  const renderCommands = () => (
-    <div className="ca-commands-area">
-      <div className="ca-commands-label">
-        {localize("명령어 (", "Commands (")}{commands.length}/{level.maxCommands})
-      </div>
-      <div className="ca-commands-list">
-        {commands.length === 0 && (
-          <span className="ca-commands-empty">{localize("방향 버튼을 눌러 명령을 추가하세요", "Tap arrows to add commands")}</span>
-        )}
-        {commands.map((cmd, i) => (
-          <span
-            key={i}
-            className={`ca-command-item ${executing && i === execStep ? 'ca-command-active' : ''} ${executing && i < execStep ? 'ca-command-done' : ''}`}
-          >
-            {DIR[cmd].emoji}
-          </span>
-        ))}
-      </div>
-    </div>
-  )
-
-  const renderControls = () => (
-    <div className="ca-controls">
-      <div className="ca-dir-pad">
-        <button className="ca-dir-btn ca-dir-up" onClick={() => addCommand('up')} disabled={executing || !!result}>⬆️</button>
-        <div className="ca-dir-mid">
-          <button className="ca-dir-btn ca-dir-left" onClick={() => addCommand('left')} disabled={executing || !!result}>⬅️</button>
-          <button className="ca-dir-btn ca-dir-right" onClick={() => addCommand('right')} disabled={executing || !!result}>➡️</button>
-        </div>
-        <button className="ca-dir-btn ca-dir-down" onClick={() => addCommand('down')} disabled={executing || !!result}>⬇️</button>
-      </div>
-      <div className="ca-action-btns">
-        <button className="ca-run-btn" onClick={executeCommands} disabled={executing || commands.length === 0 || !!result}>
-          {localize("▶️ 실행하기", "▶️ Run")}
-        </button>
-        <div className="ca-sub-btns">
-          <button className="ca-action-btn ca-btn-undo" onClick={removeLastCommand} disabled={executing || commands.length === 0 || !!result}>
-            {localize("↩️ 되돌리기", "↩️ Undo")}
-          </button>
-          <button className="ca-action-btn ca-btn-clear" onClick={clearCommands} disabled={executing}>
-            {localize("🗑️ 지우기", "🗑️ Clear")}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-
-  const renderResultOverlay = () => {
-    if (!result) return null
-
-    if (result === 'success') {
-      return (
-        <div className="ca-overlay ca-overlay-success">
-          <div className="ca-overlay-content">
-            <span className="ca-overlay-emoji">🎉</span>
-            <h2>{localize("레벨 클리어!", "Level clear!")}</h2>
-            <p>{level.name} {localize("완료!", "Done!")}</p>
-            <div className="ca-stars-display">
-              {[1, 2, 3].map(i => (
-                <span key={i} className={`ca-star-icon ${i <= earnedStars ? 'ca-star-earned' : ''}`}>
-                  ⭐
-                </span>
-              ))}
-            </div>
-            <button className="ca-overlay-btn" onClick={nextLevel}>
-              {levelIdx < LEVELS.length - 1 ? localize('다음 레벨 →', "Next level →") : localize('🏆 완료!', "🏆 Done!")}
-            </button>
-          </div>
-        </div>
-      )
-    }
-
-    return (
-      <div className="ca-overlay ca-overlay-fail">
-        <div className="ca-overlay-content">
-          <span className="ca-overlay-emoji">{result === 'crash' ? '💥' : '🤔'}</span>
-          <h2>{result === 'crash' ? localize('부딪혔어요!', "You hit a wall!") : localize('별에 도착 못했어요!', "You missed the star!")}</h2>
-          <p>{localize("다시 시도해보세요!", "Try again!")}</p>
-          <button className="ca-overlay-btn" onClick={clearCommands}>
-            {localize("다시 도전 🔄", "Retry 🔄")}
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  if (gameState === 'menu') {
-    return (
-      <div ref={containerRef} className="ca-container">
-        <Link to="/" className="ca-back-button">{localize("← 홈으로", "← Home")}</Link>
-        <div className="ca-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
-          <div className="ca-area" style={{ width: GAME_W, height: GAME_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-            <div className="ca-menu">
-              <span className="ca-menu-emoji">🐱</span>
-              <h1 className="ca-menu-title">{localize("코딩 어드벤처", "Code Adventure")}</h1>
-              <p className="ca-menu-desc">
-                {localize("명령어를 만들어서", "Build a program to")}<br />{localize("고양이를 별까지 데려가세요!", "guide the cat to the star!")}
-              </p>
-              <div className="ca-menu-features">
-                <div className="ca-feature">{localize("🧩 30개 레벨", "🧩 30 levels")}</div>
-                <div className="ca-feature">{localize("💎 보석 수집", "💎 Collect gems")}</div>
-                <div className="ca-feature">{localize("🧠 코딩 사고력", "🧠 Think like a coder")}</div>
-              </div>
-              <button className="ca-menu-start" onClick={startGame}>
-                {localize("시작하기 🚀", "Play 🚀")}
-              </button>
-              <div className="ca-level-select">
-                <p className="ca-level-select-title">{localize("레벨 선택", "Pick a level")}</p>
-                <div className="ca-level-btns">
-                  {LEVELS.map((lv, i) => (
-                    <button
-                      key={i}
-                      className={`ca-level-btn ${clearedLevels.has(i) ? 'ca-level-cleared' : ''}`}
-                      onClick={() => startFromLevel(i)}
-                    >
-                      {i + 1}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (gameState === 'complete') {
-    return (
-      <div ref={containerRef} className="ca-container">
-        <Link to="/" className="ca-back-button">{localize("← 홈으로", "← Home")}</Link>
-        <div className="ca-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
-          <div className="ca-area" style={{ width: GAME_W, height: GAME_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-            <div className="ca-menu ca-complete">
-              <span className="ca-menu-emoji">🏆</span>
-              <h1 className="ca-menu-title">{localize("축하해요!", "Well done!")}</h1>
-              <p className="ca-menu-desc">
-                {localize("모든 레벨을 클리어했어요!", "You cleared every level!")}<br />
-                {localize("당신은 코딩 마스터!", "You are a coding master!")}
-              </p>
-              <div className="ca-total-stars">
-                {localize("총 ⭐", "Total ⭐")} {totalStars}{localize("개", "")}
-              </div>
-              <button className="ca-menu-start" onClick={startGame}>
-                {localize("다시 도전 🔄", "Retry 🔄")}
-              </button>
-              <button className="ca-menu-start ca-menu-home" onClick={() => setGameState('menu')}>
-                {localize("메뉴로", "Menu")}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
+  const { screen, mode, level, program, world, cursor } = game
+  const inMenu = screen === 'menu', editing = screen === 'play' && mode !== 'run' && mode !== 'clear', menu = SCREENS[shape].menu
+  const place = ({ x, y, w, h }) => ({ left: `calc(var(--px) * ${x})`, top: `calc(var(--px) * ${y})`, width: `calc(var(--px) * ${w})`, height: `calc(var(--px) * ${h})` })
+  const aName = inMenu ? localize('고른 판 열기', 'Open this stage') : screen === 'ending' ? localize('처음 화면으로', 'Back to the title') : mode === 'clear' ? (level.index < LEVELS.length - 1 ? localize('다음 판', 'Next stage') : localize('마지막 이야기', 'See the ending')) : mode === 'edit' || mode === 'run' ? localize('실행', 'Run') : localize('고치기', 'Fix it')
 
   return (
-    <div ref={containerRef} className="ca-container">
-      <Link to="/" className="ca-back-button">{localize("← 홈으로", "← Home")}</Link>
-      <div className="ca-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
-        <div className="ca-area" style={{ width: GAME_W, height: GAME_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-          <div className="ca-hud">
-            <span className="ca-level-label">Lv.{levelIdx + 1}</span>
-            <span className="ca-level-name">{level.name}</span>
-            <button className="ca-menu-btn" aria-label={localize("레벨 선택 메뉴", "Level menu")} onClick={() => { gameClock.clearTimeout(execTimerRef.current); setExecuting(false); setExecStep(-1); setGameState('menu') }}>☰</button>
+    <div ref={roomRef} className="gb-room" data-phase={screen === 'play' ? 'playing' : screen} data-mode={mode} data-shape={shape} style={body ? { '--px': `${body.px}px`, '--hair': `${body.hair}px` } : undefined}>
+      <section className="gb-shell" aria-label={localize('휴대용 게임기', 'Handheld game console')}>
+        <i className="gb-screw" /><i className="gb-screw" /><i className="gb-screw" /><i className="gb-screw" />
+        <div className="gb-bezel">
+          <span className="gb-lamp" aria-hidden="true" />
+          <div className="gb-lcd" style={{ width: `calc(var(--px) * ${SCREENS[shape].w})`, height: `calc(var(--px) * ${SCREENS[shape].h})` }}
+            onClick={(event) => { if (event.target.closest('button')) return; if (screen === 'ending' || ['clear', 'bump', 'short'].includes(mode)) confirm(); else touch() }}>
+            <canvas ref={canvasRef} className="gb-canvas" aria-hidden="true" />
+            {inMenu && (
+              <>
+                <h1 className="gb-hidden">{localize('코딩 어드벤처', 'Code Adventure')}</h1>
+                <button className="gb-hit" style={place({ x: menu.card.x, y: menu.card.y - 4, w: 34, h: menu.card.h })} disabled={world === 0} aria-label={localize('앞 월드', 'Previous world')} onClick={() => point((world - 1) * LEVELS_PER_WORLD)} />
+                <button className="gb-hit" style={place({ x: menu.card.x + menu.card.w - 34, y: menu.card.y - 4, w: 34, h: menu.card.h })} disabled={world === WORLDS.length - 1} aria-label={localize('다음 월드', 'Next world')} onClick={() => point((world + 1) * LEVELS_PER_WORLD)} />
+                {Array.from({ length: LEVELS_PER_WORLD }, (_, i) => {
+                  const index = world * LEVELS_PER_WORLD + i
+                  return <button key={i} className="gb-hit gb-stage" style={place({ ...menu.node, x: menu.node.x + menu.node.w * i })} aria-pressed={index === cursor} aria-label={localize(`${index + 1}판 ${LEVELS[index].name}, 별 ${save.stars[index]}개`, `Stage ${index + 1}, ${LEVELS[index].name}, ${save.stars[index]} stars`)} onClick={() => (index === cursor ? openLevel(index) : point(index))} />
+                })}
+                <button className="gb-hit" style={place(menu.start)} aria-label={localize('시작하기', 'Start')} onClick={() => openLevel(cursor)} />
+              </>
+            )}
+            {screen === 'play' && (
+              <ol className="gb-hidden" aria-label={localize('내 프로그램', 'My program')}>
+                {program.map((command, i) => <li key={i} className="ca-command-item" aria-current={i === game.mark ? 'step' : undefined}>{DIR_NAMES[command.dir]}{command.times > 1 && ` ×${command.times}`}</li>)}
+              </ol>
+            )}
           </div>
-          <div className="ca-hint">{level.hint}</div>
-          <div className="ca-grid-wrapper">
-            {renderGrid()}
-          </div>
-          {renderCommands()}
-          {renderControls()}
-          {renderResultOverlay()}
         </div>
-      </div>
-      <div className="ca-instructions">
-        {localize("방향키로 명령 추가 · Enter로 실행 · Backspace로 되돌리기", "Arrows add commands · Enter to run · Backspace to undo")}
-      </div>
+
+        <p className="gb-brand" aria-hidden="true">IAN<b>POCKET</b></p>
+
+        <div className="gb-pad" role="group" aria-label={localize('십자키', 'Direction pad')}>
+          {Object.entries(DIR_NAMES).map(([dir, name]) => <button key={dir} className={`gb-dir is-${dir}`} aria-label={name} disabled={!inMenu && !editing} onClick={() => press(dir)}><Arrow /></button>)}
+          <button className="gb-times" aria-label={localize('마지막 명령 반복 바꾸기', 'Repeat the last command')} disabled={!editing || !level.repeat} onClick={repeat}>{!inMenu && level.repeat ? '×2' : ''}</button>
+        </div>
+
+        <div className="gb-ab">
+          <div className="gb-round is-b"><button aria-label={localize('한 칸 취소', 'Undo')} disabled={!editing || !program.length} onClick={undo}>B</button><span aria-hidden="true">{localize('취소', 'Undo')}</span></div>
+          <div className="gb-round is-a"><button aria-label={aName} disabled={mode === 'run'} onClick={confirm}>A</button><span aria-hidden="true">{localize('실행', 'Run')}</span></div>
+        </div>
+
+        <div className="gb-pills">
+          <div className="gb-pill"><button aria-label={localize('모두 지우기', 'Clear all')} disabled={!editing || !program.length} onClick={wipeProgram} /><span aria-hidden="true">{localize('지우기', 'Clear')}</span></div>
+          <div className="gb-pill"><button aria-label={inMenu ? localize('처음부터 하기', 'Play from the first stage') : localize('레벨 선택 메뉴', 'Level menu')} onClick={() => (inMenu ? openLevel(0) : openMenu())} /><span aria-hidden="true">{localize('메뉴', 'Menu')}</span></div>
+          <SoundButton className="gb-sound" muted={save.muted} onToggle={toggleSound} />
+        </div>
+        <i className="gb-speaker" />
+      </section>
+      <p className="gb-hidden" role="status">{screen === 'play' ? game.line || (program.length ? '' : level.hint) : ''}</p>
     </div>
   )
 }
-
-export default CodeAdventure

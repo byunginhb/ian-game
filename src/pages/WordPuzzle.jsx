@@ -1,353 +1,223 @@
-import { localize } from '../lib/locale.js'
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { Link } from 'react-router-dom'
-import { useGameScale } from '../hooks/useGameScale'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import SoundButton from '../components/SoundButton'
+import { useArcade } from '../hooks/useArcade'
 import { useTouchLock } from '../hooks/useTouchLock'
+import { keyOf } from '../lib/keys'
+import { gameClock } from '../lib/gameClock'
+import { language, localize } from '../lib/locale.js'
+import { createNeonAudio } from '../lib/neonAudio'
+import { createNeonStage } from '../lib/neonStage'
+import { NEON } from '../lib/neonTubes'
+import { SHOPS, STAR_TOTAL, createRound, firstDark, guess, readStars, signText, starsFor } from '../lib/neonWords'
 import './WordPuzzle.css'
 
-const GAME_W = 400
-const GAME_H = 680
+const read = (key) => { try { return localStorage.getItem(key) } catch { return null } }
+const parse = (raw) => ({ stars: readStars(raw, read('wp-cleared'), read('wp-stars')) })
+const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
 
-const KEYBOARD_ROWS = [
-  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
-  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
-  ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
-]
-
-const LEVELS = [
-  // Tier 1: 3글자 쉬운 단어 (하트 5)
-  { word: 'cat', emoji: '🐱', hint: localize('야옹하고 울어요', 'I say meow'), maxHearts: 5 },
-  { word: 'dog', emoji: '🐶', hint: localize('멍멍 짖어요', 'I bark'), maxHearts: 5 },
-  { word: 'sun', emoji: '☀️', hint: localize('하늘에서 빛나요', 'I shine in the sky'), maxHearts: 5 },
-  { word: 'cup', emoji: '🥤', hint: localize('물을 마셔요', 'Drink from me'), maxHearts: 5 },
-  { word: 'hat', emoji: '🎩', hint: localize('머리에 써요', 'Wear me on your head'), maxHearts: 5 },
-  // Tier 2: 3~4글자 (하트 5)
-  { word: 'fish', emoji: '🐟', hint: localize('물속에 살아요', 'I live underwater'), maxHearts: 5 },
-  { word: 'bird', emoji: '🐦', hint: localize('하늘을 날아요', 'I fly in the sky'), maxHearts: 5 },
-  { word: 'cake', emoji: '🎂', hint: localize('생일에 먹어요', 'A birthday treat'), maxHearts: 5 },
-  { word: 'frog', emoji: '🐸', hint: localize('개굴개굴 울어요', 'I croak'), maxHearts: 5 },
-  { word: 'moon', emoji: '🌙', hint: localize('밤에 빛나요', 'I shine at night'), maxHearts: 5 },
-  // Tier 3: 5글자 (하트 4)
-  { word: 'apple', emoji: '🍎', hint: localize('빨간 과일이에요', 'A crunchy red fruit'), maxHearts: 4 },
-  { word: 'happy', emoji: '😊', hint: localize('기분이 좋아요', 'Feeling good'), maxHearts: 4 },
-  { word: 'mouse', emoji: '🐭', hint: localize('찍찍 울어요', 'I squeak'), maxHearts: 4 },
-  { word: 'lemon', emoji: '🍋', hint: localize('노란 과일, 시어요', 'A sour yellow fruit'), maxHearts: 4 },
-  { word: 'tiger', emoji: '🐯', hint: localize('줄무늬 동물이에요', 'A striped big cat'), maxHearts: 4 },
-  // Tier 4: 6글자 (하트 4)
-  { word: 'banana', emoji: '🍌', hint: localize('노란 과일, 길어요', 'A long yellow fruit'), maxHearts: 4 },
-  { word: 'rabbit', emoji: '🐰', hint: localize('깡충깡충 뛰어요', 'I hop and have long ears'), maxHearts: 4 },
-  { word: 'orange', emoji: '🍊', hint: localize('주황색 과일이에요', 'A citrus fruit named for its color'), maxHearts: 4 },
-  { word: 'flower', emoji: '🌸', hint: localize('봄에 피어요', 'I bloom in spring'), maxHearts: 4 },
-  { word: 'turtle', emoji: '🐢', hint: localize('느리지만 열심히 가요', 'I move slowly and carry a shell'), maxHearts: 4 },
-  // Tier 5: 복합 (하트 3)
-  { word: 'pencil', emoji: '✏️', hint: localize('글씨를 써요', 'Write with me'), maxHearts: 3 },
-  { word: 'school', emoji: '🏫', hint: localize('공부하는 곳이에요', 'A place to learn'), maxHearts: 3 },
-  { word: 'rocket', emoji: '🚀', hint: localize('우주로 날아가요', 'I fly into space'), maxHearts: 3 },
-  { word: 'dragon', emoji: '🐉', hint: localize('불을 뿜어요', 'I breathe fire'), maxHearts: 3 },
-  { word: 'window', emoji: '🪟', hint: localize('밖을 볼 수 있어요', 'Look outside through me'), maxHearts: 3 },
-  // Tier 6: 고난도 (하트 3)
-  { word: 'rainbow', emoji: '🌈', hint: localize('비 온 뒤 나타나요', 'I appear after rain'), maxHearts: 3 },
-  { word: 'dolphin', emoji: '🐬', hint: localize('바다에서 뛰어올라요', 'I leap out of the sea'), maxHearts: 3 },
-  { word: 'popcorn', emoji: '🍿', hint: localize('영화관에서 먹어요', 'A crunchy movie snack'), maxHearts: 3 },
-  { word: 'penguin', emoji: '🐧', hint: localize('얼음 위에 살아요', 'I live on ice'), maxHearts: 3 },
-  { word: 'diamond', emoji: '💎', hint: localize('반짝이는 보석이에요', 'A sparkling gem'), maxHearts: 3 },
-]
-
-function calculateStars(remainingHearts, maxHearts) {
-  if (remainingHearts === maxHearts) return 3
-  if (remainingHearts >= Math.ceil(maxHearts / 2)) return 2
-  return 1
+function speak(word) {
+  const line = new SpeechSynthesisUtterance(word)
+  line.lang = 'en-US'; line.rate = 0.8
+  window.speechSynthesis.cancel(); window.speechSynthesis.speak(line)
 }
 
-function WordPuzzle() {
-  const scale = useGameScale(GAME_W, GAME_H)
-  const containerRef = useRef(null)
-  useTouchLock(containerRef)
-
-  const [gameState, setGameState] = useState('menu') // menu | playing | complete
-  const [levelIdx, setLevelIdx] = useState(0)
-  const [guessed, setGuessed] = useState(new Set())
-  const [wrong, setWrong] = useState(new Set())
-  const [hearts, setHearts] = useState(5)
-  const [showResult, setShowResult] = useState(null) // null | 'success' | 'fail'
-  const [clearedLevels, setClearedLevels] = useState(() => {
-    try {
-      const saved = localStorage.getItem('wp-cleared')
-      if (!saved) return new Set()
-      const parsed = JSON.parse(saved)
-      if (!Array.isArray(parsed)) return new Set()
-      return new Set(parsed.filter((v) => Number.isInteger(v) && v >= 0 && v < LEVELS.length))
-    } catch { return new Set() }
-  })
-  const [levelStars, setLevelStars] = useState(() => {
-    try {
-      const saved = localStorage.getItem('wp-stars')
-      if (!saved) return {}
-      const parsed = JSON.parse(saved)
-      if (typeof parsed !== 'object' || parsed === null) return {}
-      return parsed
-    } catch { return {} }
-  })
-
-  const level = LEVELS[levelIdx]
-
-  const saveClearedLevels = useCallback((cleared, stars) => {
-    try {
-      localStorage.setItem('wp-cleared', JSON.stringify([...cleared]))
-      localStorage.setItem('wp-stars', JSON.stringify(stars))
-    } catch { /* noop */ }
-  }, [])
-
-  const resetLevel = useCallback((idx) => {
-    const lv = LEVELS[idx]
-    setGuessed(new Set())
-    setWrong(new Set())
-    setHearts(lv.maxHearts)
-    setShowResult(null)
-  }, [])
-
-  const startFromLevel = useCallback((idx) => {
-    setLevelIdx(idx)
-    resetLevel(idx)
-    setGameState('playing')
-  }, [resetLevel])
-
-  const handleLetterSelect = useCallback((letter) => {
-    if (showResult) return
-    const lower = letter.toLowerCase()
-    if (guessed.has(lower) || wrong.has(lower)) return
-
-    if (level.word.includes(lower)) {
-      const newGuessed = new Set([...guessed, lower])
-      setGuessed(newGuessed)
-
-      // check win
-      const allRevealed = [...level.word].every((ch) => newGuessed.has(ch))
-      if (allRevealed) {
-        const stars = calculateStars(hearts, level.maxHearts)
-        const newCleared = new Set([...clearedLevels, levelIdx])
-        const newStars = { ...levelStars, [levelIdx]: Math.max(stars, levelStars[levelIdx] || 0) }
-        setClearedLevels(newCleared)
-        setLevelStars(newStars)
-        saveClearedLevels(newCleared, newStars)
-        setShowResult('success')
-      }
-    } else {
-      const newWrong = new Set([...wrong, lower])
-      setWrong(newWrong)
-      const newHearts = hearts - 1
-      setHearts(newHearts)
-
-      if (newHearts <= 0) {
-        setShowResult('fail')
-      }
-    }
-  }, [showResult, guessed, wrong, level, hearts, clearedLevels, levelIdx, levelStars, saveClearedLevels])
-
-  const handleNextLevel = useCallback(() => {
-    if (levelIdx + 1 >= LEVELS.length) {
-      setGameState('complete')
-    } else {
-      startFromLevel(levelIdx + 1)
-    }
-  }, [levelIdx, startFromLevel])
-
-  const handleRetry = useCallback(() => {
-    resetLevel(levelIdx)
-  }, [levelIdx, resetLevel])
-
-  // keyboard input
-  useEffect(() => {
-    if (gameState !== 'playing') return
-
-    const onKey = (e) => {
-      const key = e.key.toUpperCase()
-      if (key.length === 1 && key >= 'A' && key <= 'Z') {
-        e.preventDefault()
-        handleLetterSelect(key)
-      }
-      if (e.key === 'Enter' && showResult === 'success') {
-        handleNextLevel()
-      }
-      if (e.key === 'Enter' && showResult === 'fail') {
-        handleRetry()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [gameState, handleLetterSelect, showResult, handleNextLevel, handleRetry])
-
-  const totalStars = Object.values(levelStars).reduce((sum, s) => sum + s, 0)
-  const earnedStars = showResult === 'success' ? calculateStars(hearts, level.maxHearts) : 0
-
+function Stars({ count }) {
   return (
-    <div ref={containerRef} className="wp-container">
-      <Link to="/" className="wp-back-button">{localize('← 홈으로', '← Home')}</Link>
+    <span className="wp-stars" role="img" aria-label={localize(`별 ${count}개`, `${count} of 3 stars`)}>
+      {[1, 2, 3].map((n) => <svg key={n} viewBox="0 0 24 24" className={n <= count ? 'is-lit' : ''} aria-hidden="true"><path d="m12 2.8 2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.4l-5.8 3.2 1.3-6.5L2.7 9.6l6.5-.8z" /></svg>)}
+    </span>
+  )
+}
 
-      <div className="wp-wrapper" style={{ width: GAME_W * scale, height: GAME_H * scale }}>
-        <div
-          className="wp-area"
-          style={{ width: GAME_W, height: GAME_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}
-        >
-          {/* ===== Menu ===== */}
-          {gameState === 'menu' && (
-            <div className="wp-menu">
-              <div className="wp-menu-emoji">🔤</div>
-              <h2 className="wp-menu-title">Word Puzzle</h2>
-              <p className="wp-menu-desc">
-                {localize('이모지 힌트를 보고', 'Use the emoji clue')}<br />{localize('영어 단어를 맞춰보세요!', 'to guess the word!')}
-              </p>
-              <button className="wp-menu-start" onClick={() => startFromLevel(0)}>
-                {localize('게임 시작', 'Start')}
-              </button>
+function Fuses({ left, max }) {
+  return (
+    <span className="wp-fuses" role="img" aria-label={localize(`퓨즈 ${left}개 남음`, `${left} of ${max} fuses left`)}>
+      {Array.from({ length: max }, (_, i) => (
+        <svg key={i} viewBox="0 0 18 40" className={i < left ? '' : 'is-blown'} aria-hidden="true">
+          <rect x="3" y="7" width="12" height="26" className="wp-fuse-glass" />
+          <path d={i < left ? 'M9 8v24' : 'M9 8v7l-2 2M9 32v-7l2-2'} className="wp-fuse-wire" />
+          <rect x="2" y="1" width="14" height="9" className="wp-fuse-cap" /><rect x="2" y="30" width="14" height="9" className="wp-fuse-cap" />
+        </svg>
+      ))}
+    </span>
+  )
+}
 
-              <div className="wp-level-select">
-                <div className="wp-level-select-title">
-                  ⭐ {totalStars} / {LEVELS.length * 3} {localize('— 레벨 선택', '— Pick a level')}
-                </div>
-                <div className="wp-level-btns">
-                  {LEVELS.map((_, i) => (
-                    <button
-                      key={i}
-                      className={`wp-level-btn${clearedLevels.has(i) ? ' wp-level-cleared' : ''}`}
-                      onClick={() => startFromLevel(i)}
-                    >
-                      {i + 1}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ===== Playing ===== */}
-          {gameState === 'playing' && (
-            <>
-              {/* HUD */}
-              <div className="wp-hud">
-                <div className="wp-level-label">Lv.{levelIdx + 1}</div>
-                <div className="wp-hearts">
-                  {Array.from({ length: level.maxHearts }, (_, i) => (
-                    <span key={i} className={i >= hearts ? 'wp-heart-lost' : ''}>
-                      ❤️
-                    </span>
-                  ))}
-                </div>
-                <button className="wp-menu-btn" onClick={() => setGameState('menu')}>☰</button>
-              </div>
-
-              {/* Hint */}
-              <div className="wp-hint-area">
-                <span className="wp-hint-emoji">{level.emoji}</span>
-                <div className="wp-hint-text">{level.hint}</div>
-              </div>
-
-              {/* Word slots */}
-              <div className="wp-word-area">
-                {[...level.word].map((ch, i) => {
-                  const revealed = guessed.has(ch)
-                  return (
-                    <div
-                      key={i}
-                      className={`wp-letter-slot${revealed ? ' wp-letter-revealed' : ''}`}
-                    >
-                      {revealed ? ch.toUpperCase() : ''}
-                    </div>
-                  )
-                })}
-              </div>
-
-              {/* Keyboard */}
-              <div className="wp-keyboard">
-                {KEYBOARD_ROWS.map((row, ri) => (
-                  <div key={ri} className="wp-kb-row">
-                    {row.map((letter) => {
-                      const lower = letter.toLowerCase()
-                      const isCorrect = guessed.has(lower)
-                      const isWrong = wrong.has(lower)
-                      let cls = 'wp-kb-key'
-                      if (isCorrect) cls += ' wp-kb-correct'
-                      if (isWrong) cls += ' wp-kb-wrong'
-                      return (
-                        <button
-                          key={letter}
-                          className={cls}
-                          disabled={isCorrect || isWrong || showResult !== null}
-                          onClick={() => handleLetterSelect(letter)}
-                        >
-                          {letter}
-                        </button>
-                      )
-                    })}
-                  </div>
-                ))}
-              </div>
-
-              {/* Success overlay */}
-              {showResult === 'success' && (
-                <div className="wp-overlay wp-overlay-success">
-                  <div className="wp-overlay-content">
-                    <span className="wp-overlay-emoji">🎉</span>
-                    <h2>{localize('정답!', 'Correct!')}</h2>
-                    <div className="wp-overlay-word">{level.word}</div>
-                    <div className="wp-stars-display">
-                      {[1, 2, 3].map((s) => (
-                        <span
-                          key={s}
-                          className={`wp-star-icon${s <= earnedStars ? ' wp-star-earned' : ''}`}
-                          style={{ animationDelay: `${s * 0.15}s` }}
-                        >
-                          ⭐
-                        </span>
-                      ))}
-                    </div>
-                    <button className="wp-overlay-btn" onClick={handleNextLevel}>
-                      {levelIdx + 1 >= LEVELS.length ? localize('완료!', 'Done!') : localize('다음 레벨 →', 'Next level →')}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Fail overlay */}
-              {showResult === 'fail' && (
-                <div className="wp-overlay wp-overlay-fail">
-                  <div className="wp-overlay-content">
-                    <span className="wp-overlay-emoji">😢</span>
-                    <h2>{localize('아쉬워요!', 'So close!')}</h2>
-                    <p>{localize('정답은...', 'The answer was...')}</p>
-                    <div className="wp-overlay-word">{level.word}</div>
-                    <div>
-                      <button className="wp-overlay-btn wp-overlay-btn-retry" onClick={handleRetry}>
-                        {localize('다시 도전', 'Try again')}
-                      </button>
-                      <button className="wp-overlay-btn wp-overlay-btn-menu" onClick={() => setGameState('menu')}>
-                        {localize('메뉴로', 'Menu')}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-
-          {/* ===== Complete ===== */}
-          {gameState === 'complete' && (
-            <div className="wp-menu wp-complete">
-              <div className="wp-menu-emoji">🏆</div>
-              <h2 className="wp-menu-title">{localize('축하합니다!', 'Congratulations!')}</h2>
-              <p className="wp-menu-desc">{localize('모든 레벨을 클리어했어요!', 'You beat every level!')}</p>
-              <div className="wp-total-stars">⭐ {totalStars} / {LEVELS.length * 3}</div>
-              <button className="wp-menu-start" onClick={() => setGameState('menu')}>
-                {localize('메뉴로 돌아가기', 'Back to menu')}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="wp-instructions">{localize('알파벳을 눌러 단어를 완성하세요', 'Tap letters to spell the word')}</div>
+/** 거리 지도: 그림은 캔버스가, 넘기기와 누르기는 브라우저의 가로 스크롤과 단추가 맡는다. */
+function Street({ stars, layout, focusShop, scrollerRef, onScroll, onPick }) {
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current
+    if (!scroller || !layout) return
+    scroller.scrollLeft = layout.lead + layout.pitch * (focusShop + 0.5) - scroller.clientWidth / 2
+    onScroll(scroller.scrollLeft)
+  }, [focusShop, layout, onScroll, scrollerRef])
+  if (!layout) return null
+  return (
+    <div ref={scrollerRef} className="wp-street" onScroll={(event) => onScroll(event.currentTarget.scrollLeft)} onWheel={(event) => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY }}>
+      <ol style={{ paddingInline: layout.lead, paddingTop: layout.top }}>
+        {SHOPS.map((shop, i) => (
+          <li key={shop.word} style={{ width: layout.pitch }}>
+            <button onClick={() => onPick(i)} style={{ height: layout.height + 46 }} aria-label={stars[i] ? localize(`${i + 1}번 ${shop.name}, ${shop.word}, 별 ${stars[i]}개`, `${i + 1}. ${shop.name}, ${shop.word}, ${stars[i]} stars`) : localize(`${i + 1}번 가게, 간판이 꺼져 있음`, `Shop ${i + 1}, sign is dark`)}>
+              <span className="wp-plate"><b>{i + 1}</b>{stars[i] > 0 && <Stars count={stars[i]} />}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }
 
-export default WordPuzzle
+function Result({ round, stars, isLast, onNext, onRetry }) {
+  const ref = useRef(null), shop = SHOPS[round.index], won = round.status === 'won'
+  useEffect(() => { ref.current.focus({ preventScroll: true }) }, [])
+  return (
+    <section ref={ref} tabIndex={-1} className="wp-result" role="dialog" aria-labelledby="wp-result-title">
+      <p className="wp-verdict">{won ? localize(`${shop.name}에 불이 켜졌어요`, `The ${shop.name} is open again`) : localize('퓨즈가 다 나가서 정전이에요', 'Every fuse blew. Lights out!')}</p>
+      <h2 id="wp-result-title" style={{ '--tone': NEON[shop.color] }}>{shop.word.toUpperCase()}{language === 'ko' && <span>{shop.meaning}</span>}</h2>
+      {won && <Stars count={stars} />}
+      <div className="wp-actions">
+        {won
+          ? <button className="wp-switch is-main" onClick={onNext}>{isLast ? localize('거리 보기', 'See the street') : localize('다음 가게', 'Next shop')}</button>
+          : <button className="wp-switch is-main" onClick={onRetry}>{localize('다시 고치기', 'Try again')}</button>}
+        {canSpeak && <button className="wp-switch" onClick={() => speak(shop.word)}>{localize('소리 내어 듣기', 'Hear it')}</button>}
+      </div>
+    </section>
+  )
+}
+
+export default function WordPuzzle() {
+  const [phase, setPhase] = useState('menu')
+  const [round, setRound] = useState(() => createRound(0))
+  const [street, setStreet] = useState(null)
+  const [place, setPlace] = useState(null)
+  const containerRef = useRef(null), panelRef = useRef(null), scrollerRef = useRef(null), roundRef = useRef(round), phaseRef = useRef('menu')
+  useTouchLock(containerRef)
+
+  const { hostRef, canvasRef, stageRef, save, saveRef, keep, play, unlock, toggleSound } = useArcade({
+    saveKey: 'ian-neon-v1', parse, createStage: createNeonStage, createAudio: createNeonAudio,
+    onEvent(event) {
+      if (event.type === 'rain') play('rain')
+      // 글꼴이 늦게 와서 다시 구울 때도 이 사건이 온다. 자리가 그대로면 넘겨 보던 곳을 지킨다.
+      if (event.type === 'street') setStreet((old) => (old && old.pitch === event.pitch && old.top === event.top ? old : event))
+    },
+  })
+  const { stars } = save
+  const dark = firstDark(stars), total = stars.reduce((sum, value) => sum + value, 0), fixed = stars.filter(Boolean).length
+  const known = useMemo(() => signText(round), [round])
+
+  useEffect(() => { stageRef.current.setStars(stars) }, [stageRef, stars])
+  useEffect(() => () => { if (canSpeak) window.speechSynthesis.cancel() }, [])
+
+  const enter = useCallback((nextPhase) => { phaseRef.current = nextPhase; setPhase(nextPhase) }, [])
+  const open = useCallback((index) => {
+    gameClock.clearTimeouts(); unlock()
+    roundRef.current = createRound(index); setRound(roundRef.current)
+    stageRef.current.openShop(index); play('switch')
+    enter('playing')
+  }, [enter, play, stageRef, unlock])
+  const toStreet = useCallback(() => {
+    gameClock.clearTimeouts()
+    setPlace(roundRef.current.index)
+    stageRef.current.showStreet(); enter('menu')
+  }, [enter, stageRef])
+  const next = useCallback(() => { if (roundRef.current.index + 1 < SHOPS.length) open(roundRef.current.index + 1); else toStreet() }, [open, toStreet])
+
+  const press = useCallback((letter) => {
+    if (phaseRef.current !== 'playing' || gameClock.isPaused()) return
+    unlock()
+    const { round: after, event } = guess(roundRef.current, letter), stage = stageRef.current
+    if (!event) return
+    roundRef.current = after; setRound(after)
+    if (event.slots) stage.light(event.slots)
+    if (event.type === 'lit') { play('light', { found: after.found.length }); return }
+    if (event.type === 'blown') { play('blown'); stage.blow(); navigator.vibrate?.(40); return }
+    if (event.type === 'won') {
+      const earned = starsFor(after.fuses, after.max)
+      keep({ stars: saveRef.current.stars.map((value, i) => (i === after.index ? Math.max(value, earned) : value)) })
+      play('light', { found: after.found.length }); play('won'); stage.win()
+    } else { play('lost'); stage.blow(); stage.lose(); navigator.vibrate?.(120) }
+    enter('ending')
+    gameClock.setTimeout(() => enter(event.type), event.type === 'won' ? 1500 : 900)
+  }, [enter, keep, play, saveRef, stageRef, unlock])
+
+  // 조작판이 덮지 않는 자리를 무대에 알려 가게가 늘 다 보이게 한다.
+  const playing = phase !== 'menu'
+  useLayoutEffect(() => {
+    if (!playing) return
+    const measure = () => {
+      const host = hostRef.current.getBoundingClientRect(), panel = panelRef.current.getBoundingClientRect()
+      const aside = panel.height > host.height * 0.9
+      stageRef.current.setView(aside ? { x: 0, y: 0, w: panel.left - host.left, h: host.height } : { x: 0, y: 0, w: host.width, h: panel.top - host.top })
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(panelRef.current); observer.observe(hostRef.current); measure()
+    return () => observer.disconnect()
+  }, [hostRef, playing, stageRef])
+
+  const slide = useCallback((direction) => { scrollerRef.current?.scrollBy({ left: direction * (street?.pitch ?? 200) * 2, behavior: 'smooth' }) }, [street])
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (phaseRef.current === 'menu') {
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); slide(event.key === 'ArrowLeft' ? -1 : 1) }
+      } else if (/^[a-z]$/.test(keyOf(event))) { event.preventDefault(); if (!event.repeat) press(keyOf(event)) } else if (event.key === 'Enter' && !event.repeat) {
+        if (phaseRef.current === 'won') next()
+        if (phaseRef.current === 'lost') open(roundRef.current.index)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [next, open, press, slide])
+  const onScroll = useCallback((x) => stageRef.current?.scrollTo(x), [stageRef])
+
+  const shop = SHOPS[round.index]
+  return (
+    <div ref={containerRef} className="wp-container" data-phase={phase}>
+      <div ref={hostRef} className="wp-scene"><canvas ref={canvasRef} className="wp-canvas" aria-hidden="true" /></div>
+
+      {!playing && (
+        <>
+          <Street stars={stars} layout={street} focusShop={place ?? Math.max(0, dark)} scrollerRef={scrollerRef} onScroll={onScroll} onPick={open} />
+          <header className="wp-title">
+            <h1>{localize('워드 퍼즐', 'Word Puzzle')}</h1>
+            <p>{dark < 0 ? localize('서른 곳 모두 켜졌어요! 거리가 환해졌어요.', 'All thirty signs are glowing. The street is alive again!') : localize('꺼진 간판의 영어 단어를 맞혀 거리에 불을 켜요', 'Spell the word on each dark sign to light the street')}</p>
+            <div className="wp-actions">
+              <button className="wp-switch is-main" onClick={() => open(Math.max(0, dark))}>{localize('게임 시작', 'Start')}</button>
+              <SoundButton className="wp-switch wp-icon" muted={save.muted} onToggle={toggleSound} />
+              <span className="wp-total">{localize(`켠 간판 ${fixed}/${SHOPS.length}`, `${fixed}/${SHOPS.length} signs lit`)}<br />{localize(`별 ${total}/${STAR_TOTAL}`, `${total}/${STAR_TOTAL} stars`)}</span>
+            </div>
+          </header>
+          <button className="wp-switch wp-icon wp-slide is-left" onClick={() => slide(-1)} aria-label={localize('앞쪽 가게 보기', 'Earlier shops')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg></button>
+          <button className="wp-switch wp-icon wp-slide is-right" onClick={() => slide(1)} aria-label={localize('뒤쪽 가게 보기', 'Later shops')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
+        </>
+      )}
+
+      {playing && (
+        <>
+          <button className="wp-switch wp-icon wp-exit" onClick={toStreet} aria-label={localize('거리로 돌아가기', 'Back to the street')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V9h6v11M9 20V4h6v16M15 20v-8h6v8M1 20h22" /></svg></button>
+          <SoundButton className="wp-switch wp-icon wp-sound" muted={save.muted} onToggle={toggleSound} />
+          <p className="wp-sr" role="status">{localize('간판', 'Sign')}: {known}</p>
+          <div ref={panelRef} className="wp-panel">
+            {(phase === 'playing' || phase === 'ending') && (
+              <>
+                <div className="wp-brief">
+                  <p><b>{round.index + 1}</b>{shop.hint}</p>
+                  <Fuses left={round.fuses} max={round.max} />
+                </div>
+                <div className="wp-keyboard" role="group" aria-label={localize('글자 스위치', 'Letter switches')}>
+                  {LETTERS.map((letter) => {
+                    const lower = letter.toLowerCase(), state = round.found.includes(lower) ? 'is-on' : round.wrong.includes(lower) ? 'is-dead' : ''
+                    return <button key={letter} className={`wp-key ${state}`} style={state === 'is-on' ? { '--tone': NEON[shop.color] } : undefined} disabled={Boolean(state) || phase !== 'playing'} onClick={() => press(letter)}>{letter}</button>
+                  })}
+                  <span className="wp-maker" aria-hidden="true">{localize('번쩍 전기', 'ZAP CO.')}</span>
+                </div>
+              </>
+            )}
+            {(phase === 'won' || phase === 'lost') && <Result round={round} stars={starsFor(round.fuses, round.max)} isLast={round.index === SHOPS.length - 1} onNext={next} onRetry={() => open(round.index)} />}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

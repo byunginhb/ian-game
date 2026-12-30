@@ -1,483 +1,234 @@
-import { localize } from '../lib/locale.js'
-import { gameClock } from '../lib/gameClock'
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useGameScale } from '../hooks/useGameScale'
+import SoundButton from '../components/SoundButton'
+import { count, useArcade } from '../hooks/useArcade'
 import { useTouchLock } from '../hooks/useTouchLock'
+import { gameClock } from '../lib/gameClock'
+import { keyOf } from '../lib/keys'
+import { localize } from '../lib/locale.js'
+import { PETALS } from '../lib/tetris'
+import { createTetrisAudio } from '../lib/tetrisAudio'
+import { createTetrisStage } from '../lib/tetrisStage'
 import './Tetris.css'
 
-const COLS = 10
-const ROWS = 20
-const CELL = 28
-const GAME_W = COLS * CELL
-const GAME_H = ROWS * CELL
-const LAYOUT_W = GAME_W + 8 + 90
-const LAYOUT_H = GAME_H
+const parse = (raw) => ({ best: count(raw.best), lines: count(raw.lines) })
+const SKY_NAMES = [localize('새벽빛', 'Dawn light'), localize('한낮의 빛', 'Daylight'), localize('노을빛', 'Sunset light'), localize('달빛', 'Moonlight')]
+const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down', ArrowUp: 'turn', x: 'turn', z: 'back', ' ': 'drop', c: 'hold' }
+const KEY_HELP = [['← →', localize('옮기기', 'Move')], ['↑', localize('돌리기', 'Rotate')], ['↓', localize('내리기', 'Lower')], [localize('스페이스', 'Space'), localize('바로 떨어뜨리기', 'Hard drop')], ['C', localize('보관', 'Hold')]]
+const FLICK = 900 // px/s. 이보다 빨리 아래로 쓸면 바로 떨어진다.
 
-const BASE_INTERVAL = 800
-const MIN_INTERVAL = 80
-const SPEED_FACTOR = 50
+const ICONS = {
+  left: 'M15 5 8 12l7 7', right: 'm9 5 7 7-7 7', down: 'm5 9 7 7 7-7',
+  turn: 'M19 12a7 7 0 1 1-2.2-5.1M19 3.5V8h-4.5', drop: 'M12 3v10m-6-5 6 6 6-6M5 20h14',
+}
+const Icon = ({ name }) => <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
 
-const PIECES = {
-  I: { shape: [[1, 1, 1, 1]], color: '#00d4ff' },
-  O: { shape: [[1, 1], [1, 1]], color: '#ffd700' },
-  T: { shape: [[0, 1, 0], [1, 1, 1]], color: '#aa44ff' },
-  S: { shape: [[0, 1, 1], [1, 1, 0]], color: '#44cc44' },
-  Z: { shape: [[1, 1, 0], [0, 1, 1]], color: '#ff4444' },
-  J: { shape: [[1, 0, 0], [1, 1, 1]], color: '#4488ff' },
-  L: { shape: [[0, 0, 1], [1, 1, 1]], color: '#ff8844' },
+/** 지운 줄 수를 장미창 이야기로 바꾼다. */
+function tally(lines) {
+  const roses = Math.floor(lines / PETALS)
+  if (!lines) return localize('한 줄을 빈틈없이 채우면 유리가 깨지면서 사라져요.', 'Fill a row with no gaps and it shatters.')
+  if (!roses) return localize(`${lines}줄을 깼어요. ${PETALS - lines}줄만 더 깨면 장미창이 완성돼요.`, `${lines} ${lines === 1 ? 'row' : 'rows'} broken. ${PETALS - lines} more to finish the rose window.`)
+  return localize(`${lines}줄을 깨고 장미창 ${roses}개를 완성했어요.`, `${lines} rows broken, ${roses} rose ${roses === 1 ? 'window' : 'windows'} finished.`)
 }
 
-const PIECE_KEYS = Object.keys(PIECES)
-
-function randomPiece() {
-  const key = PIECE_KEYS[Math.floor(Math.random() * PIECE_KEYS.length)]
-  return { key, ...PIECES[key] }
-}
-
-function rotate(shape) {
-  const rows = shape.length
-  const cols = shape[0].length
-  const rotated = []
-  for (let c = 0; c < cols; c++) {
-    const newRow = []
-    for (let r = rows - 1; r >= 0; r--) {
-      newRow.push(shape[r][c])
-    }
-    rotated.push(newRow)
-  }
-  return rotated
-}
-
-function createBoard() {
-  return Array.from({ length: ROWS }, () => Array(COLS).fill(null))
-}
-
-function isValid(board, shape, px, py) {
-  for (let r = 0; r < shape.length; r++) {
-    for (let c = 0; c < shape[r].length; c++) {
-      if (!shape[r][c]) continue
-      const nx = px + c
-      const ny = py + r
-      if (nx < 0 || nx >= COLS || ny >= ROWS) return false
-      if (ny >= 0 && board[ny][nx]) return false
-    }
-  }
-  return true
-}
-
-function placePiece(board, shape, px, py, color) {
-  const newBoard = board.map((row) => [...row])
-  for (let r = 0; r < shape.length; r++) {
-    for (let c = 0; c < shape[r].length; c++) {
-      if (!shape[r][c]) continue
-      const ny = py + r
-      const nx = px + c
-      if (ny >= 0 && ny < ROWS && nx >= 0 && nx < COLS) {
-        newBoard[ny][nx] = color
-      }
-    }
-  }
-  return newBoard
-}
-
-function clearLines(board) {
-  const kept = board.filter((row) => row.some((cell) => !cell))
-  const cleared = ROWS - kept.length
-  const empty = Array.from({ length: cleared }, () => Array(COLS).fill(null))
-  return { board: [...empty, ...kept], cleared }
-}
-
-function getGhostY(board, shape, px, py) {
-  let gy = py
-  while (isValid(board, shape, px, gy + 1)) gy++
-  return gy
-}
-
-const LINE_SCORES = [0, 100, 300, 500, 800]
-
-function Tetris() {
-  const scale = useGameScale(LAYOUT_W, LAYOUT_H, { reservedH: 132 })
-  const containerRef = useRef(null)
-  useTouchLock(containerRef)
-
-  const [gameState, setGameState] = useState('menu')
-  const [view, setView] = useState(() => ({ board: createBoard(), current: null, next: null, pos: {"x": 0, "y": 0}, score: 0, level: 1, lines: 0, flashLines: [] }))
-
-  const boardRef = useRef(createBoard())
-  const currentRef = useRef(null)
-  const nextRef = useRef(null)
-  const posRef = useRef({ x: 0, y: 0 })
-  const scoreRef = useRef(0)
-  const levelRef = useRef(1)
-  const linesRef = useRef(0)
-  const gameStateRef = useRef('menu')
-  const flashLinesRef = useRef([])
-
-  const syncView = useCallback(() => {
-    setView(structuredClone({
-      board: boardRef.current,
-      current: currentRef.current,
-      next: nextRef.current,
-      pos: posRef.current,
-      score: scoreRef.current,
-      level: levelRef.current,
-      lines: linesRef.current,
-      flashLines: flashLinesRef.current,
-    }))
-  }, [])
-
-  const spawn = useCallback(() => {
-    const piece = nextRef.current || randomPiece()
-    nextRef.current = randomPiece()
-    const px = Math.floor((COLS - piece.shape[0].length) / 2)
-    const py = -piece.shape.length + 1
-
-    if (!isValid(boardRef.current, piece.shape, px, 0)) {
-      gameStateRef.current = 'gameover'
-      setGameState('gameover')
-      return
-    }
-
-    currentRef.current = piece
-    posRef.current = { x: px, y: py }
-  }, [])
-
-  const lock = useCallback(() => {
-    const piece = currentRef.current
-    if (!piece || gameStateRef.current !== 'playing') return
-    const { x, y } = posRef.current
-    currentRef.current = null
-    if (piece.shape.some((row, r) => y + r < 0 && row.some(Boolean))) {
-      gameStateRef.current = 'gameover'
-      setGameState('gameover')
-      syncView()
-      return
-    }
-    boardRef.current = placePiece(boardRef.current, piece.shape, x, y, piece.color)
-
-    const { board, cleared } = clearLines(boardRef.current)
-
-    if (cleared > 0) {
-      // find which rows were cleared (before clearing)
-      const flashRows = []
-      for (let r = 0; r < ROWS; r++) {
-        if (boardRef.current[r].every((cell) => cell)) {
-          flashRows.push(r)
-        }
-      }
-      flashLinesRef.current = flashRows
-
-      scoreRef.current += LINE_SCORES[cleared] * levelRef.current
-      linesRef.current += cleared
-      levelRef.current = Math.floor(linesRef.current / 10) + 1
-
-      // brief delay for flash, then clear
-      gameClock.setTimeout(() => {
-        boardRef.current = board
-        flashLinesRef.current = []
-        spawn()
-        syncView()
-      }, 200)
-    } else {
-      boardRef.current = board
-      spawn()
-    }
-  }, [spawn, syncView])
-
-  const moveDown = useCallback((softDrop = false) => {
-    const piece = currentRef.current
-    if (!piece || gameStateRef.current !== 'playing') return
-    const { x, y } = posRef.current
-    if (isValid(boardRef.current, piece.shape, x, y + 1)) {
-      posRef.current = { x, y: y + 1 }
-      if (softDrop) scoreRef.current += 1
-    } else {
-      lock()
-    }
-    syncView()
-  }, [lock, syncView])
-
-  const hardDrop = useCallback(() => {
-    const piece = currentRef.current
-    if (!piece || gameStateRef.current !== 'playing') return
-    const { x, y } = posRef.current
-    const gy = getGhostY(boardRef.current, piece.shape, x, y)
-    scoreRef.current += (gy - y) * 2
-    posRef.current = { x, y: gy }
-    lock()
-    syncView()
-  }, [lock, syncView])
-
-  const moveHorizontal = useCallback((dir) => {
-    const piece = currentRef.current
-    if (!piece || gameStateRef.current !== 'playing') return
-    const { x, y } = posRef.current
-    if (isValid(boardRef.current, piece.shape, x + dir, y)) {
-      posRef.current = { x: x + dir, y }
-      syncView()
-    }
-  }, [syncView])
-
-  const rotatePiece = useCallback(() => {
-    const piece = currentRef.current
-    if (!piece || gameStateRef.current !== 'playing') return
-    const { x, y } = posRef.current
-    const rotated = rotate(piece.shape)
-
-    // wall kick offsets
-    const kicks = [0, -1, 1, -2, 2]
-    for (const kick of kicks) {
-      if (isValid(boardRef.current, rotated, x + kick, y)) {
-        currentRef.current = { ...piece, shape: rotated }
-        posRef.current = { x: x + kick, y }
-        syncView()
-        return
-      }
-    }
-  }, [syncView])
-
-  const startGame = useCallback(() => {
-    gameClock.clearTimeouts()
-    boardRef.current = createBoard()
-    scoreRef.current = 0
-    levelRef.current = 1
-    linesRef.current = 0
-    flashLinesRef.current = []
-    nextRef.current = randomPiece()
-    gameStateRef.current = 'playing'
-    setGameState('playing')
-    spawn()
-    syncView()
-  }, [spawn, syncView])
-
-  // keyboard
-  useEffect(() => {
-    const onDown = (e) => {
-      if (gameStateRef.current !== 'playing') return
-      switch (e.key) {
-        case 'ArrowLeft':
-          e.preventDefault()
-          moveHorizontal(-1)
-          break
-        case 'ArrowRight':
-          e.preventDefault()
-          moveHorizontal(1)
-          break
-        case 'ArrowDown':
-          e.preventDefault()
-          moveDown(true)
-          break
-        case 'ArrowUp':
-          e.preventDefault()
-          rotatePiece()
-          break
-        case ' ':
-          e.preventDefault()
-          if (!e.repeat) hardDrop()
-          break
-      }
-    }
-    window.addEventListener('keydown', onDown)
-    return () => window.removeEventListener('keydown', onDown)
-  }, [moveHorizontal, moveDown, rotatePiece, hardDrop])
-
-  // Reschedule only when the level changes, never in the middle of a drop interval.
-  useEffect(() => {
-    if (gameState !== 'playing') return
-    const interval = Math.max(MIN_INTERVAL, BASE_INTERVAL - (view.level - 1) * SPEED_FACTOR)
-    const timer = gameClock.setInterval(() => moveDown(), interval)
-    return () => gameClock.clearInterval(timer)
-  }, [gameState, view.level, moveDown])
-
-  // Render the published snapshot.
-  const board = view.board
-  const current = view.current
-  const pos = view.pos
-  const next = view.next
-  const score = view.score
-  const level = view.level
-  const lines = view.lines
-  const flashLines = view.flashLines
-
-  // build cells to render
-  const cells = []
-
-  // placed blocks
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (board[r][c]) {
-        cells.push(
-          <div
-            key={`b-${r}-${c}`}
-            className="tt-cell"
-            style={{
-              left: c * CELL,
-              top: r * CELL,
-              width: CELL - 1,
-              height: CELL - 1,
-              background: board[r][c],
-            }}
-          />
-        )
-      }
-    }
-  }
-
-  // ghost piece
-  if (current && gameState === 'playing') {
-    const gy = getGhostY(board, current.shape, pos.x, pos.y)
-    for (let r = 0; r < current.shape.length; r++) {
-      for (let c = 0; c < current.shape[r].length; c++) {
-        if (!current.shape[r][c]) continue
-        const cy = gy + r
-        const cx = pos.x + c
-        if (cy >= 0 && cy < ROWS) {
-          cells.push(
-            <div
-              key={`g-${r}-${c}`}
-              className="tt-cell tt-cell-ghost"
-              style={{
-                left: cx * CELL,
-                top: cy * CELL,
-                width: CELL - 1,
-                height: CELL - 1,
-                background: current.color,
-              }}
-            />
-          )
-        }
-      }
-    }
-  }
-
-  // current piece
-  if (current) {
-    for (let r = 0; r < current.shape.length; r++) {
-      for (let c = 0; c < current.shape[r].length; c++) {
-        if (!current.shape[r][c]) continue
-        const cy = pos.y + r
-        const cx = pos.x + c
-        if (cy >= 0 && cy < ROWS) {
-          cells.push(
-            <div
-              key={`c-${r}-${c}`}
-              className="tt-cell"
-              style={{
-                left: cx * CELL,
-                top: cy * CELL,
-                width: CELL - 1,
-                height: CELL - 1,
-                background: current.color,
-              }}
-            />
-          )
-        }
-      }
-    }
-  }
-
-  // next piece preview
-  const nextCells = []
-  if (next) {
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
-        const filled = next.shape[r] && next.shape[r][c]
-        nextCells.push(
-          <div
-            key={`n-${r}-${c}`}
-            className="tt-next-cell"
-            style={{ background: filled ? next.color : 'rgba(255,255,255,0.05)' }}
-          />
-        )
-      }
-    }
-  }
-
+function Result({ result, onRestart }) {
+  const ref = useRef(null)
+  useEffect(() => { ref.current.focus({ preventScroll: true }) }, [])
   return (
-    <div ref={containerRef} className="tt-container">
-      <Link to="/" className="tt-back">{localize('← 홈으로', '← Home')}</Link>
-
-      <div className="tt-game-wrapper" style={{ width: LAYOUT_W * scale, height: LAYOUT_H * scale }}>
-        <div style={{ width: LAYOUT_W, height: LAYOUT_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-          <div className="tt-layout">
-            <div
-              className="tt-game-area"
-              style={{ width: GAME_W, height: GAME_H }}
-            >
-              {cells}
-
-              {/* flash lines */}
-              {flashLines.map((r) => (
-                <div
-                  key={`fl-${r}`}
-                  className="tt-line-flash"
-                  style={{ top: r * CELL, height: CELL }}
-                />
-              ))}
-
-              {/* menu */}
-              {gameState === 'menu' && (
-                <div className="tt-overlay">
-                  <div className="tt-menu">
-                    <div className="tt-menu-icon">🟦</div>
-                    <h2>{localize('테트리스', 'Tetris')}</h2>
-                    <p>{localize('블록을 쌓아 줄을 없애세요!', 'Fill rows to clear them!')}</p>
-                    <p className="tt-menu-controls">{localize('← → 이동 · ↑ 회전 · ↓ 소프트드롭 · Space 하드드롭', '← → Move · ↑ Rotate · ↓ Soft drop · Space hard drop')}</p>
-                    <button onClick={startGame}>{localize('게임 시작', 'Start')}</button>
-                  </div>
-                </div>
-              )}
-
-              {/* gameover */}
-              {gameState === 'gameover' && (
-                <div className="tt-overlay">
-                  <div className="tt-gameover">
-                    <h2>{localize('게임 오버', 'Game over')}</h2>
-                    <p>{localize('최종 점수:', 'Final score:')} {score}</p>
-                    <p>{localize('레벨:', 'Level:')} {level} {localize('· 라인:', '· Lines:')} {lines}</p>
-                    <div className="overlay-btns">
-                      <button onClick={startGame}>{localize('다시 시작', 'Restart')}</button>
-                      <Link to="/" className="overlay-btn-home">{localize('홈으로', 'Home')}</Link>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* side panel */}
-            <div className="tt-side">
-              <div className="tt-side-box">
-                <div className="tt-side-label">{localize('점수', 'Score')}</div>
-                <div className="tt-side-value">{score}</div>
-              </div>
-              <div className="tt-side-box">
-                <div className="tt-side-label">{localize('레벨', 'Level')}</div>
-                <div className="tt-side-value tt-side-value-sm">{level}</div>
-              </div>
-              <div className="tt-side-box">
-                <div className="tt-side-label">{localize('라인', 'Lines')}</div>
-                <div className="tt-side-value tt-side-value-sm">{lines}</div>
-              </div>
-              <div className="tt-side-box">
-                <div className="tt-side-label">{localize('다음', 'Next')}</div>
-                <div className="tt-next-grid">{nextCells}</div>
-              </div>
-            </div>
-          </div>
-        </div>
+    <section ref={ref} tabIndex={-1} className="tt-result" role="dialog" aria-labelledby="tt-result-title">
+      <h2 id="tt-result-title">{localize('창이 가득 찼어요', 'The window is full')}</h2>
+      <p className="tt-final"><strong>{result.score.toLocaleString()}</strong>{localize('점', ' points')}</p>
+      <p className="tt-tally">{tally(result.lines)}</p>
+      <p className="tt-tally is-best">{result.isRecord ? localize('지금까지 가장 높은 점수예요!', 'Your highest score so far!') : localize(`최고 점수 ${result.best.toLocaleString()}점`, `Best ${result.best.toLocaleString()}`)}</p>
+      <div className="tt-actions">
+        <button className="tt-button is-primary" onClick={onRestart}>{localize('다시 시작', 'Play again')}</button>
+        <Link className="tt-button" to="/">{localize('그만하기', 'Quit')}</Link>
       </div>
-
-      <div className="tt-touch-controls" role="group" aria-label={localize("블록 조작", "Controls")}>
-        <button className="tt-touch-btn" disabled={gameState !== 'playing'} aria-label={localize("왼쪽 이동", "Move left")} onClick={() => moveHorizontal(-1)}>←</button>
-        <button className="tt-touch-btn" disabled={gameState !== 'playing'} aria-label={localize("아래로 이동", "Move down")} onClick={() => moveDown(true)}>↓</button>
-        <button className="tt-touch-btn" disabled={gameState !== 'playing'} aria-label={localize("블록 회전", "Rotate")} onClick={rotatePiece}>↻</button>
-        <button className="tt-touch-btn" disabled={gameState !== 'playing'} aria-label={localize("오른쪽 이동", "Move right")} onClick={() => moveHorizontal(1)}>→</button>
-        <button className="tt-touch-btn tt-touch-drop" disabled={gameState !== 'playing'} aria-label={localize("바로 떨어뜨리기", "Hard drop")} onClick={hardDrop}>⤓</button>
-      </div>
-      <div className="tt-instructions">{localize('← → 이동 · ↑ 회전 · Space 하드드롭', '← → Move · ↑ Rotate · Space hard drop')}</div>
-    </div>
+    </section>
   )
 }
 
-export default Tetris
+export default function Tetris() {
+  const [phase, setPhase] = useState('menu')
+  const [hud, setHud] = useState({ score: 0, level: 1, lines: 0 })
+  const [notice, setNotice] = useState(null)
+  const [result, setResult] = useState(null)
+  const [flat, setFlat] = useState(false)
+  const phaseRef = useRef('menu')
+  const noticeId = useRef(0)
+  const finger = useRef(null)
+  const containerRef = useRef(null)
+  useTouchLock(containerRef)
+
+  const say = (text) => {
+    const id = ++noticeId.current
+    setNotice({ text, id })
+    gameClock.setTimeout(() => setNotice((now) => (now?.id === id ? null : now)), 1500)
+  }
+
+  const onEvent = (event) => {
+    const game = stageRef.current.game()
+    if (event.type === 'finished') { phaseRef.current = 'result'; setPhase('result'); return }
+    if (!game) return
+    play(event.type, event)
+    if (['soft', 'drop', 'lock', 'clear'].includes(event.type)) setHud({ score: game.score, level: game.level, lines: game.lines })
+    if (event.type === 'clear') {
+      play('crack')
+      navigator.vibrate?.(event.count === 4 ? [30, 40, 90] : 30)
+      if (event.count === 4) say(localize('네 줄 한꺼번에!', 'Four at once!'))
+      else if (event.combo > 1) say(localize(`${event.combo}번 연속!`, `${event.combo} in a row!`))
+    }
+    if (event.type === 'dawn') say(SKY_NAMES[event.sky])
+    if (event.type === 'over') {
+      // 빛이 차오르는 연출 도중에 나가도 기록은 남도록 바로 저장한다.
+      const isRecord = event.score > saveRef.current.best
+      keep({ best: Math.max(saveRef.current.best, event.score), lines: Math.max(saveRef.current.lines, event.lines) })
+      setResult({ ...event, isRecord, best: saveRef.current.best })
+      finger.current = null
+      phaseRef.current = 'ending'; setPhase('ending')
+    }
+  }
+  const { hostRef, canvasRef, stageRef, save, saveRef, keep, play, unlock, toggleSound } = useArcade({
+    saveKey: 'ian-tetris-v1', parse, createStage: createTetrisStage, createAudio: createTetrisAudio, onEvent,
+  })
+
+  const act = (name, value) => {
+    if (phaseRef.current !== 'playing' || gameClock.isPaused()) return
+    stageRef.current.act(name, value).forEach(onEvent)
+  }
+  const press = (key) => {
+    unlock()
+    if (key === 'left') act('push', -1)
+    if (key === 'right') act('push', 1)
+    if (key === 'down') act('setSoft', true)
+    if (key === 'turn') act('turn', 1)
+    if (key === 'back') act('turn', -1)
+    if (key === 'drop') act('drop')
+    if (key === 'hold') act('hold')
+  }
+  const letGo = (key) => {
+    if (key === 'left') act('stopPush', -1)
+    if (key === 'right') act('stopPush', 1)
+    if (key === 'down') act('setSoft', false)
+  }
+
+  const start = () => {
+    gameClock.clearTimeouts()
+    unlock()
+    finger.current = null
+    stageRef.current.start()
+    setHud({ score: 0, level: 1, lines: 0 }); setNotice(null); setResult(null)
+    phaseRef.current = 'playing'; setPhase('playing')
+  }
+
+  // 글씨와 보관 버튼은 캔버스에 그린 창의 자리를 따라간다.
+  useEffect(() => {
+    stageRef.current.watchLayout((plan) => {
+      const style = containerRef.current?.style
+      if (!style) return
+      for (const [name, box] of [['board', plan.board], ['hold', plan.hold], ['next', plan.next]]) for (const side of ['x', 'y', 'w', 'h']) style.setProperty(`--${name}-${side}`, `${box[side]}px`)
+      style.setProperty('--cell', `${plan.cell}px`); style.setProperty('--floor', `${plan.floor}px`)
+      setFlat(plan.flat)
+    })
+  }, [stageRef])
+
+  const keyRef = useRef({})
+  useEffect(() => { keyRef.current = { press, letGo } })
+  useEffect(() => {
+    const onDown = (event) => {
+      const key = KEYS[keyOf(event)]
+      if (!key || phaseRef.current !== 'playing' || event.ctrlKey || event.metaKey) return
+      event.preventDefault()
+      if (!event.repeat) keyRef.current.press(key)
+    }
+    const onUp = (event) => { if (KEYS[keyOf(event)]) keyRef.current.letGo(KEYS[keyOf(event)]) }
+    const onBlur = () => { finger.current = null; stageRef.current?.release() }
+    window.addEventListener('keydown', onDown); window.addEventListener('keyup', onUp); window.addEventListener('blur', onBlur)
+    return () => { window.removeEventListener('keydown', onDown); window.removeEventListener('keyup', onUp); window.removeEventListener('blur', onBlur) }
+  }, [stageRef])
+
+  /** 창 위 손짓: 끌면 옮기고, 톡 치면 돌리고, 빠르게 쓸어내리면 떨어진다. */
+  const onPointerDown = (event) => {
+    if (finger.current || event.button !== 0 || phaseRef.current !== 'playing') return
+    unlock()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    finger.current = { id: event.pointerId, x: event.clientX, y: event.clientY, x0: event.clientX, y0: event.clientY, at: event.timeStamp, moved: false, owed: 0, piece: stageRef.current.game().view().active?.id }
+  }
+  const onPointerMove = (event) => {
+    const one = finger.current
+    if (one?.id !== event.pointerId) return
+    const cell = Math.max(18, stageRef.current.plan().cell)
+    const side = Math.trunc((event.clientX - one.x) / cell), down = Math.trunc((event.clientY - one.y) / cell)
+    // 떨어뜨린 손가락이 그대로 다음 조각까지 끌고 내려가지 않게 한다.
+    const same = stageRef.current.game().view().active?.id === one.piece
+    if (side) { for (let i = 0; i < Math.abs(side); i++) act('shift', Math.sign(side)); one.x += side * cell; one.moved = true }
+    if (down > 0 && Math.abs(event.clientY - one.y0) > Math.abs(event.clientX - one.x0)) {
+      one.moved = true; one.y += down * cell
+      const speed = (event.clientY - one.y0) / Math.max(1, event.timeStamp - one.at) * 1000
+      // 빠르게 쓸면 떨어뜨리려는 것일 수 있으니 미뤄 둔다. 떨어뜨리지 않고 멈추면 뗄 때 그만큼 내린다.
+      if (speed >= FLICK) one.owed += down
+      else if (same) for (let i = 0; i < down; i++) act('lower')
+    }
+  }
+  const onPointerUp = (event) => {
+    const one = finger.current
+    if (one?.id !== event.pointerId) return
+    finger.current = null
+    const dx = event.clientX - one.x0, dy = event.clientY - one.y0, took = Math.max(1, event.timeStamp - one.at)
+    const same = stageRef.current.game()?.view().active?.id === one.piece
+    if (!same) return
+    if (dy > 40 && dy > Math.abs(dx) * 1.5 && (dy / took) * 1000 > FLICK) act('drop')
+    else if (one.owed) for (let i = 0; i < one.owed; i++) act('lower')
+    else if (!one.moved && Math.hypot(dx, dy) < 14) act('turn', 1)
+  }
+
+  const control = (key, label, className = '') => (
+    <button key={key} className={`tt-touch-btn ${className}`} disabled={phase !== 'playing'} aria-label={label}
+      onPointerDown={(event) => { if (event.button !== 0) return; event.currentTarget.setPointerCapture?.(event.pointerId); press(key) }}
+      onPointerUp={() => letGo(key)} onPointerCancel={() => letGo(key)} onLostPointerCapture={() => letGo(key)}
+      onContextMenu={(event) => event.preventDefault()}
+      onClick={(event) => { if (event.detail === 0) { press(key); letGo(key) } }}><Icon name={key} /></button>
+  )
+  const live = phase === 'playing' || phase === 'ending'
+
+  return (
+    <div ref={containerRef} className={`tt-container${flat ? ' is-flat' : ''}`} data-phase={phase}>
+      <div ref={hostRef} className="tt-game-area" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={(event) => { if (finger.current?.id === event.pointerId) finger.current = null }}>
+        <canvas ref={canvasRef} className="tt-canvas" aria-hidden="true" />
+      </div>
+
+      {live && (
+        <>
+          <button className="tt-hold" disabled={phase !== 'playing'} onClick={() => press('hold')} aria-label={localize('조각 보관', 'Hold piece')} />
+          <p className="tt-label is-hold" aria-hidden="true">{localize('보관', 'Hold')}</p>
+          <p className="tt-label is-next" aria-hidden="true">{localize('다음', 'Next')}</p>
+          <dl className="tt-side">
+            <div><dt>{localize('점수', 'Score')}</dt><dd className={`tt-side-value${hud.score > 99999 ? ' is-long' : ''}`}>{hud.score}</dd></div>
+            <div><dt>{localize('레벨', 'Level')}</dt><dd className="tt-side-value">{hud.level}</dd></div>
+            <div><dt>{localize('라인', 'Lines')}</dt><dd className="tt-side-value">{hud.lines}</dd></div>
+          </dl>
+          {notice && <p key={notice.id} className="tt-notice" role="status">{notice.text}</p>}
+          <div className="tt-touch-controls" role="group" aria-label={localize('블록 조작', 'Controls')}>
+            {control('left', localize('왼쪽 이동', 'Move left'))}
+            {control('down', localize('아래로 이동', 'Move down'))}
+            {control('turn', localize('블록 회전', 'Rotate'), 'is-turn')}
+            {control('right', localize('오른쪽 이동', 'Move right'))}
+            {control('drop', localize('바로 떨어뜨리기', 'Hard drop'))}
+          </div>
+          <dl className="tt-keys">{KEY_HELP.map(([key, text]) => <Fragment key={key}><dt>{key}</dt><dd>{text}</dd></Fragment>)}</dl>
+        </>
+      )}
+      <SoundButton className="tt-sound" muted={save.muted} onToggle={toggleSound} />
+
+      {phase === 'menu' && (
+        <section className="tt-intro" aria-labelledby="tt-title">
+          <h1 id="tt-title">{localize('테트리스', 'Tetris')}</h1>
+          <p>{localize('색유리로 한 줄을 채우면 깨지면서 장미창이 한 칸씩 완성돼요.', 'Fill a row and it shatters, adding a petal to the rose window.')}</p>
+          <button className="tt-button is-primary" onClick={start}>{localize('게임 시작', 'Start')}</button>
+          {save.best > 0 && <p className="tt-best">{localize(`최고 점수 ${save.best.toLocaleString()}점`, `Best ${save.best.toLocaleString()}`)}</p>}
+        </section>
+      )}
+      {phase === 'result' && result && <Result result={result} onRestart={start} />}
+    </div>
+  )
+}

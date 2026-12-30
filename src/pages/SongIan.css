@@ -1,220 +1,102 @@
+@import url('https://fonts.googleapis.com/css2?family=Gothic+A1:wght@300;500;800&display=swap');
+
+/* 밝은 촬영 스튜디오. 색은 블록의 재질에서만 나오고 글자는 표본 이름표처럼 조용하다. */
+.game-session:has(.t48-container) { background: #d6d4d1; }
+.game-session:has(.t48-container) .session-toolbar { background: #33322f; }
+.game-session:has(.t48-container) .game-content { padding: 0; }
 .t48-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 12px;
+  --ink: #21201e; --soft: #595752; --rule: #21201e2e;
+  position: relative; display: grid; width: 100%; height: calc(100dvh - 57px); min-height: 320px; overflow: hidden;
+  grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr); padding: 14px 18px max(12px, env(safe-area-inset-bottom)); gap: 8px;
+  background: radial-gradient(120% 70% at 42% 34%, #ffffff 0%, #f0efed 50%, #d6d4d1 100%); color: var(--ink);
+  font-family: 'Gothic A1', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-weight: 500; font-size: 15px; user-select: none; -webkit-user-select: none;
 }
+.t48-container :is(h1, h2, p, ul, dl, dd) { margin: 0; padding: 0; }
+.t48-container :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.t48-field { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+.t48-canvas { display: block; width: 100%; height: 100%; }
+.t48-container > :not(.t48-field) { position: relative; }
+.t48-head, .t48-board, .t48-label { pointer-events: none; }
 
-.t48-back {
-  display: inline-block;
-  color: white;
-  text-decoration: none;
-  font-size: 16px;
-  margin-bottom: 8px;
-  opacity: 0.8;
-  transition: opacity 0.2s;
-  align-self: flex-start;
-}
+.t48-head { display: flex; align-items: flex-end; justify-content: space-between; }
+.t48-head h1 { font-size: clamp(40px, 13vw, 56px); font-weight: 300; line-height: 0.86; letter-spacing: -0.055em; }
+.t48-head dl { display: flex; gap: 22px; text-align: right; }
+.t48-head dt { font-size: 13px; color: var(--soft); line-height: 1.2; }
+.t48-head dd { font-size: 23px; font-variant-numeric: tabular-nums; line-height: 1.1; letter-spacing: -0.02em; }
+.t48-head div:last-child dd { font-weight: 300; }
 
-.t48-back:hover {
-  opacity: 1;
-}
+/* 캔버스가 받침대를 이 자리에 맞춰 그린다. 숫자는 화면 낭독기가 읽는다. */
+.t48-board { margin: 0 -8px; }
+.t48-tiles { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.is-flat .t48-canvas { visibility: hidden; }
+.is-flat .t48-tiles { inset: 0; width: min(100%, 60dvh); height: auto; aspect-ratio: 1; max-height: 100%; margin: auto; clip-path: none; display: grid; grid-template: repeat(4, 1fr) / repeat(4, 1fr); gap: 8px; padding: 8px; background: #a8a6a2; border-radius: 6px; }
+.is-flat .t48-tile { display: grid; place-items: center; border-radius: 6px; background: var(--flat); color: var(--flat-ink); font-size: clamp(20px, 7vmin, 40px); font-weight: 800; }
 
-.t48-game-wrapper {
-  position: relative;
-  overflow: hidden;
-  border-radius: 12px;
-}
+.t48-label { min-height: 74px; }
+.t48-label h2 { display: flex; align-items: baseline; gap: 9px; font-size: 21px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
+.t48-label b { font-weight: 300; }
+.t48-label em { font-size: 14px; font-style: normal; font-weight: 500; color: #a3270f; }
+.t48-label p { margin-top: 3px; line-height: 1.45; color: var(--soft); word-break: keep-all; text-wrap: pretty; }
 
-.t48-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  margin-bottom: 8px;
-  gap: 8px;
-}
+.t48-shelf { list-style: none; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); border-top: 1px solid var(--rule); padding-top: 4px; }
+.t48-shelf li { display: grid; justify-items: center; }
+.t48-sample { position: relative; display: grid; place-items: center; width: 100%; max-width: 64px; height: 54px; padding: 0; border: 0; background: none; color: #6d6a65; font-size: 15px; font-weight: 300; }
+.t48-sample canvas { width: 54px; height: 54px; }
+.t48-sample::after { content: ''; position: absolute; bottom: 0; left: 50%; width: 22px; height: 2px; margin-left: -11px; }
+.t48-sample[aria-pressed='true']::after { background: var(--ink); }
+.is-flat .t48-sample canvas { width: 34px; height: 34px; background: var(--flat); }
 
-.t48-title {
-  font-size: 42px;
-  font-weight: 900;
-  color: #776e65;
-  letter-spacing: -2px;
-}
+.t48-tools { display: flex; gap: 8px; }
+.t48-button { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 4px 18px; border: 1px solid #21201e80; border-radius: 2px; background: #f4f3f1; color: var(--ink); font-size: 16px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.t48-tools .t48-button:not(.t48-sound) { flex: 1; }
+.t48-button:hover { background: #fff; }
+.t48-button:active { background: #dcdad6; }
+.t48-button:disabled { color: #21201e70; border-color: var(--rule); background: none; }
+.t48-button.is-solid { background: var(--ink); border-color: var(--ink); color: #fff; }
+.t48-button.is-solid:hover { background: #45433f; }
+.t48-sound { width: 50px; padding: 0; }
 
-.t48-scores {
-  display: flex;
-  gap: 6px;
-}
+/* 끝나면 아래쪽 이름표가 결과로 바뀐다. 완성한 판은 가리지 않는다. */
+.t48-container > .t48-ending { position: absolute; z-index: 3; right: 0; bottom: 0; left: 0; padding: 22px 20px max(20px, env(safe-area-inset-bottom)); background: #fbfaf8; box-shadow: 0 -18px 50px #21201e30; animation: t48-card 0.35s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes t48-card { from { transform: translateY(100%); } }
+.t48-ending:focus { outline: none; }
+.t48-ending h2 { font-size: 27px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+.t48-ending p { margin-top: 4px; color: var(--soft); word-break: keep-all; }
+.t48-ending .t48-ending-score { margin-top: 10px; color: var(--ink); }
+.t48-ending-score strong { margin-right: 4px; font-size: 46px; font-weight: 300; letter-spacing: -0.04em; line-height: 1; }
+.t48-ending-score em { margin-left: 14px; font-style: normal; font-weight: 800; color: #a3270f; }
+.t48-ending-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.t48-ending-actions .is-solid { flex: 1 0 auto; }
 
-.t48-score-box {
-  background: #bbada0;
-  border-radius: 6px;
-  padding: 4px 14px;
-  text-align: center;
-  min-width: 60px;
+@media (max-height: 660px) and (orientation: portrait) {
+  .t48-container { gap: 4px; padding-top: 10px; }
+  .t48-head h1 { font-size: 40px; }
+  .t48-label { min-height: 64px; } .t48-label h2 { font-size: 18px; } .t48-label p { font-size: 14px; line-height: 1.35; }
+  .t48-sample { height: 45px; } .t48-sample canvas { width: 46px; height: 46px; }
 }
-
-.t48-score-label {
-  font-size: 10px;
-  font-weight: bold;
-  color: #eee4da;
-  text-transform: uppercase;
-  letter-spacing: 1px;
+@media (orientation: landscape) {
+  .t48-container { --side: clamp(188px, 24vw, 330px); grid-template: auto 1fr auto / var(--side) minmax(0, 1fr) var(--side); column-gap: 20px; padding: clamp(12px, 4vh, 44px) clamp(16px, 4vw, 64px); }
+  .t48-head { grid-area: 1 / 1 / 3 / 2; display: block; align-self: start; } .t48-head h1 { font-size: clamp(52px, 8vw, 128px); }
+  .t48-head dl { margin-top: clamp(12px, 4vh, 36px); justify-content: flex-start; gap: 28px; text-align: left; } .t48-head dd { font-size: clamp(22px, 2.6vw, 38px); }
+  .t48-board { grid-area: 1 / 2 / -1 / 3; margin: 0; }
+  .t48-tools { grid-area: 3 / 1; flex-wrap: wrap; max-width: 300px; }
+  .t48-label { grid-area: 1 / 3; min-height: 96px; } .t48-label h2 { font-size: clamp(20px, 2vw, 30px); } .t48-label p { font-size: clamp(14px, 1.2vw, 17px); }
+  .t48-shelf { grid-area: 2 / 3 / 4 / 4; align-content: start; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-top: 10px; }
+  .t48-container > .t48-ending { left: auto; top: 0; width: calc(var(--side) + clamp(16px, 4vw, 64px) + 10px); display: flex; flex-direction: column; justify-content: center; animation-name: t48-side; box-shadow: -18px 0 50px #21201e30; }
 }
-
-.t48-score-value {
-  font-size: 18px;
-  font-weight: bold;
-  color: white;
+@media (orientation: landscape) { .t48-ending-actions { flex-direction: column; } .t48-ending-actions .is-solid { flex: none; } }
+@media (orientation: portrait) { .t48-container:not([data-phase='playing']) > :is(.t48-label, .t48-shelf, .t48-tools) { visibility: hidden; } }
+@keyframes t48-side { from { transform: translateX(100%); } }
+@media (orientation: landscape) and (max-height: 480px) {
+  .t48-container { row-gap: 2px; }
+  .t48-label { min-height: 88px; } .t48-label p { line-height: 1.35; }
+  .t48-sample { height: 46px; } .t48-sample canvas { width: 48px; height: 48px; }
+  .t48-tools { gap: 5px; flex-wrap: nowrap; } .t48-button { min-height: 44px; font-size: 15px; } .t48-tools .t48-button { padding: 4px 6px; } .t48-tools .t48-sound { flex: none; width: 44px; padding: 0; }
+  .t48-container > .t48-ending { padding: 10px 16px; }
+  .t48-ending h2 { font-size: 22px; } .t48-ending p { font-size: 14px; line-height: 1.35; } .t48-ending .t48-ending-score { margin-top: 4px; } .t48-ending-score strong { font-size: 32px; }
+  .t48-ending-actions { margin-top: 8px; gap: 5px; }
 }
-
-.t48-board {
-  position: relative;
-  background: #bbada0;
-  border-radius: 8px;
-  padding: 8px;
-  display: grid;
-  gap: 8px;
+@media (min-width: 1000px) and (min-height: 600px) {
+  .t48-sample { height: 84px; max-width: 84px; font-size: 18px; } .t48-sample canvas { width: 84px; height: 84px; }
 }
-
-.t48-cell-bg {
-  background: rgba(238, 228, 218, 0.35);
-  border-radius: 6px;
-}
-
-.t48-tile-layer {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  pointer-events: none;
-}
-
-.t48-tile {
-  position: absolute;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 900;
-  transition: top 0.12s ease, left 0.12s ease;
-}
-
-.t48-tile-new {
-  animation: t48Pop 0.2s ease-out;
-}
-
-.t48-tile-merged {
-  animation: t48Merge 0.2s ease-out;
-}
-
-@keyframes t48Pop {
-  0% { transform: scale(0); }
-  50% { transform: scale(1.1); }
-  100% { transform: scale(1); }
-}
-
-@keyframes t48Merge {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.2); }
-  100% { transform: scale(1); }
-}
-
-/* buttons */
-.t48-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-  width: 100%;
-}
-
-.t48-btn {
-  flex: 1;
-  background: #8f7a66;
-  color: white;
-  border: none;
-  padding: 10px 0;
-  font-size: 14px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: bold;
-  transition: background 0.2s;
-  white-space: nowrap;
-}
-
-.t48-btn:hover {
-  background: #9f8a76;
-}
-
-.t48-btn:active {
-  background: #7f6a56;
-}
-
-/* overlay */
-.t48-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(238, 228, 218, 0.7);
-  z-index: 50;
-  border-radius: 8px;
-  animation: t48FadeIn 0.3s ease-out;
-}
-
-@keyframes t48FadeIn {
-  0% { opacity: 0; }
-  100% { opacity: 1; }
-}
-
-.t48-overlay-win {
-  background: rgba(237, 194, 46, 0.5);
-}
-
-.t48-overlay-box {
-  text-align: center;
-}
-
-.t48-overlay-box h2 {
-  font-size: 48px;
-  font-weight: 900;
-  color: #776e65;
-  margin-bottom: 8px;
-}
-
-.t48-overlay-win h2 {
-  color: #f9f6f2;
-}
-
-.t48-overlay-box p {
-  font-size: 18px;
-  color: #776e65;
-  margin-bottom: 16px;
-}
-
-.t48-overlay-box button {
-  background: #8f7a66;
-  color: white;
-  border: none;
-  padding: 12px 36px;
-  font-size: 18px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: bold;
-  white-space: nowrap;
-}
-
-.t48-overlay-box button:hover {
-  background: #9f8a76;
-}
-
-.t48-instructions {
-  color: white;
-  font-size: 14px;
-  margin-top: 12px;
-  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
-  opacity: 0.8;
-}
+@media (prefers-reduced-motion: reduce) { .t48-container > .t48-ending { animation: none; } }

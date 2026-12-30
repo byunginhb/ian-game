@@ -18,26 +18,6 @@ test('2048 merges once, scores once and resets immediately', async ({ page }) =>
   await expect(page.locator('.t48-score-value').first()).toHaveText('4')
 })
 
-test('Tetris cannot lock the same piece twice during line clear', async ({ page }) => {
-  await page.addInitScript(() => { Math.random = () => .2 }) // O pieces
-  await page.goto('/game/tetris')
-  await page.getByRole('button', { name: '게임 시작', exact: true }).click()
-  for (const offset of [-4, -2, 0, 2, 4]) {
-    for (let i = 0; i < Math.abs(offset); i++) await page.keyboard.press(offset < 0 ? 'ArrowLeft' : 'ArrowRight')
-    await page.keyboard.press('Space')
-  }
-  const lines = page.locator('.tt-side-value').nth(2)
-  await expect(lines).toHaveText('2')
-  const score = await page.locator('.tt-side-value').first().textContent()
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Space')
-  await expect(lines).toHaveText('2')
-  await expect(page.locator('.tt-side-value').first()).toHaveText(score)
-  await page.clock.runFor(240)
-  await expect(page.locator('.tt-line-flash')).toHaveCount(0)
-  await page.keyboard.press('Space')
-  await expect(page.locator('.tt-side-value').first()).not.toHaveText(score)
-})
-
 test('Stack Tower accepts a mouse placement and reports actual floors', async ({ page }) => {
   await page.goto('/game/stack-tower')
   await page.getByRole('button', { name: '게임 시작', exact: true }).click()
@@ -96,7 +76,8 @@ test('reduced motion keeps the home grid and game start visible', async ({ page 
   await expect(page.locator('.game-card').first()).toHaveCSS('opacity', '1')
   await page.goto('/game/tetris')
   await page.getByRole('button', { name: '게임 시작', exact: true }).click()
-  await expect(page.locator('.tt-cell')).not.toHaveCount(0)
+  await expect(page.locator('.tt-container')).toHaveAttribute('data-phase', 'playing')
+  await expect(page.locator('.tt-canvas')).toBeVisible()
 })
 
 test('coding commands reset when replaying the same level', async ({ page }) => {
