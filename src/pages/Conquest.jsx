@@ -1,7 +1,8 @@
 import { localize } from '../lib/locale.js'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ArmySymbols, Commander } from '../components/ConquestArt'
-import { createWorld, DIFFICULTIES, FACTIONS, getLevelConfig, MAX_LEVEL, marchingSoldiers, readProgress, recordWin, progressKey, sendTroops, territoryAt, tickWorld } from '../lib/conquest'
+import { createWorld, DIFFICULTIES, FACTIONS, getLevelConfig, MAX_LEVEL, marchingSoldiers, readProgress, recordWin, progressKey, sendTroops, tickWorld } from '../lib/conquest'
+import { createAim, REACH } from '../lib/conquestAim'
 import { gameClock } from '../lib/gameClock'
 import useConquestAudio from '../hooks/useConquestAudio'
 import './Conquest.css'
@@ -52,23 +53,26 @@ function MapPreview({ player, difficulty }) {
 
 function BattleMap({ world, source, setSource, onSend }) {
   const svgRef = useRef(null)
-  const gestureRef = useRef(null)
+  const [aim] = useState(createAim)
   const [drag, setDrag] = useState(null)
   const [notice, setNotice] = useState(localize('내 깃발이 있는 땅에서 다른 땅으로 쭉 끌어 보세요!', "Drag from your flag to another island!"))
   const selected = world.territories.find((land) => land.id === source && land.owner === world.player)
 
   useEffect(() => {
-    const cancel = () => { gestureRef.current = null; setDrag(null); setSource(null) }
+    const cancel = () => { aim.clear(); setDrag(null); setSource(null) }
+    // 아이폰이 손가락을 화면 스크롤이나 길게 누르기로 가져가지 못하게 한다.
+    const svg = svgRef.current, hold = (event) => { if (event.cancelable) event.preventDefault() }
     window.addEventListener('blur', cancel)
-    return () => window.removeEventListener('blur', cancel)
-  }, [setSource])
+    svg.addEventListener('touchstart', hold, { passive: false }); svg.addEventListener('touchmove', hold, { passive: false })
+    return () => { window.removeEventListener('blur', cancel); svg.removeEventListener('touchstart', hold); svg.removeEventListener('touchmove', hold) }
+  }, [aim, setSource])
 
   const pointAt = (event) => {
     const matrix = svgRef.current?.getScreenCTM()
     if (!matrix) return null
     return new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
   }
-  const landAt = (point) => territoryAt(world, point)
+  const reach = () => REACH / (svgRef.current?.getScreenCTM()?.a || 1)
   const send = (from, to) => {
     if (from === to) return
     const origin = world.territories.find((land) => land.id === from)
@@ -90,37 +94,24 @@ function BattleMap({ world, source, setSource, onSend }) {
     <div className="ct-map-wrap">
       <svg ref={svgRef} className="ct-map ct-board" viewBox={`0 0 ${world.width} ${world.height}`} aria-label={localize(`${world.config.level}탄 전장, 땅 ${world.territories.length}개`, `${world.config.level} · islands ${world.territories.length}`)} role="group"
         onPointerDown={(event) => {
-          if (world.status !== 'playing' || event.button !== 0 || !event.isPrimary) return
-          const point = pointAt(event), land = landAt(point)
-          if (!land) return
+          if (world.status !== 'playing' || event.button !== 0 || !aim.down(event.pointerId, world, pointAt(event), reach())) return
           event.preventDefault()
           svgRef.current.setPointerCapture(event.pointerId)
-          gestureRef.current = { pointerId: event.pointerId, start: point, land: land.id, movable: land.owner === world.player, moved: false }
         }}
         onPointerMove={(event) => {
-          const gesture = gestureRef.current
-          if (!gesture || gesture.pointerId !== event.pointerId) return
-          const point = pointAt(event)
-          if (!point) return
-          if (Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) > 10) gesture.moved = true
-          if (gesture.moved && gesture.movable) {
-            setSource(gesture.land)
-            setDrag({ x: point.x, y: point.y, target: landAt(point)?.id })
-          }
+          const point = pointAt(event), dragging = aim.move(event.pointerId, world, point, reach())
+          if (dragging) { setSource(dragging.from); setDrag({ x: point.x, y: point.y, target: dragging.target }) }
         }}
         onPointerUp={(event) => {
-          const gesture = gestureRef.current
-          if (!gesture || gesture.pointerId !== event.pointerId) return
-          const target = landAt(pointAt(event))
-          if (target && gesture.moved && gesture.movable) send(gesture.land, target.id)
-          else if (target && !gesture.moved) activate(target)
-          else setSource(null)
-          gestureRef.current = null
+          const result = aim.up(event.pointerId, world, pointAt(event), reach())
+          if (!result) return
+          if (result.send) send(...result.send)
+          else if (result.tap !== undefined) activate(world.territories[result.tap])
+          else if (!aim.busy) { setSource(null); if (drag) setNotice(localize('바다에 놓아서 취소했어요. 섬 위에서 손을 떼 보세요.', 'Cancelled at sea. Let go on an island to send.')) }
           setDrag(null)
-          if (svgRef.current.hasPointerCapture(event.pointerId)) svgRef.current.releasePointerCapture(event.pointerId)
         }}
-        onPointerCancel={() => { gestureRef.current = null; setDrag(null); setSource(null) }}
-        onLostPointerCapture={() => { gestureRef.current = null; setDrag(null) }}>
+        onPointerCancel={(event) => { aim.drop(event.pointerId); setDrag(null); setSource(null) }}
+        onLostPointerCapture={(event) => { aim.drop(event.pointerId); if (!aim.busy) setDrag(null) }}>
         <ArmySymbols />
         <defs><pattern id="ct-sea" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M5 30q5-4 10 0t10 0" fill="none" stroke="#6bafa5" strokeWidth="1" opacity=".22" /></pattern></defs>
         <rect width={world.width} height={world.height} fill="url(#ct-sea)" />

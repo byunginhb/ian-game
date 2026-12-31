@@ -135,10 +135,19 @@ test('dropping in the sea inside the board cancels the order', async ({ page }) 
   const from = page.locator('.ct-land[data-owner="0"]').first()
   await from.scrollIntoViewIfNeeded()
   const a = await center(from)
+  // 섬 가장자리에서 조금 빗나간 것은 그 섬으로 인정하므로, 모든 섬에서 가장 먼 바다에 놓는다.
   const sea = await page.locator('.ct-map').evaluate((svg) => {
-    const point = svg.createSVGPoint()
-    point.x = 20; point.y = 20
-    const screen = point.matrixTransform(svg.getScreenCTM())
+    const { width, height } = svg.viewBox.baseVal
+    const shore = [...svg.querySelectorAll('.ct-island')].flatMap((path) => Array.from({ length: 40 }, (_, i) => path.getPointAtLength(path.getTotalLength() * i / 40)))
+    const islands = [...svg.querySelectorAll('.ct-island')]
+    let best = null, far = 0
+    for (let x = 6; x < width; x += 12) for (let y = 6; y < height; y += 12) {
+      const point = new DOMPoint(x, y)
+      if (islands.some((path) => path.isPointInFill(point))) continue
+      const near = Math.min(...shore.map((one) => Math.hypot(one.x - x, one.y - y)))
+      if (near > far) { far = near; best = point }
+    }
+    const screen = best.matrixTransform(svg.getScreenCTM())
     return { x: screen.x, y: screen.y }
   })
   await page.mouse.move(a.x, a.y); await page.mouse.down()
