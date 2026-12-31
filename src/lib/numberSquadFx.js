@@ -1,8 +1,8 @@
-/** 숫자 특공대 이펙트: 고정 크기 풀을 재사용하는 파티클과 미사일 (프레임 중 메모리 할당 없음). */
-import { BufferGeometry, BufferAttribute, Points, ShaderMaterial, Color, InstancedMesh, SphereGeometry, MeshBasicMaterial, Object3D, DynamicDrawUsage } from 'three'
+/** 숫자 특공대 이펙트: 고정 크기 풀을 재사용하는 불꽃 입자와 뛰어드는 로봇 (프레임 중 메모리 할당 없음). */
+import { BufferGeometry, BufferAttribute, Points, ShaderMaterial, Color, InstancedMesh, Object3D, DynamicDrawUsage } from 'three'
 
 const PARTICLES = 480
-const MISSILES = 40
+const JUMPERS = 26
 const palette = new Map()
 // CSS 색 문자열 파싱은 색마다 한 번만 한다.
 const colorOf = (hex) => { let color = palette.get(hex); if (!color) { color = new Color(hex); palette.set(hex, color) } return color }
@@ -11,7 +11,7 @@ export function createParticles() {
   const position = new Float32Array(PARTICLES * 3), color = new Float32Array(PARTICLES * 3)
   const size = new Float32Array(PARTICLES), alpha = new Float32Array(PARTICLES)
   const velocity = new Float32Array(PARTICLES * 3), life = new Float32Array(PARTICLES), span = new Float32Array(PARTICLES)
-  const gravity = new Float32Array(PARTICLES), base = new Float32Array(PARTICLES)
+  const gravity = new Float32Array(PARTICLES), base = new Float32Array(PARTICLES), solid = new Float32Array(PARTICLES)
   const geometry = new BufferGeometry()
   const attributes = { position: [position, 3], aColor: [color, 3], aSize: [size, 1], aAlpha: [alpha, 1] }
   for (const [name, [array, items]] of Object.entries(attributes)) {
@@ -29,13 +29,13 @@ export function createParticles() {
   points.frustumCulled = false
   let cursor = 0
 
-  function emit(x, y, z, vx, vy, vz, hex, pointSize, seconds, pull = 0) {
+  function emit(x, y, z, vx, vy, vz, hex, pointSize, seconds, pull = 0, opacity = 1) {
     const i = cursor
     cursor = (cursor + 1) % PARTICLES
     position[i * 3] = x; position[i * 3 + 1] = y; position[i * 3 + 2] = z
     velocity[i * 3] = vx; velocity[i * 3 + 1] = vy; velocity[i * 3 + 2] = vz
     colorOf(hex).toArray(color, i * 3)
-    base[i] = pointSize; life[i] = seconds; span[i] = seconds; gravity[i] = pull
+    base[i] = pointSize; life[i] = seconds; span[i] = seconds; gravity[i] = pull; solid[i] = opacity
   }
 
   return {
@@ -57,8 +57,8 @@ export function createParticles() {
         position[i * 3 + 1] += velocity[i * 3 + 1] * dt
         position[i * 3 + 2] += velocity[i * 3 + 2] * dt
         const k = life[i] / span[i]
-        alpha[i] = Math.min(1, k * 2.2)
-        size[i] = base[i] * (0.5 + k * 0.5)
+        alpha[i] = Math.min(1, k * 2.2) * solid[i]
+        size[i] = base[i] * (solid[i] < 1 ? 1.6 - k * 0.8 : 0.5 + k * 0.5)
       }
       for (const name of Object.keys(attributes)) geometry.attributes[name].needsUpdate = true
     },
@@ -67,44 +67,38 @@ export function createParticles() {
   }
 }
 
-export function createMissiles(color) {
-  const geometry = new SphereGeometry(0.2, 8, 6)
-  const material = new MeshBasicMaterial({ color })
-  const mesh = new InstancedMesh(geometry, material, MISSILES)
+/** 고장 난 기계로 포물선을 그리며 뛰어드는 로봇들 */
+export function createJumpers(geometry, material) {
+  const mesh = new InstancedMesh(geometry, material, JUMPERS)
   mesh.frustumCulled = false
   mesh.instanceMatrix.setUsage(DynamicDrawUsage)
   const dummy = new Object3D()
-  const from = new Float32Array(MISSILES * 3), to = new Float32Array(MISSILES * 3), time = new Float32Array(MISSILES).fill(-1)
-  const hide = (i) => { dummy.position.set(0, -99, 0); dummy.scale.setScalar(0); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix) }
-  for (let i = 0; i < MISSILES; i++) hide(i)
+  const from = new Float32Array(JUMPERS * 3), to = new Float32Array(JUMPERS * 3), time = new Float32Array(JUMPERS).fill(-1)
+  const hide = (i) => { dummy.position.set(0, -99, 0); dummy.scale.setScalar(0.0001); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix) }
+  for (let i = 0; i < JUMPERS; i++) hide(i)
 
   return {
     mesh,
-    /** 빈 슬롯이 없으면 조용히 건너뛴다: 화면에 보이는 미사일 수의 상한이 된다. */
-    fire(fx, fy, fz, tx, ty, tz) {
+    /** 빈 자리가 없으면 조용히 건너뛴다: 화면에 보이는 수의 상한이 된다. */
+    jump(fx, fy, fz, tx, ty, tz) {
       const i = time.findIndex((value) => value < 0)
       if (i < 0) return
-      from[i * 3] = fx; from[i * 3 + 1] = fy; from[i * 3 + 2] = fz
-      to[i * 3] = tx; to[i * 3 + 1] = ty; to[i * 3 + 2] = tz
-      time[i] = 0
+      from.set([fx, fy, fz], i * 3); to.set([tx, ty, tz], i * 3); time[i] = 0
     },
-    update(dt, onHit) {
-      for (let i = 0; i < MISSILES; i++) {
+    update(dt, onLand) {
+      for (let i = 0; i < JUMPERS; i++) {
         if (time[i] < 0) continue
-        time[i] += dt / 0.42
-        const t = time[i]
-        if (t >= 1) { time[i] = -1; hide(i); onHit(to[i * 3], to[i * 3 + 1], to[i * 3 + 2]); continue }
-        dummy.position.set(
-          from[i * 3] + (to[i * 3] - from[i * 3]) * t,
-          from[i * 3 + 1] + (to[i * 3 + 1] - from[i * 3 + 1]) * t + Math.sin(t * Math.PI) * 3.2,
-          from[i * 3 + 2] + (to[i * 3 + 2] - from[i * 3 + 2]) * t,
-        )
-        dummy.scale.setScalar(1 + Math.sin(t * Math.PI) * 0.6)
+        time[i] += dt / 0.62
+        const t = time[i], a = i * 3
+        if (t >= 1) { time[i] = -1; hide(i); onLand(to[a], to[a + 1], to[a + 2]); continue }
+        dummy.position.set(from[a] + (to[a] - from[a]) * t, from[a + 1] + (to[a + 1] - from[a + 1]) * t + Math.sin(t * Math.PI) * 4.4, from[a + 2] + (to[a + 2] - from[a + 2]) * t)
+        dummy.rotation.set(-0.5 - t * 6.28, 0, Math.sin(i) * 0.4)
+        dummy.scale.setScalar(1 - t * 0.25)
         dummy.updateMatrix()
         mesh.setMatrixAt(i, dummy.matrix)
       }
       mesh.instanceMatrix.needsUpdate = true
     },
-    dispose() { geometry.dispose(); material.dispose() },
+    dispose() { geometry.dispose(); mesh.dispose() },
   }
 }

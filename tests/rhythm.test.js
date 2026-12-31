@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import { GROOVES, grooveHits } from '../src/lib/rhythmGrooves.js'
 import assert from 'node:assert/strict'
+import { SHOWS, ROWS, PULSE_GAP, attendance, buildShow, limitPulses, litRows, placeVenue, readShow, runway, spreadRows } from '../src/lib/rhythmShow.js'
 import { SONGS, MODES, HOLD_BEATS, parseMelody, buildChart, findHit, judge, starsFor, toMidi, nextOpenNote } from '../src/lib/rhythm.js'
 
 test('song IDs are unique and synthesized melodies line up with their bass', () => {
@@ -99,4 +100,74 @@ test('kid mode waits for missed notes, adult mode is faster and stricter', () =>
   assert.equal(nextOpenNote(notes, { 0: 'perfect', 1: 'late' }), 2)
   assert.equal(nextOpenNote(notes, {}, 1), 1)
   assert.equal(starsFor({ 0: 'late', 1: 'late' }, 2), 1)
+})
+
+test('every song has its own stage set and its own pair of lights', () => {
+  const shows = SONGS.map((song) => SHOWS[song.id])
+  assert.ok(shows.every(Boolean))
+  assert.equal(new Set(shows.map((show) => show.set)).size, SONGS.length)
+  assert.equal(new Set(shows.map((show) => show.colors.join())).size, SONGS.length)
+})
+
+test('light cues sit exactly on the score and never flash more than three times a second', () => {
+  for (const song of SONGS) for (const mode of Object.values(MODES)) {
+    const chart = buildChart(song, mode), show = buildShow(chart, song.meter)
+    const kicks = new Set(chart.backing.filter((event) => ['kick', 'ltom'].includes(event.kind)).map((event) => event.time))
+    assert.ok(show.pulses.length > 3, song.id)
+    const onBar = (time) => Math.abs(time / show.barMs - Math.round(time / show.barMs)) < 1e-6
+    assert.ok(show.pulses.every((time) => kicks.has(time) || onBar(time)), song.id)
+    show.lanes.forEach((times, lane) => assert.ok(times.every((time) => chart.notes.some((note) => note.lane === lane && note.time === time)), song.id))
+    for (const times of [show.pulses, ...show.lanes]) {
+      times.forEach((time, i) => {
+        if (i) assert.ok(time - times[i - 1] >= PULSE_GAP)
+        assert.ok(times.filter((other) => other >= time && other < time + 1000).length <= 3, song.id)
+      })
+    }
+  }
+  assert.deepEqual(limitPulses([0, 100, 350, 600, 700]), [0, 350, 700])
+})
+
+test('reading the show peaks on a cue, fades after it and stands still while the song waits', () => {
+  const chart = buildChart(SONGS[0], MODES.kid), show = buildShow(chart, 4), first = chart.notes[0]
+  const at = readShow(show, first.time)
+  assert.equal(at.lanes[first.lane], 1)
+  assert.ok(readShow(show, first.time + 300).lanes[first.lane] < .6)
+  assert.deepEqual(readShow(show, first.time), readShow(show, first.time))
+  assert.equal(readShow(show, -2000).pulse, 0)
+})
+
+test('the crowd lights up from the front row and calms down when the combo breaks', () => {
+  assert.equal(litRows(0), 0)
+  assert.equal(litRows(1), 0)
+  assert.equal(litRows(2), 1)
+  assert.equal(litRows(500), ROWS)
+  for (let combo = 1; combo < 60; combo++) assert.ok(litRows(combo) >= litRows(combo - 1))
+  let rows = 0
+  for (let i = 0; i < 60 * 3; i++) rows = spreadRows(rows, ROWS, 1 / 60)
+  assert.equal(rows, ROWS)
+  rows = spreadRows(rows, 0, 1 / 60)
+  assert.ok(rows > ROWS - 1 && rows < ROWS)
+  for (let i = 0; i < 90; i++) rows = spreadRows(rows, 0, 1 / 60)
+  assert.equal(rows, 0)
+  assert.ok(attendance(0, 50) < attendance(25, 50))
+  assert.equal(attendance(50, 50), 1)
+  assert.equal(attendance(0, 0), .55)
+})
+
+test('the runway lines up with the pads at the hit line and narrows toward the stage', () => {
+  const lane = runway(330, 34)
+  assert.equal(lane.project(0).scale, 1)
+  assert.ok(Math.abs(lane.project(lane.length).scale - .4) < 1e-9)
+  assert.ok(Math.abs(lane.project(lane.length).up - 330) < 1e-6)
+})
+
+test('the crowd stays off the runway and the screen stays on the stage at every size', () => {
+  for (const [width, height] of [[390, 723], [320, 511], [844, 333], [1440, 843]]) {
+    const track = { left: (width - Math.min(560, width)) / 2, width: Math.min(560, width), hit: height * .8 }, floor = height * .36
+    const place = placeVenue({ width, height, top: 50, floor, track })
+    assert.ok(place.aisle(floor) < place.aisle(track.hit - 1), `${width}`)
+    assert.ok(Math.abs(place.aisle(floor) - 4 - track.width * .2) < 2, `${width}`)
+    assert.ok(place.led.x >= 0 && place.led.x + place.led.w <= width && place.led.y + place.led.h <= floor)
+  }
+  assert.ok(placeVenue({ width: 390, height: 723, floor: 200 }).aisle(400) < 0)
 })

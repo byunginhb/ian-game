@@ -1,14 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { conquestSoundEvents, createConquestAudio, readSoundPreference, SOUND_KEY } from '../lib/conquestAudio'
+import { useCallback, useEffect, useState } from 'react'
+import { createConquestAudio, playBattleSounds, readSoundPreference, SOUND_KEY } from '../lib/conquestAudio'
 import { gameClock } from '../lib/gameClock'
 
-export default function useConquestAudio(world, help, round) {
+/** scene: 'menu' | 'battle' | 'result' */
+export default function useConquestAudio(scene, help) {
   const [audio] = useState(createConquestAudio)
   const [sound, setSound] = useState(() => {
     try { return readSoundPreference(window.localStorage) } catch { return true }
   })
-  const previous = useRef(null)
-  const scene = !world ? 'menu' : world.status === 'playing' ? 'battle' : 'result'
 
   useEffect(() => () => audio.dispose(), [audio])
   useEffect(() => {
@@ -20,15 +19,11 @@ export default function useConquestAudio(world, help, round) {
     sync()
     return gameClock.subscribe(sync)
   }, [audio, scene, help])
-  useEffect(() => {
-    if (world && previous.current?.round === round) {
-      for (const event of conquestSoundEvents(previous.current.world, world)) audio.play(event)
-    }
-    previous.current = { world, round }
-  }, [audio, world, round])
+  // 전장은 React를 거치지 않고 규칙의 앞뒤 상태를 바로 알려 준다.
+  const observe = useCallback((previous, world) => playBattleSounds(audio, previous, world, gameClock.isPaused()), [audio])
 
   return {
-    sound,
+    sound, observe,
     toggleSound() {
       audio.setEnabled(!sound)
       if (!sound) { audio.unlock(); audio.play('select') }

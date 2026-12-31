@@ -1,4 +1,6 @@
 /** WebAudio로 효과음을 합성하는 공용 악기. 게임마다 소리 목록만 만들어 넘긴다. */
+import { gameClock } from './gameClock.js'
+
 export const pitch = (midi) => 440 * 2 ** ((midi - 69) / 12)
 
 export function createSynth(makeSounds) {
@@ -45,11 +47,17 @@ export function createSynth(makeSounds) {
     sounds = makeSounds({ tone, splash, marimba })
   }
 
+  // 일시정지하면 이미 예약된 소리까지 함께 멈추고, 이어 하면 그 자리부터 난다.
+  const leave = gameClock.subscribe(() => {
+    if (gameClock.isPaused()) context?.suspend().catch(() => {})
+    else context?.resume().catch(() => {})
+  })
+
   return {
     unlock() {
       try {
         if (!context) { context = new (window.AudioContext || window.webkitAudioContext)(); setup() }
-        if (context.state !== 'running') context.resume().catch(() => {})
+        if (context.state !== 'running' && !gameClock.isPaused()) context.resume().catch(() => {})
       } catch { /* 소리 없이도 놀 수 있다. */ }
     },
     play(name, detail) {
@@ -57,6 +65,6 @@ export function createSynth(makeSounds) {
       sounds[name]?.(context.currentTime, detail)
     },
     setEnabled(value) { enabled = value },
-    dispose() { context?.close().catch(() => {}); context = null },
+    dispose() { leave(); context?.close().catch(() => {}); context = null },
   }
 }

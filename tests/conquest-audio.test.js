@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { conquestSoundEvents, createConquestAudio, readSoundPreference } from '../src/lib/conquestAudio.js'
+import { conquestSoundEvents, createConquestAudio, playBattleSounds, readSoundPreference } from '../src/lib/conquestAudio.js'
 import { createWorld, sendTroops } from '../src/lib/conquest.js'
 
 test('sound defaults on, remembers mute, and tolerates unavailable storage', () => {
@@ -62,4 +62,28 @@ test('audio creation waits for a gesture, respects mute and degrades gracefully'
   audio.unlock()
   assert.equal(attempts, 1)
   assert.doesNotThrow(() => { audio.play('dispatch'); audio.setScene('menu'); audio.dispose() })
+})
+
+/** 소리가 언제 시작하고 멈추는지만 적는 가짜 소리 장치 */
+function silentDevice() {
+  const voices = [], param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} }), node = (extra) => ({ connect() {}, disconnect() {}, ...extra })
+  const source = () => { const voice = node({ frequency: param(), start(time) { voice.from = time }, stop(time) { voice.to = time } }); voices.push(voice); return voice }
+  const context = { currentTime: 10, sampleRate: 100, state: 'running', destination: {}, createGain: () => node({ gain: param() }), createBiquadFilter: () => node({ frequency: {}, Q: {} }), createBuffer: () => ({ getChannelData: () => new Float32Array(50) }), createDynamicsCompressor: () => node({ threshold: {}, knee: {}, ratio: {}, attack: {}, release: {} }), createOscillator: source, createBufferSource: source, async close() {}, async resume() {} }
+  return { context, voices }
+}
+
+test('the ending music keeps playing after the scene changes to the result', () => {
+  const before = { ...createWorld(1, 0), time: 25 }
+  for (const status of ['won', 'lost']) {
+    const { context, voices } = silentDevice(), audio = createConquestAudio({ createContext: () => context })
+    audio.setScene('battle'); audio.unlock()
+    const battle = voices.length
+    playBattleSounds(audio, before, { ...before, status })
+    audio.setScene('result') // 화면이 결과 창을 그린 뒤 같은 장면을 한 번 더 알린다.
+    const ending = voices.slice(battle)
+    assert.ok(ending.length >= 4)
+    assert.ok(ending.every((voice) => voice.to > voice.from + 0.1), `${status}: every note plays to its end`)
+    assert.ok(Math.max(...ending.map((voice) => voice.to)) > 10.8)
+    audio.dispose()
+  }
 })

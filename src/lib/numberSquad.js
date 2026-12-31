@@ -1,5 +1,5 @@
 import { localize } from './locale.js'
-/** 숫자 특공대: 렌더러와 분리된 순수 게임 규칙 (스테이지 생성, 진행, 저장). */
+/** 숫자 특공대 로봇 공장: 화면과 분리된 순수 규칙 (코스 만들기, 진행, 저장). */
 export const STAGE_COUNT = 20
 export const MAX_COUNT = 999
 export const TRACK_HALF = 5
@@ -9,19 +9,45 @@ export const SAVE_KEY = 'ian-number-squad-v1'
 const LEADER_LIMIT = TRACK_HALF - 0.8
 
 export const WORLDS = [
-  { id: 'jungle', name: localize('공룡 정글', 'Dino Jungle'), boss: localize('티라노 로봇', 'Robo Rex') },
-  { id: 'ocean', name: localize('산호 바다', 'Coral Sea'), boss: localize('대왕 문어', 'Giant Octopus') },
-  { id: 'lava', name: localize('용암 화산', 'Volcano'), boss: localize('용암 골렘', 'Lava Golem') },
-  { id: 'space', name: localize('별빛 우주', 'Starlight Galaxy'), boss: localize('우주 해적선', 'Pirate Ship') },
+  { id: 'foundry', name: localize('주물 공장', 'Foundry'), boss: localize('쇳물 거인', 'Molten Giant') },
+  { id: 'paint', name: localize('도장 공장', 'Paint Shop'), boss: localize('페인트 문어', 'Paint Octopus') },
+  { id: 'depot', name: localize('자동 창고', 'Auto Depot'), boss: localize('집게 대장', 'Boss Claw') },
+  { id: 'launch', name: localize('로켓 발사대', 'Launch Pad'), boss: localize('멈춘 발사기', 'Stuck Launcher') },
 ]
 
+/** 탄마다 손으로 짠 순서. G 문, Q 검사대, H 위험 기계, E 고철 떼, P 포장기(항상 문 바로 뒤). */
+const COURSES = [
+  ['첫 출근', 'First shift', 'GGQGGQG'],
+  ['프레스 조심', 'Mind the press', 'GGQGHGQG'],
+  ['고철 떼 출몰', 'Scrap attack', 'GQGHGEGG'],
+  ['다섯씩 포장', 'Pack by five', 'GGQGPGHGPG'],
+  ['용광로 점검', 'Furnace check', 'GHGQEGPGQG'],
+  ['두 배 도장기', 'Double coat', 'GGQGHGPQG'],
+  ['색깔 소동', 'Colour chaos', 'GQGEGGHQGG'],
+  ['마르기 전에', 'Before it dries', 'GHGPQGEGQG'],
+  ['얼룩 지우기', 'Spot cleaning', 'GGQHGEGPGQG'],
+  ['문어를 멈춰라', 'Stop the octopus', 'GQGPHGGEQGPG'],
+  ['나눗셈 창고', 'Division depot', 'GGQGPEGHQGG'],
+  ['높은 선반', 'High shelves', 'GHQGEGGPQGHG'],
+  ['한밤의 배송', 'Midnight delivery', 'GQGGEHGPGQGG'],
+  ['열씩 포장', 'Pack by ten', 'GPGHQGEGGPQGG'],
+  ['집게와 한판', 'Claw machine', 'GQGEGPHQGGEGPG'],
+  ['발사 준비', 'Pre-flight', 'GGQEGHGPQGGQG'],
+  ['연료 채우기', 'Fuel up', 'GHGQGPEGQHGGPG'],
+  ['마지막 나사', 'The last bolt', 'GQGPHGEGGQGPHGG'],
+  ['카운트다운', 'Countdown', 'GGEQGPGHQGEGGPQG'],
+  ['발사!', 'Lift-off!', 'GQGHGPEQGGHGPQEGPG'],
+]
+export const courseName = (stage) => localize(COURSES[stage - 1][0], COURSES[stage - 1][1])
+
+// 이름과 색만 공장에 맞췄다. id와 값은 옛 기록 그대로라 산 도장이 이어진다.
 export const SKINS = [
-  { id: 'basic', name: localize('하늘 특공대', 'Sky Squad'), cost: 0, suit: '#2f7bff', robot: '#ffd447', cape: '#ff4d5e' },
-  { id: 'leaf', name: localize('숲 특공대', 'Forest Squad'), cost: 60, suit: '#1f9d55', robot: '#b8f25c', cape: '#ffb020' },
-  { id: 'coral', name: localize('산호 특공대', 'Coral Squad'), cost: 120, suit: '#ff6f91', robot: '#7fe7ff', cape: '#ffffff' },
-  { id: 'ember', name: localize('불꽃 특공대', 'Flame Squad'), cost: 200, suit: '#e8451e', robot: '#ffb347', cape: '#2b2d42' },
-  { id: 'nebula', name: localize('은하 특공대', 'Galaxy Squad'), cost: 320, suit: '#7b4dff', robot: '#5ef2d0', cape: '#ff7ad9' },
-  { id: 'gold', name: localize('황금 특공대', 'Gold Squad'), cost: 500, suit: '#f2b705', robot: '#fff3b0', cape: '#7b2cbf' },
+  { id: 'basic', name: localize('하늘 도장', 'Sky blue'), cost: 0, paint: '#3d7fb5', trim: '#e9e2cf', gloss: 0.42, metal: 0.15 },
+  { id: 'leaf', name: localize('숲 도장', 'Forest green'), cost: 60, paint: '#3f7a4a', trim: '#e8d9a0', gloss: 0.5, metal: 0.1 },
+  { id: 'coral', name: localize('산호 도장', 'Coral'), cost: 120, paint: '#d9685c', trim: '#f1ece2', gloss: 0.34, metal: 0.1 },
+  { id: 'ember', name: localize('불꽃 도장', 'Flame'), cost: 200, paint: '#c8401c', trim: '#2b2c30', gloss: 0.28, metal: 0.2 },
+  { id: 'nebula', name: localize('은하 도장', 'Galaxy'), cost: 320, paint: '#4a3a86', trim: '#9fd8d2', gloss: 0.2, metal: 0.55 },
+  { id: 'gold', name: localize('황금 도금', 'Gold plate'), cost: 500, paint: '#d9a025', trim: '#fff1c4', gloss: 0.22, metal: 0.95 },
 ]
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
@@ -48,17 +74,32 @@ const shuffled = (rng, list) => {
   return copy
 }
 
-/** 특공대 인원은 항상 1명(이안) 이상, MAX_COUNT 이하로 유지된다. */
+/** 로봇 수는 항상 1대(반장) 이상, MAX_COUNT 이하. 나누고 남은 로봇은 내린다. op.then이 있으면 이어서 한 번 더 계산한다. */
 export function applyOp(op, count) {
-  const next = op.kind === 'add' ? count + op.value
+  const next = clamp(op.kind === 'add' ? count + op.value
     : op.kind === 'sub' ? count - op.value
       : op.kind === 'mul' ? count * op.value
-        : Math.ceil(count / op.value)
-  return clamp(next, 1, MAX_COUNT)
+        : Math.floor(count / op.value), 1, MAX_COUNT)
+  return op.then ? applyOp(op.then, next) : next
 }
 
-export const opLabel = (op) => `${{ add: '+', sub: '−', mul: '×', div: '÷' }[op.kind]}${op.value}`
+export const opLabel = (op) => `${{ add: '+', sub: '−', mul: '×', div: '÷' }[op.kind]}${op.value}${op.then ? ` ${opLabel(op.then)}` : ''}`
 export const opIsGain = (op) => op.kind === 'add' || op.kind === 'mul'
+
+export const packLabel = (size) => localize(`${size}대씩 포장`, `Packs of ${size}`)
+
+/** 포장기: size대씩 묶고 남으면 내린다. 딱 떨어지면 한 상자를 더 준다. 한 상자도 안 되면 그냥 지나간다. */
+export function packRobots(count, size) {
+  const left = count % size, perfect = left === 0
+  if (count < size) return { count, left: 0, perfect: false, boxes: 0 }
+  return { count: clamp(perfect ? count + size : count - left, 1, MAX_COUNT), left, perfect, boxes: Math.floor(count / size) }
+}
+
+/** 바로 다음 기계(포장기)까지 내다본 결과. 큰 숫자가 늘 정답은 아니다. */
+export const foresee = (op, count, next) => {
+  const result = applyOp(op, count)
+  return next?.type === 'pack' ? packRobots(result, next.size).count : result
+}
 
 export function stageConfig(stage, easy = true) {
   const s = clamp(Math.round(Number(stage) || 1), 1, STAGE_COUNT)
@@ -66,14 +107,16 @@ export function stageConfig(stage, easy = true) {
     stage: s,
     easy,
     world: Math.floor((s - 1) / 5),
-    rows: 7 + Math.floor(s * 0.45),
-    speed: (12 + s * 0.3) * (easy ? 0.82 : 1),
-    addMax: 3 + Math.ceil(s * 1.2),
-    subMax: s < 3 ? 0 : 2 + Math.floor(s * 0.8),
-    mul: s < 5 ? [] : s < 9 ? [2] : [2, 3],
-    div: s >= 8,
+    course: COURSES[s - 1][2],
+    speed: (12 + s * 0.26) * (easy ? 0.82 : 1),
+    addMax: 4 + Math.ceil(s * 0.9),
+    subMax: s < 3 ? 0 : 2 + Math.floor(s * 0.7),
+    mul: s < 6 ? [] : s < 11 ? [2] : [2, 3],
+    div: s >= 11,
     mulLimit: s < 12 ? 2 : 3,
-    bossRatio: easy ? 0.38 : 0.52,
+    chain: s >= 3,
+    packs: s < 11 ? [5] : s < 14 ? [4, 5] : [5, 10],
+    bossRatio: easy ? 0.55 : 0.72,
     hazardLoss: 2 + Math.floor(s / 4),
     hazardSway: s >= 7 ? 1.6 : 0,
     quizTier: Math.min(3, Math.floor((s - 1) / 5)),
@@ -117,12 +160,20 @@ export function makeQuiz(tier, rng) {
   return { ...quiz, choices: shuffled(rng, [quiz.answer, ...wrong]) }
 }
 
+/** 다음이 포장기면 작은 쪽이 딱 떨어지게 만들어, 암산한 아이가 이긴다. */
+function makePackGate(cfg, best, size, rng) {
+  let fit = size - (best % size)
+  if (fit < 2) fit += size
+  const over = fit + int(rng, 1, size - 2)
+  return shuffled(rng, [{ kind: 'add', value: fit }, { kind: 'add', value: over }])
+}
+
 function makeGate(cfg, best, mulUsed, allowLoss, rng) {
   const add = () => ({ kind: 'add', value: int(rng, 2, cfg.addMax) })
-  const kinds = ['addadd']
+  const kinds = cfg.chain ? ['addadd', 'chain', 'chain'] : ['addadd']
   if (cfg.subMax) kinds.push('addsub')
-  if (cfg.mul.length && mulUsed < cfg.mulLimit) kinds.push('addmul', 'addmul')
-  if (cfg.div && allowLoss && best >= 8) kinds.push('subdiv')
+  if (cfg.mul.length && mulUsed < cfg.mulLimit) kinds.push('addmul', 'addmul', 'addmul')
+  if (cfg.div && allowLoss && best >= 8 && best % 2 === 0) kinds.push('subdiv')
   const kind = pick(rng, kinds)
   if (kind === 'addmul') {
     const factor = pick(rng, cfg.mul)
@@ -131,14 +182,24 @@ function makeGate(cfg, best, mulUsed, allowLoss, rng) {
       const even = best * (factor - 1), spread = Math.max(2, Math.round(best * 0.4))
       let value = Math.max(1, even + int(rng, -spread, spread))
       if (value === even) value += 1
-      return shuffled(rng, [{ kind: 'mul', value: factor }, { kind: 'add', value }])
+      const twist = cfg.stage >= 13 && value > 4 && rng() < 0.5 ? { then: { kind: 'sub', value: int(rng, 1, 3) } } : {}
+      return shuffled(rng, [{ kind: 'mul', value: factor, ...twist }, { kind: 'add', value }])
     }
   }
   if (kind === 'subdiv') {
-    const even = best - Math.ceil(best / 2)
+    const even = best / 2
     let value = clamp(even + int(rng, -3, 3), 1, best - 1)
     if (value === even) value = Math.max(1, value - 1)
     return shuffled(rng, [{ kind: 'div', value: 2 }, { kind: 'sub', value }])
+  }
+  if (kind === 'chain') {
+    // 두 번에 나눠 더하는 기계와 한 번에 더하는 기계. 눈에 띄는 숫자와 답이 다르다.
+    const a = int(rng, 2, Math.max(3, cfg.addMax - 2)), b = int(rng, 1, Math.max(2, Math.floor(cfg.addMax / 2)))
+    const minus = cfg.subMax && rng() < 0.4
+    const total = minus ? a + b - Math.min(b, 2) : a + b
+    const long = minus ? { kind: 'add', value: a + b, then: { kind: 'sub', value: Math.min(b, 2) } } : { kind: 'add', value: a, then: { kind: 'add', value: b } }
+    const other = Math.max(1, total + pick(rng, [-2, -1, 1, 2]))
+    return shuffled(rng, [long, { kind: 'add', value: other }])
   }
   if (kind === 'addsub') return shuffled(rng, [add(), { kind: 'sub', value: int(rng, 1, cfg.subMax) }])
   const first = add()
@@ -147,41 +208,56 @@ function makeGate(cfg, best, mulUsed, allowLoss, rng) {
   return [first, second]
 }
 
-/** 같은 seed는 항상 같은 코스를 만든다. best는 모든 문에서 가장 좋은 선택을 했을 때의 인원이다. */
+/** 모든 갈림길을 따져 본 최고 대수. */
+function perfectCount(rows) {
+  let reach = new Set([1])
+  for (const row of rows) {
+    const next = new Set()
+    for (const count of reach) {
+      if (row.type === 'gate') for (const op of row.options) next.add(applyOp(op, count))
+      else if (row.type === 'quiz') { next.add(clamp(count + row.bonus, 1, MAX_COUNT)); next.add(Math.max(1, count - row.penalty)) } else if (row.type === 'pack') next.add(packRobots(count, row.size).count)
+      else if (row.type === 'enemy') next.add(Math.max(1, count - row.value))
+      else { next.add(count); next.add(Math.max(1, count - row.loss)) }
+    }
+    reach = next
+  }
+  return Math.max(...reach)
+}
+
+/** 같은 seed는 항상 같은 코스를 만든다. best는 모든 기계에서 가장 좋은 선택을 했을 때의 대수다. */
 export function createStage(stage, { easy = true, seed = 1 } = {}) {
   const cfg = stageConfig(stage, easy)
   const rng = mulberry32(seed * 7919 + cfg.stage * 104729)
-  const rows = [], coins = []
+  const rows = [], coins = [], plan = [...cfg.course]
   let best = 1, mulUsed = 0, lossRows = 0
-  for (let i = 0; i < cfg.rows; i++) {
+  plan.forEach((token, i) => {
     const z = FIRST_ROW_Z + i * ROW_GAP
-    const slot = i % 4
-    let type = 'gate'
-    if (i > 0 && i < cfg.rows - 1) {
-      if (slot === 2) type = 'quiz'
-      else if (slot === 3 && cfg.stage >= 2) type = best >= 6 && rng() < 0.5 ? 'enemy' : 'hazard'
-    }
-    if (type === 'gate') {
-      // 둘 다 줄어드는 문은 코스마다 한 번만, 보스 직전에는 나오지 않는다.
-      const options = makeGate(cfg, best, mulUsed, lossRows === 0 && i < cfg.rows - 1, rng)
+    if (token === 'G') {
+      const packs = plan[i + 1] === 'P', size = packs ? pick(rng, cfg.packs) : 0
+      // 둘 다 줄어드는 문은 코스마다 한 번만, 마지막에는 나오지 않는다.
+      const options = packs ? makePackGate(cfg, best, size, rng) : makeGate(cfg, best, mulUsed, lossRows === 0 && i < plan.length - 1, rng)
       if (options.some((op) => op.kind === 'mul')) mulUsed += 1
       if (options.every((op) => !opIsGain(op))) lossRows += 1
-      best = Math.max(...options.map((op) => applyOp(op, best)))
-      rows.push({ type, z, options })
-    } else if (type === 'quiz') {
-      rows.push({ type, z, quiz: makeQuiz(cfg.quizTier, rng), bonus: cfg.quizBonus, penalty: 2 })
+      rows.push({ type: 'gate', z, options })
+      if (packs) rows.push({ type: 'pack', z: z + ROW_GAP, size })
+      const next = packs ? rows.at(-1) : null
+      best = Math.max(...options.map((op) => foresee(op, best, next)))
+    } else if (token === 'Q') {
+      rows.push({ type: 'quiz', z, quiz: makeQuiz(cfg.quizTier, rng), bonus: cfg.quizBonus, penalty: 2 })
       best = clamp(best + cfg.quizBonus, 1, MAX_COUNT)
-    } else if (type === 'enemy') {
-      const value = Math.max(2, Math.round(best * (0.2 + rng() * 0.15)))
-      rows.push({ type, z, value })
-      best -= value
-    } else {
-      rows.push({ type, z, x: pick(rng, [-2.6, 0, 2.6]), half: 1.7, sway: cfg.hazardSway, phase: rng() * 6.28, loss: cfg.hazardLoss })
+    } else if (token === 'E') {
+      const value = Math.max(2, Math.round(best * (0.16 + rng() * 0.12)))
+      rows.push({ type: 'enemy', z, value })
+      best = Math.max(1, best - value)
+    } else if (token === 'H') {
+      rows.push({ type: 'hazard', z, x: pick(rng, [-2.6, 0, 2.6]), half: 1.7, sway: cfg.hazardSway, phase: rng() * 6.28, loss: cfg.hazardLoss })
     }
-    const lane = pick(rng, [-3, 0, 3])
+    const risky = token === 'H' ? rows.at(-1).x : null
+    const lane = risky ?? pick(rng, [-3, 0, 3])
     for (let j = 0; j < 5; j++) coins.push({ x: lane, z: z - ROW_GAP / 2 + (j - 2) * 1.7 })
-  }
-  const length = FIRST_ROW_Z + (cfg.rows - 1) * ROW_GAP + 30
+  })
+  const length = FIRST_ROW_Z + (plan.length - 1) * ROW_GAP + 30
+  best = perfectCount(rows)
   return { cfg, seed, rows, coins, best, bossHp: Math.max(2, Math.round(best * cfg.bossRatio)), length }
 }
 
@@ -194,8 +270,8 @@ export const starsFor = (count, best) => (count >= best * 0.85 ? 3 : count >= be
 export function createRun(stage) {
   return {
     stage, time: 0, z: 0, x: 0, speedK: 0, braking: false, count: 1, coins: 0, combo: 0, fever: false, picks: 0, goodPicks: 0,
-    rowIndex: 0, coinIndex: 0, taken: new Uint8Array(stage.coins.length), phase: 'run',
-    bossTime: 0, fired: 0, fireAcc: 0, toFire: 0, win: false, endWait: 0, result: null, events: [],
+    rowIndex: 0, coinIndex: 0, taken: new Uint8Array(stage.coins.length), phase: 'run', build: 0,
+    bossTime: 0, fired: 0, fireAcc: 0, toFire: 0, win: false, endWait: 0, outcome: null, result: null, events: [],
   }
 }
 
@@ -208,10 +284,11 @@ function judge(run, good) {
 function resolveRow(run, row, index) {
   const before = run.count
   if (row.type === 'gate') {
-    const results = row.options.map((op) => applyOp(op, before))
+    const next = run.stage.rows[index + 1]
+    const results = row.options.map((op) => foresee(op, before, next))
     const choice = gateIndex(run.x)
     const good = results[choice] === Math.max(...results)
-    run.count = results[choice]
+    run.count = applyOp(row.options[choice], before)
     judge(run, good)
     run.events.push({ type: 'gate', row: index, choice, good, before, after: run.count, label: opLabel(row.options[choice]) })
   } else if (row.type === 'quiz') {
@@ -220,6 +297,10 @@ function resolveRow(run, row, index) {
     run.count = clamp(before + (good ? row.bonus : -row.penalty), 1, MAX_COUNT)
     judge(run, good)
     run.events.push({ type: 'quiz', row: index, choice, good, before, after: run.count, prompt: row.quiz.prompt, answer: row.quiz.answer })
+  } else if (row.type === 'pack') {
+    const packed = packRobots(before, row.size)
+    run.count = packed.count
+    run.events.push({ type: 'pack', row: index, before, after: run.count, size: row.size, ...packed })
   } else if (row.type === 'enemy') {
     run.count = Math.max(1, before - row.value)
     run.events.push({ type: 'enemy', row: index, before, after: run.count, value: row.value })
@@ -228,19 +309,28 @@ function resolveRow(run, row, index) {
     if (hit) { run.count = Math.max(1, before - row.loss); run.combo = 0; run.fever = false }
     run.events.push({ type: 'hazard', row: index, hit, before, after: run.count })
   }
+  // 새 로봇이 생기면 벨트가 잠깐 느려지고, 조립 팔이 눈앞에서 로봇을 만든다.
+  if (run.count > before) run.build = BUILD_TIME
+}
+
+/** 보스 앞에 선 순간 승패가 정해진다. 나머지는 연출이다. */
+function settle(run) {
+  const { stage } = run
+  run.win = run.count >= stage.bossHp
+  const stars = run.win ? starsFor(run.count, stage.best) : 0, leftover = Math.max(0, run.count - stage.bossHp)
+  const coins = run.win ? run.coins + stars * 5 + Math.min(30, leftover) : Math.floor(run.coins / 2)
+  return { win: run.win, stars, coins, count: run.count, best: stage.best, bossHp: stage.bossHp, picks: run.picks, goodPicks: run.goodPicks }
 }
 
 function finish(run) {
-  const { stage } = run
-  const stars = run.win ? starsFor(run.count, stage.best) : 0
-  const leftover = Math.max(0, run.count - stage.bossHp)
-  const coins = run.win ? run.coins + stars * 5 + Math.min(30, leftover) : Math.floor(run.coins / 2)
-  run.result = { win: run.win, stars, coins, count: run.count, best: stage.best, bossHp: stage.bossHp, picks: run.picks, goodPicks: run.goodPicks }
+  run.result = run.outcome
   run.phase = run.win ? 'won' : 'lost'
   run.events.push({ type: 'end', ...run.result })
 }
 
 export const BRAKE_SPEED = 0.35
+export const BUILD_TIME = 1.25
+const BUILD_SPEED = 0.42
 
 /** brake를 누르고 있는 동안에는 천천히 달려 문 앞에서 계산할 시간을 번다. */
 export function stepRun(run, dt, targetX, brake = false) {
@@ -249,9 +339,10 @@ export function stepRun(run, dt, targetX, brake = false) {
   if (run.phase === 'run') {
     run.x += (clamp(targetX, -LEADER_LIMIT, LEADER_LIMIT) - run.x) * Math.min(1, dt * 14)
     const next = stage.rows[run.rowIndex]
-    const thinking = stage.cfg.easy && next && next.type !== 'enemy' && next.z - run.z < 11
+    const thinking = stage.cfg.easy && next && next.type !== 'enemy' && next.type !== 'pack' && next.z - run.z < 11
+    run.build = Math.max(0, run.build - dt)
     run.braking = brake
-    run.speedK += ((brake ? BRAKE_SPEED : thinking ? 0.6 : 1) - run.speedK) * Math.min(1, dt * (brake ? 7 : 4))
+    run.speedK += ((brake ? BRAKE_SPEED : run.build > 0 ? BUILD_SPEED : thinking ? 0.6 : 1) - run.speedK) * Math.min(1, dt * (brake ? 7 : 4))
     run.z += stage.cfg.speed * run.speedK * dt
     while (run.coinIndex < stage.coins.length && stage.coins[run.coinIndex].z <= run.z + 0.4) {
       const index = run.coinIndex++
@@ -268,9 +359,9 @@ export function stepRun(run, dt, targetX, brake = false) {
     if (run.z >= stage.length) {
       run.z = stage.length
       run.phase = 'boss'
-      run.win = run.count >= stage.bossHp
+      run.outcome = settle(run)
       run.toFire = Math.min(run.count, stage.bossHp)
-      run.events.push({ type: 'boss', hp: stage.bossHp, count: run.count })
+      run.events.push({ type: 'boss', hp: stage.bossHp, count: run.count, outcome: run.outcome })
     }
   } else if (run.phase === 'boss') {
     run.bossTime += dt

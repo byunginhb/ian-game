@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
 
+// GPU 없는 테스트 환경은 전장 캔버스를 CPU로 그려 느리다.
+test.beforeEach(() => { test.setTimeout(60000) })
+
 async function observeAudio(page) {
   await page.addInitScript(() => {
     const NativeAudio = window.AudioContext || window.webkitAudioContext

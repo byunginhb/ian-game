@@ -31,13 +31,13 @@ const starts = {
 for (const game of games) {
   test(`${game.id}: start, input, pause, resume and return home`, async ({ page, isMobile }) => {
     // 3D 게임은 GPU 없는 테스트 환경에서 CPU로 그려져 느리다.
-    if (['number-squad', 'light-lab'].includes(game.id)) test.setTimeout(90000)
+    if (['number-squad', 'light-lab', 'swimming-race', 'fruit-slash', 'tower-defense', 'song-ian', 'fortress', 'conquest'].includes(game.id)) test.setTimeout(90000)
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('console', (message) => { if (message.type() === 'error' && !message.text().includes('Failed to load resource')) errors.push(message.text()) })
     await page.goto(`/game/${game.id}`)
     // The 3D game's renderer chunk can take a while to parse when every worker is busy.
-    await expect(page.locator('.game-loading')).toHaveCount(0, { timeout: 15000 })
+    await expect(page.locator('.game-loading')).toHaveCount(0, { timeout: 40000 })
     await expect(page.locator('.session-title')).toContainText(game.title)
     if (game.id === 'conquest') await page.getByRole('button', { name: '아이 모드로 시작', exact: true }).click()
     if (game.id === 'swimming-race') await page.getByRole('button', { name: /어린이/ }).click()
@@ -96,10 +96,11 @@ test('portrait defense can buy a tower through full-size controls', async ({ pag
   test.skip(!isMobile || page.viewportSize().width > page.viewportSize().height, 'Portrait controls only')
   await page.goto('/game/monster-defense')
   await page.getByRole('button', { name: /수비 시작/ }).click()
-  await page.getByLabel('성벽 선택', { exact: true }).selectOption('0')
-  const buy = page.getByRole('button', { name: /화살탑/ })
+  await page.locator('.md-card').click()
+  await page.locator('.md-slot').first().click()
+  const buy = page.locator('.md-ware', { hasText: '화살탑' })
   await expect(buy).toBeInViewport()
   await buy.click()
   await expect(page.locator('.md-slot-filled')).toHaveCount(1)
-  await expect(page.locator('.md-mobile-controls')).toContainText('100 G')
+  await expect(page.locator('.md-gold')).toHaveText('100 G')
 })

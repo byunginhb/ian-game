@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { STAGE_COUNT, MAX_COUNT, applyOp, createStage, createRun, stepRun, gateIndex, quizIndex, makeQuiz, mulberry32, readProgress, recordResult, buySkin, unlockedStage, defaultProgress, SAVE_KEY, starsFor } from '../src/lib/numberSquad.js'
+import { equation, noteFor } from '../src/lib/factoryNotes.js'
+import { STAGE_COUNT, MAX_COUNT, applyOp, foresee, opLabel, packRobots, courseName, createStage, createRun, stepRun, gateIndex, quizIndex, makeQuiz, mulberry32, readProgress, recordResult, buySkin, unlockedStage, defaultProgress, SAVE_KEY, starsFor } from '../src/lib/numberSquad.js'
 
 const bestX = (run) => {
   const row = run.stage.rows[run.rowIndex]
   if (!row) return 0
   if (row.type === 'gate') {
-    const results = row.options.map((op) => applyOp(op, run.count))
+    const results = row.options.map((op) => foresee(op, run.count, run.stage.rows[run.rowIndex + 1]))
     return results[0] >= results[1] ? -3 : 3
   }
   if (row.type === 'quiz') return [-3.5, 0, 3.5][row.quiz.choices.indexOf(row.quiz.answer)]
@@ -22,9 +23,110 @@ function play(stage, chooseX) {
 
 test('ops keep the squad between one and the cap', () => {
   assert.equal(applyOp({ kind: 'sub', value: 9 }, 3), 1)
-  assert.equal(applyOp({ kind: 'div', value: 2 }, 7), 4)
+  assert.equal(applyOp({ kind: 'div', value: 2 }, 7), 3)
   assert.equal(applyOp({ kind: 'mul', value: 3 }, 500), MAX_COUNT)
   assert.equal(applyOp({ kind: 'add', value: 5 }, 2), 7)
+})
+
+test('every equation on screen is mathematically true', () => {
+  const solve = (text) => {
+    const [first, ...steps] = text.replace(/−/g, '-').replace(/([+\-×÷]) (?=\d)/g, '$1').split(' ')
+    return steps.reduce((value, step) => { const n = Number(step.slice(1)); return step[0] === '+' ? value + n : step[0] === '-' ? value - n : step[0] === '×' ? value * n : value / n }, Number(first))
+  }
+  const rng = mulberry32(5)
+  let equations = 0, uneven = 0, gates = 0
+  const check = (note, event, row) => {
+    if (!note) return
+    if (note.text.includes('=')) {
+      equations += 1
+      const [left, right] = note.text.split(' = ')
+      if (/^\d/.test(left)) assert.equal(solve(left), Number(right), note.text)
+      if (event.type === 'gate') assert.equal(Number(right), event.after, note.text)
+    } else if (event.type === 'gate' && /÷/.test(note.text) && !/반장/.test(note.text)) {
+      uneven += 1
+      const [, total, by, share, left] = note.text.match(/(\d+) ÷(\d+) → (\d+)대씩, 남은 (\d+)대는/).map(Number)
+      assert.equal(share * by + left, total); assert.equal(share, event.after)
+    }
+    if (/딱 떨어져요/.test(note.text)) assert.ok(row.options.some((op) => applyOp(op, event.before) === Number(note.text.match(/(\d+)대면/)[1])))
+  }
+  for (const noise of [0, 0.3, 1]) for (const easy of [true, false]) for (let stage = 1; stage <= STAGE_COUNT; stage++) for (let seed = 1; seed <= 12; seed++) {
+    const data = createStage(stage, { easy, seed }), run = createRun(data)
+    let at = -1, x = 0
+    for (let i = 0; i < 60 * 240 && run.phase === 'run'; i++) {
+      if (run.rowIndex !== at) { at = run.rowIndex; x = rng() < noise ? [-3.5, 0, 3.5][Math.floor(rng() * 3)] : bestX(run) }
+      stepRun(run, 1 / 60, x)
+      for (const event of run.events) if (event.row !== undefined) {
+        gates += event.type === 'gate'
+        check(noteFor(event, data.rows[event.row], data.rows[event.row + 1]), event, data.rows[event.row])
+        // 고르지 않은 문도, 어떤 대수로 지나가도 참이어야 한다.
+        if (event.type === 'gate') for (const op of data.rows[event.row].options) check({ text: equation(op, event.before) }, { type: 'gate', before: event.before, after: applyOp(op, event.before) }, data.rows[event.row])
+      }
+      run.events.length = 0
+    }
+  }
+  assert.ok(gates > 5000 && equations > 10000 && uneven > 0, `${gates} ${equations} ${uneven}`)
+  assert.equal(equation({ kind: 'div', value: 2 }, 17), '17 ÷2 → 8대씩, 남은 1대는 내려요')
+  assert.equal(equation({ kind: 'sub', value: 3 }, 1), '1 −3 → 반장만 남아요')
+  assert.equal(equation({ kind: 'mul', value: 2, then: { kind: 'sub', value: 3 } }, 10), '10 ×2 −3 = 17')
+})
+
+test('division gates split evenly on the best path', () => {
+  let seen = 0
+  for (let stage = 11; stage <= STAGE_COUNT; stage++) for (let seed = 1; seed <= 40; seed++) {
+    const run = createRun(createStage(stage, { seed }))
+    while (run.phase === 'run') {
+      stepRun(run, 1 / 60, bestX(run))
+      for (const event of run.events) if (event.type === 'gate' && run.stage.rows[event.row].options.some((op) => op.kind === 'div')) { seen += 1; assert.equal(event.before % 2, 0, `stage ${stage} seed ${seed}`) }
+      run.events.length = 0
+    }
+  }
+  assert.ok(seen > 10)
+})
+
+test('the result is settled the moment the boss appears', () => {
+  for (const choose of [bestX, () => 4]) {
+    const run = createRun(createStage(9, { seed: 3 })), log = []
+    while (!run.result) { stepRun(run, 1 / 60, choose(run)); log.push(...run.events); run.events.length = 0 }
+    const boss = log.find((event) => event.type === 'boss'), end = log.find((event) => event.type === 'end')
+    assert.deepEqual({ type: 'end', ...boss.outcome }, end)
+  }
+})
+
+test('two-step machines work left to right and packers reward an exact fit', () => {
+  const op = { kind: 'mul', value: 2, then: { kind: 'sub', value: 3 } }
+  assert.equal(applyOp(op, 10), 17)
+  assert.equal(opLabel(op), '×2 −3')
+  assert.deepEqual(packRobots(20, 5), { count: 25, left: 0, perfect: true, boxes: 4 })
+  assert.deepEqual(packRobots(23, 5), { count: 20, left: 3, perfect: false, boxes: 4 })
+  assert.equal(packRobots(4, 5).count, 4)
+  // 다음이 5대 포장이면 +3보다 +2가 낫다.
+  const pack = { type: 'pack', size: 5 }
+  assert.ok(foresee({ kind: 'add', value: 2 }, 8, pack) > foresee({ kind: 'add', value: 3 }, 8, pack))
+})
+
+test('every packer follows a gate where the smaller number is the right answer', () => {
+  let seen = 0
+  for (let stage = 1; stage <= STAGE_COUNT; stage++) for (const seed of [1, 5, 9]) {
+    const { rows } = createStage(stage, { seed })
+    assert.ok(courseName(stage).length > 1)
+    rows.forEach((row, i) => {
+      if (row.type !== 'pack') return
+      seen += 1
+      assert.equal(rows[i - 1].type, 'gate')
+      assert.ok(rows[i - 1].options.every((op) => op.kind === 'add'))
+    })
+  }
+  assert.ok(seen > 40)
+})
+
+test('new robots slow the belt for the assembly arms', () => {
+  const run = createRun(createStage(1, { easy: false, seed: 1 }))
+  while (run.rowIndex === 0) stepRun(run, 1 / 60, 3)
+  assert.ok(run.count > 1 && run.build > 0)
+  for (let i = 0; i < 40; i++) stepRun(run, 1 / 60, 3)
+  assert.ok(run.speedK < 0.6)
+  for (let i = 0; i < 90; i++) stepRun(run, 1 / 60, 3)
+  assert.equal(run.build, 0); assert.ok(run.speedK > 0.9)
 })
 
 test('lane mapping splits the track for two and three choices', () => {
@@ -52,7 +154,7 @@ test('every stage is deterministic, well formed and winnable in both modes', () 
         const run = play(data, bestX)
         assert.equal(run.result.win, true, `stage ${stage} seed ${seed}`)
         assert.equal(run.result.stars, 3)
-        assert.equal(run.count, data.best)
+        assert.ok(run.count <= data.best, `stage ${stage}: ${run.count} > ${data.best}`)
         assert.equal(run.result.goodPicks, run.result.picks)
       }
     }

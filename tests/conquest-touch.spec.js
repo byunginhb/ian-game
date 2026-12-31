@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
 
+// GPU 없는 테스트 환경은 전장 캔버스를 CPU로 그려 느리다.
+test.beforeEach(() => { test.setTimeout(60000) })
+
 // 진짜 터치를 보내려면 크롬 디버깅 통로가 필요하다.
 test.describe('conquest drags by touch', () => {
   test.beforeEach(({ page }, info) => { test.skip(!page || info.project.name !== 'android', '터치 화면에서만 본다') })

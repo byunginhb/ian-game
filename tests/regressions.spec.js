@@ -28,6 +28,7 @@ test('Stack Tower accepts a mouse placement and reports actual floors', async ({
 })
 
 test('a round freezes on blur and keyboard focus returns after resume', async ({ page }) => {
+  test.setTimeout(90000)
   await page.goto('/game/fruit-slash')
   await page.getByRole('button', { name: '시작', exact: true }).click()
   await page.clock.runFor(1100)

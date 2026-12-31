@@ -1,13 +1,19 @@
+@import url('https://fonts.googleapis.com/css2?family=Gasoek+One&display=swap');
+
+/* 관객석에서 본 대형 공연장. 무대, 조명, 관객은 캔버스가 그리고 글씨는 무대 화면처럼 얹는다. */
 .rp-container {
-  --host: #facc15;
+  --ink: #f6f3ea;
+  --soft: #b4b8bd;
+  --loud: 'Gasoek One', 'Arial Black', sans-serif;
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   width: 100%;
   height: calc(100dvh - 57px);
   overflow: hidden;
-  color: #fff;
-  background: radial-gradient(circle at 50% -10%, #4c1d95 0%, #1e1b4b 45%, #0b1024 100%);
+  color: var(--ink);
+  background: #07080a;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -15,180 +21,158 @@
 }
 .game-content > .rp-container { min-height: 0; }
 .rp-container button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.rp-character { width: 56px; height: 56px; flex-shrink: 0; filter: drop-shadow(0 4px 6px #0006); }
+.rp-container button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.rp-character { width: 48px; height: 48px; flex-shrink: 0; }
+.rp-venue { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+.rp-venue canvas { display: block; width: 100%; height: 100%; }
 
-/* Menu */
-.rp-menu { flex: 1; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 16px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)); }
-.rp-menu-head { max-width: 720px; margin: 0 auto 16px; text-align: center; }
-.rp-parade { display: flex; justify-content: center; gap: 6px; }
-.rp-parade .rp-character { width: 48px; height: 48px; animation: rp-bounce .8s ease-in-out infinite alternate; }
-.rp-parade .rp-character:nth-child(2n) { animation-delay: -.4s; }
-.rp-menu h1 { margin: 6px 0 4px; font-size: clamp(28px, 7vw, 40px); letter-spacing: -.02em; color: #fde047; text-shadow: 0 3px 0 #a21caf; }
-.rp-menu-head p { margin: 0 auto 14px; max-width: 520px; font-size: 14px; line-height: 1.7; color: #ddd6fe; word-break: keep-all; }
-.rp-menu kbd { display: inline-block; min-width: 22px; margin: 0 2px; padding: 0 4px; border-radius: 5px; background: #ffffff22; border: 1px solid #ffffff44; font: 800 12px/20px inherit; }
-.rp-modes { display: inline-flex; gap: 6px; padding: 5px; border-radius: 16px; background: #ffffff14; }
-.rp-modes button { min-height: 44px; border-radius: 12px; padding: 8px 16px; font-weight: 800; color: #ddd6fe; background: transparent; }
-.rp-modes button[aria-pressed="true"] { color: #1e1b4b; background: #fde047; }
-.rp-songs { list-style: none; margin: 0 auto; padding: 0; max-width: 720px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-.rp-song { width: 100%; min-height: 76px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; text-align: left; color: #fff; background: #ffffff12; border: 2px solid color-mix(in srgb, var(--host) 60%, transparent); transition: transform .12s, background .12s; }
-.rp-song:hover { background: #ffffff20; }
-.rp-song:active { transform: scale(.98); }
-.rp-song-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+/* 곡 고르기: 공연장 위에 걸린 오늘의 순서표 */
+.rp-menu { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: clamp(18px, 5vh, 56px) max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); background: linear-gradient(#07080a00, #07080acc 210px, #07080ae6 330px); }
+.rp-menu-head { max-width: 920px; margin: 0 auto 18px; }
+.rp-menu h1 { margin: 0 0 10px; font: 400 clamp(40px, min(14vw, 13vh), 104px)/.98 var(--loud); letter-spacing: -.03em; text-shadow: 0 2px 26px #000c; word-break: keep-all; }
+.rp-menu-head p { margin: 0 0 8px; max-width: 560px; font-size: 15px; line-height: 1.6; text-shadow: 0 1px 8px #000; word-break: keep-all; }
+.rp-menu-head .rp-how { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; color: var(--soft); }
+.rp-menu kbd { display: inline-block; min-width: 20px; margin: 0 1px; border-bottom: 2px solid #ffffff55; font: 800 12px/20px inherit; text-align: center; color: var(--ink); }
+.rp-modes { display: grid; grid-template-columns: 1fr 1fr; max-width: 420px; margin-top: 14px; border: 2px solid var(--ink); }
+.rp-modes button { min-height: 50px; padding: 6px 10px; border: 0; border-radius: 0; color: var(--ink); background: #07080acc; line-height: 1.25; }
+.rp-modes button strong { font: 400 18px/1 var(--loud); }
+.rp-modes button span { font-size: 12px; white-space: nowrap; }
+.rp-modes button[aria-pressed="true"] { color: #07080a; background: var(--ink); }
+.rp-songs { list-style: none; margin: 0 auto; padding: 0; max-width: 920px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); column-gap: 36px; border-top: 1px solid #ffffff3d; }
+.rp-song { position: relative; width: 100%; min-height: 74px; display: flex; align-items: center; gap: 11px; padding: 9px 4px 9px 0; border: 0; border-bottom: 1px solid #ffffff24; border-radius: 0; text-align: left; color: var(--ink); background: transparent; }
+.rp-song::after { content: ''; position: absolute; left: 0; bottom: -1px; width: 100%; height: 3px; background: linear-gradient(90deg, var(--a) 50%, var(--b) 50%); transform: scaleX(.16); transform-origin: 0 50%; transition: transform .25s ease-out; }
+.rp-song:is(:hover, :focus-visible, :active)::after { transform: scaleX(1); }
+.rp-song-number { width: 32px; font: 400 20px/1 var(--loud); text-align: center; color: var(--a); }
+.rp-song-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .rp-song-text strong { font-size: 15px; line-height: 1.25; }
-.rp-song-text span { font-size: 12px; color: #c4b5fd; }
-.rp-song-best { display: grid; justify-items: end; gap: 2px; color: #c4b5fd; }
-.rp-stars { letter-spacing: 1px; color: #ffffff30; }
-.rp-stars .on { color: #fde047; }
+.rp-song-text span, .rp-song-best { font-size: 12px; color: var(--soft); }
+.rp-song-best { display: grid; justify-items: end; gap: 2px; white-space: nowrap; }
+.rp-stars { letter-spacing: 1px; color: #ffffff38; }
+.rp-stars .on { color: #ffd23e; }
 
-/* Play */
-.rp-hud { display: flex; align-items: center; gap: 10px; padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); background: #0006; }
-.rp-hud .rp-character { width: 46px; height: 46px; }
+/* 연주 */
+.rp-hud { display: flex; align-items: center; gap: 12px; padding: 5px max(10px, env(safe-area-inset-right)) 5px max(12px, env(safe-area-inset-left)); background: #07080a; }
+.rp-hud .rp-character { width: 40px; height: 40px; }
 .rp-hud-song { flex: 1; min-width: 0; display: grid; }
 .rp-hud-song strong { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rp-hud-song span, .rp-hud-score span { font-size: 12px; color: #c4b5fd; }
+.rp-hud-song span, .rp-hud-score span { font-size: 12px; color: var(--soft); }
 .rp-hud-score { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
-.rp-hud-score strong { font-size: 20px; color: #fde047; }
-.rp-quit { min-height: 44px; padding: 8px 14px; border-radius: 12px; font-weight: 800; color: #fff; background: #ffffff1a; border: 1px solid #ffffff33; }
-.rp-dance { animation: rp-bounce calc(var(--beat, 500ms)) ease-in-out infinite alternate; }
-.rp-dance.is-hype { animation-name: rp-hype; }
+.rp-hud-score strong { font: 400 21px/1.15 var(--loud); }
+.rp-quit { min-height: 44px; min-width: 52px; padding: 8px 10px; border: 1px solid #ffffff4d; border-radius: 3px; font-weight: 800; color: var(--ink); background: transparent; }
 .rp-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; touch-action: none; overscroll-behavior: none; }
-.rp-highway { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, 1fr); width: min(100%, 560px); margin: 0 auto; overflow: hidden; }
-.rp-lane { border-inline: 1px solid #ffffff10; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--lane) 14%, transparent)); transition: background .08s; }
-.rp-lane.is-down { background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--lane) 55%, transparent)); }
-.rp-hit-line { position: absolute; left: 0; right: 0; height: 4px; margin-top: -2px; border-radius: 4px; background: #fff; box-shadow: 0 0 14px var(--host); }
-.rp-note { position: absolute; width: 20%; height: 0; pointer-events: none; }
-.rp-note::before { content: ''; position: absolute; left: 12%; right: 12%; top: -13px; height: 26px; border-radius: 13px; background: var(--lane); border: 3px solid #fff; box-shadow: 0 0 12px var(--lane); }
-.rp-note.is-miss { opacity: .3; }
-.rp-count { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(40px, 12vw, 72px); font-weight: 900; color: #fde047; text-shadow: 0 4px 0 #a21caf; pointer-events: none; }
-.rp-feedback { position: absolute; top: calc(86% - 64px); transform: translateX(-50%); font-size: 22px; font-weight: 900; white-space: nowrap; pointer-events: none; animation: rp-pop .5s ease-out forwards; }
-.rp-feedback.is-perfect { color: #fde047; }
-.rp-feedback.is-good { color: #86efac; }
-.rp-feedback.is-miss { color: #fda4af; font-size: 16px; }
-.rp-pads { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: min(100%, 560px); margin: 0 auto; padding: 8px 8px max(10px, env(safe-area-inset-bottom)); }
-.rp-pad { height: clamp(72px, 16dvh, 120px); padding: 0; border-radius: 16px; font-size: 22px; font-weight: 900; color: #fff; background: color-mix(in srgb, var(--lane) 70%, #1e1b4b); border: 3px solid color-mix(in srgb, var(--lane) 70%, #fff); box-shadow: 0 6px 0 color-mix(in srgb, var(--lane) 50%, #000); touch-action: none; transition: transform .05s, box-shadow .05s; }
-.rp-pad.is-down { transform: translateY(5px); box-shadow: 0 1px 0 color-mix(in srgb, var(--lane) 50%, #000); background: var(--lane); }
+.rp-highway { flex: 1; min-height: 0; }
+.rp-track { position: relative; width: min(100%, 560px); height: 100%; margin: 0 auto; }
 
-/* Result */
-.rp-result { flex: 1; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 20px; text-align: center; }
-.rp-result .rp-character { width: 110px; height: 110px; }
-.rp-result h2 { margin: 6px 0 0; font-size: 30px; color: #fde047; }
-.rp-result-song { margin: 0; color: #c4b5fd; }
-.rp-result .rp-stars { font-size: 40px; }
-.rp-result-score { margin: 0; font-size: 26px; font-weight: 900; }
-.rp-result-score em { margin-left: 8px; padding: 2px 8px; border-radius: 8px; font-size: 14px; font-style: normal; color: #1e1b4b; background: #fde047; }
-.rp-result-grid { display: grid; grid-template-columns: repeat(auto-fit, 58px); justify-content: center; width: min(100%, 340px); gap: 8px; margin: 8px 0; }
-.rp-result-grid div { padding: 8px 0; border-radius: 12px; background: #ffffff14; }
-.rp-result-grid dt { font-size: 12px; color: #c4b5fd; }
+/* 무대 뒤 큰 화면에 나오는 연주자 */
+.rp-led { position: absolute; top: var(--led-top); left: 50%; width: var(--led-w); height: var(--led-h); margin-left: calc(var(--led-w) / -2); overflow: hidden; display: flex; align-items: flex-end; justify-content: center; gap: 6%; pointer-events: none; }
+.rp-led .rp-character { width: auto; height: 78%; aspect-ratio: 1; transform-origin: 50% 100%; }
+.rp-led::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #0305063d 0 1px, #0000 1px 4px), repeating-linear-gradient(90deg, #0305063d 0 1px, #0000 1px 4px); }
+.rp-led-combo { display: grid; justify-items: center; align-self: center; line-height: 1; text-shadow: 0 2px 10px #000; }
+.rp-led-combo b { font: 400 calc(var(--led-h) * .31)/.95 var(--loud); font-variant-numeric: tabular-nums; }
+.rp-led-combo span { font-size: 12px; font-weight: 800; }
+
+/* 관객석으로 뻗은 런웨이. 판정선을 축으로 눕혀서 아래 건반과 폭이 같다. */
+.rp-runway { position: absolute; left: 0; bottom: calc(100% - var(--hit) - var(--below)); width: 100%; height: calc(var(--run) + var(--below)); display: grid; grid-template-columns: repeat(5, 1fr); overflow: hidden; background: #0b0d10; border-inline: 5px solid var(--a); transform-origin: 50% var(--run); transform: perspective(var(--deep)) rotateX(58deg); }
+.rp-lane { border-inline: 1px solid #ffffff2e; background: linear-gradient(#0000 45%, color-mix(in srgb, var(--lane) 16%, transparent)); }
+.rp-lane.is-down { background: linear-gradient(#0000 25%, color-mix(in srgb, var(--lane) 62%, transparent)); }
+.rp-lane.is-target { background: linear-gradient(#0000 10%, color-mix(in srgb, var(--lane) 48%, transparent)); }
+.rp-beats { position: absolute; inset: calc(var(--gap) * -1) 0 0; background: repeating-linear-gradient(#ffffff24 0 5px, #0000 5px var(--gap)); background-position: 0 calc(var(--run) + var(--gap)); }
+.rp-hit-line { position: absolute; left: 0; right: 0; top: var(--run); height: 12px; margin-top: -6px; background: #fff; box-shadow: 0 0 0 5px #0009; }
+.rp-note { position: absolute; top: 0; width: 20%; height: 0; pointer-events: none; }
+.rp-note::before { content: ''; position: absolute; left: 7%; right: 7%; top: -28px; height: 56px; border-radius: 7px; background: linear-gradient(var(--lane) 62%, #fff 62%); box-shadow: 0 0 0 5px #07080a, 0 0 0 8px #ffffffd9; }
+.rp-note.is-miss { opacity: .28; }
+.rp-note.is-holding::before { background: #fff; box-shadow: 0 0 0 7px var(--lane); }
+.rp-tail { position: absolute; top: 0; width: 20%; pointer-events: none; }
+.rp-tail::before { content: ''; position: absolute; inset: 0 27%; background: color-mix(in srgb, var(--lane) 70%, #07080a); border-inline: 4px solid color-mix(in srgb, var(--lane) 45%, #fff); }
+.rp-tail.is-holding::before { background: var(--lane); }
+.rp-tail.is-miss { opacity: .28; }
+
+.rp-count { position: absolute; inset: var(--horizon) 0 0; display: grid; place-items: center; font: 400 clamp(48px, 15vw, 88px)/1 var(--loud); text-shadow: 0 3px 18px #000; pointer-events: none; }
+.rp-feedback, .rp-wait { position: absolute; top: calc(var(--hit) - 72px); transform: translateX(-50%); white-space: nowrap; pointer-events: none; }
+.rp-feedback { font: 400 21px/1 var(--loud); text-shadow: 0 0 3px #000, 0 0 3px #000, 0 2px 8px #000; animation: rp-pop .5s ease-out forwards; }
+.rp-feedback.is-perfect { color: #ffe14d; }
+.rp-feedback.is-good { color: #9af0ab; }
+.rp-feedback.is-late { color: #a4dcff; }
+.rp-feedback.is-hold { color: #fff; }
+.rp-feedback:is(.is-miss, .is-stray, .is-cut) { color: #ffb9a0; font-size: 16px; }
+.rp-wait { padding: 8px 12px; font-size: 15px; font-weight: 900; color: #07080a; background: #fff; animation: rp-wait-bob .6s ease-in-out infinite alternate; }
+.rp-wait::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -7px; border: 7px solid #0000; border-top-color: #fff; }
+
+.rp-pads { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; width: min(100%, 560px); margin: 0 auto; padding: 3px 5px max(10px, env(safe-area-inset-bottom)); background: #0b0d10; }
+.rp-pad { position: relative; height: clamp(68px, 15dvh, 116px); padding: 0; border: 0; border-top: 6px solid var(--lane); border-radius: 3px; font: 400 23px/1 var(--loud); color: #fff; background: linear-gradient(color-mix(in srgb, var(--lane) 46%, #14171b), color-mix(in srgb, var(--lane) 20%, #14171b)); }
+.rp-pad.is-down { color: #07080a; background: var(--lane); }
+.rp-pad.is-target { color: #07080a; background: #fff; box-shadow: inset 0 0 0 5px var(--lane); }
+
+/* 결과: 무대 화면에 뜬 마지막 자막 */
+.rp-result { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; align-items: center; padding: clamp(12px, 5vh, 54px) 16px 20px; text-align: center; }
+.rp-result-screen { display: flex; flex-direction: column; align-items: center; gap: 5px; width: min(100%, 520px); padding: 16px 14px; background: #07080af5; border: 3px solid #2a2e34; border-bottom-color: var(--a); }
+.rp-result .rp-character { width: 92px; height: 92px; }
+.rp-result h2 { margin: 2px 0 0; font: 400 clamp(30px, 9vw, 46px)/1.05 var(--loud); word-break: keep-all; }
+.rp-result-song { margin: 0; font-size: 14px; color: var(--soft); }
+.rp-result .rp-stars { font-size: 38px; line-height: 1.15; }
+.rp-result-score { margin: 0; font: 400 26px/1.2 var(--loud); }
+.rp-result-score em { margin-left: 10px; font-size: 16px; font-style: normal; color: var(--a); }
+.rp-result-grid { display: flex; justify-content: center; width: 100%; margin: 8px 0 0; }
+.rp-result-grid div { flex: 1 1 0; max-width: 88px; padding: 2px 0; }
+.rp-result-grid div + div { border-left: 1px solid #ffffff2e; }
+.rp-result-grid dt { font-size: 12px; color: var(--soft); }
 .rp-result-grid dd { margin: 0; font-size: 20px; font-weight: 900; }
-.rp-result-actions { display: flex; gap: 10px; }
-.rp-result-actions button { min-height: 52px; min-width: 130px; border-radius: 14px; font-weight: 900; color: #1e1b4b; background: #fde047; }
-.rp-result-actions button + button { color: #fff; background: #ffffff1f; border-color: #ffffff40; }
+.rp-result-actions { display: flex; gap: 10px; margin-top: 14px; }
+.rp-result-actions button { min-height: 54px; min-width: 132px; border: 0; border-radius: 3px; font: 400 18px/1 var(--loud); color: #07080a; background: var(--ink); }
+.rp-result-actions button + button { color: var(--ink); background: #07080a; box-shadow: inset 0 0 0 2px var(--ink); }
+.rp-dance { animation: rp-bounce .5s ease-in-out infinite alternate; }
 
-@keyframes rp-bounce { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(-6px) rotate(4deg); } }
-@keyframes rp-hype { from { transform: translateY(0) scale(1) rotate(-8deg); } to { transform: translateY(-10px) scale(1.1) rotate(8deg); } }
-@keyframes rp-pop { from { opacity: 1; transform: translate(-50%, 8px) scale(.8); } 40% { transform: translate(-50%, 0) scale(1.15); } to { opacity: 0; transform: translate(-50%, -18px) scale(1); } }
-
-@media (max-height: 460px) {
-  .rp-hud { padding-block: 4px; }
-  .rp-hud .rp-character { width: 36px; height: 36px; }
-  .rp-pad { height: 64px; }
-  .rp-result { flex-direction: row; flex-wrap: wrap; }
-}
-
-/* Kid mode waits on the note at the line. */
-.rp-lane.is-target { animation: rp-target .6s ease-in-out infinite alternate; }
-.rp-pad.is-target { animation: rp-target-pad .6s ease-in-out infinite alternate; }
-.rp-stage.is-waiting .rp-note:not(.is-miss) { filter: saturate(.6); }
-.rp-wait { position: absolute; top: calc(86% - 70px); transform: translateX(-50%); padding: 6px 12px; border-radius: 12px; font-size: 15px; font-weight: 900; white-space: nowrap; color: #1e1b4b; background: #fde047; box-shadow: 0 4px 0 #a16207; pointer-events: none; animation: rp-wait-bob .6s ease-in-out infinite alternate; }
-.rp-feedback.is-late { color: #7dd3fc; }
-.rp-feedback.is-stray { color: #fdba74; font-size: 16px; }
-@keyframes rp-target { from { background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--lane) 25%, transparent)); } to { background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--lane) 70%, transparent)); } }
-@keyframes rp-target-pad { from { transform: translateY(0); } to { transform: translateY(-6px); box-shadow: 0 12px 0 color-mix(in srgb, var(--lane) 50%, #000), 0 0 24px var(--lane); } }
+@keyframes rp-bounce { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-8px) rotate(5deg); } }
+@keyframes rp-pop { from { opacity: 1; transform: translate(-50%, 8px) scale(.8); } 40% { transform: translate(-50%, 0) scale(1.12); } to { opacity: 0; transform: translate(-50%, -16px) scale(1); } }
 @keyframes rp-wait-bob { from { transform: translate(-50%, 0); } to { transform: translate(-50%, -6px); } }
 
-/* Hold notes: a tail to keep pressed until it passes the line. */
-.rp-tail { position: absolute; width: 20%; pointer-events: none; }
-.rp-tail::before { content: ''; position: absolute; inset: 0 32%; border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--lane) 55%, transparent); border: 2px solid color-mix(in srgb, var(--lane) 40%, #fff); border-bottom: 0; }
-.rp-tail.is-holding::before { background: var(--lane); box-shadow: 0 0 16px var(--lane); }
-.rp-tail.is-miss { opacity: .3; }
-.rp-note.is-hold::before { border-width: 4px; }
-.rp-note.is-holding::before { transform: scale(1.12); box-shadow: 0 0 22px var(--lane), 0 0 6px #fff; }
-.rp-feedback.is-hold { color: #f0abfc; }
-.rp-feedback.is-cut { color: #fdba74; font-size: 16px; }
-
-.rp-container.is-taco {
-  background: radial-gradient(ellipse at top, #9b2861, #441969 48%, #17113b 90%);
-}
-
-.rp-lyrics {
-  z-index: 1;
-  padding: 6px 12px;
-  color: #fff6bc;
-  background: #481b64;
-  text-align: center;
-  font-size: clamp(16px, 3vw, 25px);
-  font-weight: 900;
-  text-shadow: 0 2px #701a75;
-}
-
-.rp-lyrics span { color: #facc15; }
+/* 원곡 영상으로 연주하는 곡: 영상이 무대 화면 자리를 차지한다. */
+.rp-lyrics { padding: 4px 12px; text-align: center; font: 400 clamp(15px, 3vw, 23px)/1.3 var(--loud); color: var(--a); background: #07080a; }
+.rp-video { position: relative; align-self: center; flex: none; width: min(356px, 100%); text-align: center; }
+.rp-video-player { height: 200px; background: #000; }
+.rp-video-player iframe { display: block; width: 100%; height: 100%; border: 0; }
+.rp-video p { margin: 4px; font-size: 13px; background: #07080a; }
+.rp-video a { color: #fff; text-decoration: underline; }
 .rp-taco-rain { display: none; }
 
 @media (min-width: 960px) and (pointer: fine) {
-  .is-taco :is(.rp-hud, .rp-stage, .rp-lyrics) {
-    width: min(640px, 70%);
-    margin-inline: auto;
-  }
-
-  .rp-taco-rain {
-    display: block;
-    position: absolute;
-    inset-block: 0;
-    width: calc((100% - 640px) / 2);
-    overflow: hidden;
-    pointer-events: none;
-  }
-
+  .rp-taco-rain { display: block; position: absolute; z-index: -1; inset-block: 0; width: calc((100% - 640px) / 2); overflow: hidden; pointer-events: none; }
   .rp-taco-rain.is-left { left: 0; }
   .rp-taco-rain.is-right { right: 0; transform: scaleX(-1); }
-  .rp-taco-rain span {
-    position: absolute;
-    top: -56px;
-    left: var(--x);
-    font-size: clamp(21px, 3vw, 42px);
-    animation: rp-taco-fall var(--speed) linear var(--delay) infinite;
-  }
+  .rp-taco-rain svg { position: absolute; top: -56px; left: var(--x); width: clamp(30px, 3.4vw, 52px); animation: rp-taco-fall var(--speed) linear var(--delay) infinite; }
 }
+@keyframes rp-taco-fall { from { transform: translateY(0) rotate(-25deg); } to { transform: translate(24px, calc(100dvh + 56px)) rotate(155deg); } }
 
-@keyframes rp-taco-fall {
-  from { transform: translateY(0) rotate(-25deg); }
-  to { transform: translate(24px, calc(100dvh + 56px)) rotate(155deg); }
+@media (min-width: 900px) and (min-height: 600px) {
+  .rp-hud { padding: 9px 28px; }
+  .rp-hud-song strong { font-size: 17px; }
+  .rp-hud-score { grid-auto-flow: column; align-items: baseline; gap: 14px; }
+  .rp-hud-score strong { font-size: 28px; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .rp-taco-rain { display: none; }
+@media (max-height: 460px) {
+  .rp-hud { padding-block: 0; }
+  .rp-pads { padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+  .rp-pad { height: 60px; }
+  .rp-feedback, .rp-wait { top: calc(var(--hit) - 56px); }
+  .rp-result { padding-block: 6px; }
+  .rp-result-screen { width: min(100%, 640px); padding: 6px 12px; gap: 1px; }
+  .rp-result .rp-character { position: absolute; left: max(16px, 50% - 300px); top: 24px; width: 72px; height: 72px; }
+  .rp-result .rp-stars { font-size: 28px; }
+  .rp-result-grid { margin-top: 2px; }
+  .rp-result-actions { margin-top: 8px; }
+  .rp-result-actions button { min-height: 46px; }
 }
-
-.rp-video {
-  position: relative;
-  align-self: center;
-  flex: none;
-  width: min(356px, 100%);
-  color: #fff6bc;
-  text-align: center;
+@media (max-width: 340px) {
+  .rp-song-number { width: 24px; font-size: 16px; }
+  .rp-song .rp-character { width: 38px; height: 38px; }
 }
-
-.rp-video-player { height: 200px; background: #17113b; }
-.rp-video-player iframe { display: block; width: 100%; height: 100%; border: 0; }
-.rp-video p { margin: 4px; font-size: 13px; }
-.rp-video a { color: #fff; text-decoration: underline; }
-
 @media (max-height: 480px) and (min-width: 560px) {
-  .rp-container.is-taco {
-    display: grid;
-    grid-template-columns: minmax(200px, 34%) 1fr;
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
+  .rp-container.is-taco { display: grid; grid-template-columns: minmax(200px, 34%) 1fr; grid-template-rows: auto auto minmax(0, 1fr); }
   .is-taco :is(.rp-lyrics, .rp-hud) { grid-column: 1 / -1; width: 100%; }
   .rp-video { width: 100%; align-self: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rp-taco-rain { display: none; }
+  .rp-led .rp-character { transform: none !important; }
+  .rp-dance, .rp-wait { animation: none; }
 }

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 
-test.beforeEach(async ({ page }) => { await page.clock.install() })
+// GPU 없는 테스트 환경은 전장 캔버스를 CPU로 그려 느리다.
+test.beforeEach(async ({ page }) => { test.setTimeout(60000); await page.clock.install() })
 
 async function start(page) {
   await page.goto('/game/conquest')
@@ -53,10 +54,12 @@ test('dragging sends a distinct army, captures land, and retry resets the round'
   await page.clock.runFor(7500)
   await expect(page.locator(`[data-land="${targetId}"]`)).toHaveAttribute('data-owner', '0')
   await expect(page.getByTestId('ct-owned')).toHaveText('2')
+  // 가짜 시계도 실제 시간만큼 흐른다. 느린 컴퓨터에서는 시계부터 바로 확인한다.
+  await page.clock.pauseAt(new Date(Date.now() + 60000))
   await page.getByRole('button', { name: '이번 탄 다시 시작' }).click()
+  await expect(page.locator('.ct-battle-clock')).toContainText('0:00')
   await expect(page.getByTestId('ct-owned')).toHaveText('1')
   await expect(page.locator('.ct-fleet')).toHaveCount(0)
-  await expect(page.locator('.ct-battle-clock')).toContainText('0:00')
 })
 
 test('tap or keyboard orders work, pause and help freeze production', async ({ page, isMobile }) => {
@@ -71,6 +74,8 @@ test('tap or keyboard orders work, pause and help freeze production', async ({ p
   }
   await expect(page.locator('.ct-fleet[data-owner="0"]')).toHaveCount(1)
   await page.getByRole('button', { name: '놀이 방법' }).click()
+  await expect(page.getByText('설명을 읽는 동안 전투는 멈춰 있어요.')).toBeVisible()
+  await page.clock.pauseAt(new Date(Date.now() + 60000)) // 여기부터는 단추를 누르는 동안 시계가 저절로 흐르지 않는다.
   const time = await page.locator('.ct-battle-clock').textContent()
   const troops = await from.getAttribute('data-troops')
   await page.clock.runFor(6000)
@@ -111,20 +116,22 @@ test('all soldiers march in five-person waves with no moving counts or ratio con
   await expect(fleet).toHaveAttribute('data-dispatched', String(troops))
   await expect(from).toHaveAttribute('data-troops', '0')
   await expect(fleet.locator('text')).toHaveCount(0)
-  await expect(fleet.locator('.ct-soldier')).toHaveCount(5)
+  // 병사는 캔버스가 그린다. 지금 길 위에 그려지는 병사 번호는 data-marching에 적힌다.
+  const marching = () => fleet.evaluate((element) => element.dataset.marching.split(' ').filter(Boolean).map(Number))
+  await expect.poll(marching).toHaveLength(5)
   await page.clock.runFor(200)
-  await expect(fleet.locator('.ct-soldier')).toHaveCount(5)
+  expect(await marching()).toHaveLength(5)
   await page.clock.runFor(200)
-  await expect(fleet.locator('.ct-soldier')).toHaveCount(10)
-  const seen = new Set()
+  expect(await marching()).toHaveLength(10)
+  // 0.25초마다 보면, 새로 출발하는 병사는 바로 다음 한 줄(다섯 명)뿐이고 줄을 건너뛰거나 되돌아오지 않는다.
+  const seen = new Set(await marching())
   for (let tick = 0; tick < 48; tick++) {
-    if (!await fleet.count()) break
-    const soldiers = await fleet.locator('.ct-soldier').evaluateAll((elements) => elements.map((element) => ({ id: Number(element.dataset.soldier), wave: element.dataset.wave })))
-    for (const soldier of soldiers) seen.add(soldier.id)
-    const waves = new Map()
-    for (const soldier of soldiers) waves.set(soldier.wave, (waves.get(soldier.wave) || 0) + 1)
-    expect([...waves.values()].every((count) => count <= 5)).toBe(true)
     await page.clock.runFor(250)
+    if (!await fleet.count()) break
+    const fresh = (await marching()).filter((id) => !seen.has(id))
+    expect(fresh.length).toBeLessThanOrEqual(5)
+    if (fresh.length) expect(fresh).toEqual(Array.from({ length: Math.min(5, troops - seen.size) }, (_, i) => seen.size + i))
+    for (const id of fresh) seen.add(id)
   }
   expect(seen.size).toBe(troops)
   await expect(page.locator('.ct-fleet text')).toHaveCount(0)
@@ -170,7 +177,7 @@ test('saved stages unlock per faction, including all 36 lands in the finale', as
 })
 
 test('winning through real controls unlocks the next stage and persists across reloads', async ({ page }) => {
-  test.setTimeout(60000)
+  test.setTimeout(150000)
   await start(page)
   // Read the visible board and issue the same two-key orders available to a player.
   // No simulation state injection or special production test hooks.

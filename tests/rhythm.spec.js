@@ -8,6 +8,9 @@ async function startSong(page, mode = '아이') {
   await expect(page.locator('.rp-pad')).toHaveCount(5)
 }
 
+// GPU 없는 테스트 환경은 공연장을 CPU로 그려 느리다. 검사 내용이 아니라 기다리는 시간만 늘린다.
+test.beforeEach(() => test.setTimeout(120000))
+
 const score = (page) => page.locator('.rp-hud-score strong').textContent().then((text) => Number(text.replace(/,/g, '')))
 
 test('C V B N M keys play the lanes', async ({ page, isMobile }) => {
@@ -41,6 +44,7 @@ test('rapid taps on the pads never zoom, scroll or select text', async ({ page, 
 
 test('finishing a song saves a record and returns to the list', async ({ page, isMobile }) => {
   test.skip(isMobile, 'one run is enough')
+  await page.setViewportSize({ width: 480, height: 600 })
   await page.clock.install()
   await startSong(page, '어른')
   await page.clock.runFor(90000)
@@ -73,11 +77,11 @@ test('menu, play and result screens fill the screen below the toolbar', async ({
     return Math.abs(box.top - toolbar.bottom) < 2 && Math.abs(box.bottom - innerHeight) < 2
   })
   await expect(page.locator('.rp-song').first()).toBeVisible()
-  expect(await fits()).toBe(true)
+  await expect.poll(fits).toBe(true)
   await page.locator('.rp-song').last().scrollIntoViewIfNeeded()
   await expect(page.locator('.rp-song').last()).toBeInViewport()
   await page.getByRole('button', { name: /When the Saints/ }).click()
-  expect(await fits()).toBe(true)
+  await expect.poll(fits).toBe(true)
   await expect(page.locator('.rp-pad').first()).toBeInViewport()
 })
 
@@ -141,4 +145,59 @@ test('original Taco video controls the chart clock and the result screen', async
   await page.evaluate(() => { window.videoState = 0 })
   await expect(page.getByRole('button', { name: '한 번 더' })).toBeVisible()
   expect(await page.evaluate(() => window.videoDestroyed)).toBe(true)
+})
+
+/** 음표가 판정선에 닿는 순간 건반을 눌러 콤보를 쌓는다. */
+const autoplay = (page) => page.evaluate(() => {
+  const codes = ['KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM'], send = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code[3] }))
+  window.bot = setInterval(() => {
+    const line = document.querySelector('.rp-hit-line')?.getBoundingClientRect().top
+    const note = [...document.querySelectorAll('.rp-note:not(.is-holding):not(.is-miss)')].find((one) => one.getBoundingClientRect().top > line - 8)
+    if (!note) return
+    const code = codes[Math.round(parseFloat(note.style.left) / 20)]
+    send('keydown', code); setTimeout(() => send('keyup', code), 60)
+  }, 15)
+})
+
+test('two fingers play two lanes, and a tap just above a pad still counts', async ({ page }) => {
+  await startSong(page)
+  await expect(page.locator('.rp-pad.is-target')).toHaveCount(1, { timeout: 8000 })
+  const down = page.locator('.rp-lane.is-down')
+  await page.evaluate(() => {
+    const boxes = [...document.querySelectorAll('.rp-pad')].map((pad) => pad.getBoundingClientRect())
+    const send = (type, id, x, y) => document.elementFromPoint(x, y).dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 11, clientX: x, clientY: y, bubbles: true, cancelable: true }))
+    window.finger = (type, id, lane, above) => send(type, id, boxes[lane].left + boxes[lane].width / 2, boxes[lane].top + (above ? -24 : 20))
+    window.finger('pointerdown', 11, 1, false); window.finger('pointerdown', 12, 3, true)
+  })
+  await expect(down).toHaveCount(2)
+  await page.evaluate(() => window.finger('pointerup', 11, 1, false))
+  await expect(down).toHaveCount(1)
+  await page.evaluate(() => window.finger('pointercancel', 12, 3, true))
+  await expect(down).toHaveCount(0)
+})
+
+test('a growing combo shows on the big screen and nothing spills off the page', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await startSong(page)
+  await autoplay(page)
+  await expect.poll(() => page.locator('.rp-led-combo b').textContent().then(Number, () => 0), { timeout: 25000 }).toBeGreaterThan(4)
+  const spilled = await page.evaluate(() => [...document.querySelectorAll('.rp-pad, .rp-quit, .rp-led, .rp-led-combo, .rp-hud-score')].filter((node) => { const box = node.getBoundingClientRect(); return box.left < -1 || box.right > innerWidth + 1 || box.top < 0 || box.bottom > innerHeight + 1 }).map((node) => node.className))
+  expect(spilled).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('pausing freezes the song and English screens have no Korean', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ian-language', 'en'))
+  await page.goto('/game/rhythm-party')
+  const korean = () => page.locator('.rp-container').evaluate((node) => [node.textContent, ...[...node.querySelectorAll('[aria-label]')].map((one) => one.getAttribute('aria-label'))].filter((text) => /[가-힣]/.test(text)))
+  await expect(page.locator('.rp-song')).toHaveCount(14)
+  expect(await korean()).toEqual([])
+  await page.getByRole('button', { name: /When the Saints/ }).click()
+  await expect(page.locator('.rp-note').first()).toBeAttached({ timeout: 10000 })
+  expect(await korean()).toEqual([])
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  const still = await page.locator('.rp-beats').getAttribute('style')
+  await page.waitForTimeout(400)
+  expect(await page.locator('.rp-beats').getAttribute('style')).toBe(still)
 })

@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
 
+// GPU 없는 테스트 환경은 전장 캔버스를 CPU로 그려 느리다.
+test.beforeEach(() => { test.setTimeout(60000) })
+
 test.beforeEach(async ({ page }) => { await page.clock.install() })
 
 test('entry asks who is playing and adult battles keep their mode through retry and menus', async ({ page }) => {
@@ -20,6 +23,7 @@ test('entry asks who is playing and adult battles keep their mode through retry 
   expect(troops).toBeLessThan(54)
   await page.clock.runFor(6000)
   await expect(page.locator('.ct-fleet')).not.toHaveCount(0)
+  await page.clock.pauseAt(new Date(Date.now() + 60000)) // 느린 컴퓨터에서도 0:00을 볼 수 있게 시계를 세운다.
   await page.getByRole('button', { name: '이번 탄 다시 시작' }).click()
   await expect(page.locator('.ct-mode-badge')).toContainText('어른 모드')
   await expect(page.locator('.ct-battle-clock')).toContainText('0:00')

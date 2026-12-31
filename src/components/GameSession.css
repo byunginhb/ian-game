@@ -22,12 +22,10 @@
 @media (max-width: 480px) { .session-toolbar { gap: 6px; } .session-toolbar a, .session-toolbar button { font-size: 12px; padding: 8px; } .session-title { font-size: 12px; } }
 
 /* The shared toolbar already provides navigation space. */
-.game-content > :is([class$="-container"], .ft-screen) { width: 100%; min-height: calc(100svh - 57px); }
+.game-content > [class$="-container"] { width: 100%; min-height: calc(100svh - 57px); }
 .game-content > :is(.wp-container, .ms2-container, .ca-container, .mh-container) { padding-top: 16px; }
-.game-content > .swim-container { height: calc(100dvh - 57px); min-height: 540px; }
 .game-content .swim-topbar { grid-template-columns: 1fr auto; }
 .game-content .swim-title-lockup { justify-self: center; }
-.game-content > .ft-menu { padding-block: 30px; }
 .game-content .ms2-level-grid { gap: 8px; }
 .game-content .ms2-level-btn { min-width: 44px; min-height: 44px; }
 .game-content .ms2-menu { max-height: 100%; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding-bottom: 20px; }

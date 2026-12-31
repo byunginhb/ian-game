@@ -2,7 +2,7 @@
 import { territoryAt } from './conquest.js'
 
 export const REACH = 24 // 섬 가장자리에서 이만큼(화면 px) 벗어나도 그 섬으로 본다.
-const TAP = 10
+const TAP = 10 // 이만큼(화면 px)까지 흔들린 것은 끌기가 아니라 톡으로 본다.
 
 function edgeDistance(polygon, { x, y }) {
   let best = Infinity
@@ -44,7 +44,7 @@ export function createAim() {
     move(id, world, point, reach) {
       const finger = fingers.get(id)
       if (!finger || !point) return null
-      if (Math.hypot(point.x - finger.start.x, point.y - finger.start.y) > TAP) finger.moved = true
+      if (Math.hypot(point.x - finger.start.x, point.y - finger.start.y) > TAP * reach / REACH) finger.moved = true
       if (!finger.moved || finger.from === null) return null
       return { from: finger.from, target: this.target(world, point, reach, finger.from) }
     },

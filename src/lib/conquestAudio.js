@@ -19,6 +19,12 @@ export function conquestSoundEvents(previous, world) {
   return events
 }
 
+/** 판이 끝났으면 장면을 먼저 바꾼다. 나중에 바꾸면 막 시작한 승리·패배 음악까지 함께 꺼진다. */
+export function playBattleSounds(audio, previous, world, paused = false) {
+  if (world.status !== 'playing') audio.setScene('result', paused)
+  for (const event of conquestSoundEvents(previous, world)) audio.play(event)
+}
+
 const pitch = (midi) => 440 * 2 ** ((midi - 69) / 12)
 const EIGHTH = 60 / 112 / 2
 // An original eight-bar adventure theme; rests leave room for the battle effects.
@@ -29,7 +35,7 @@ const MELODY = [
   69, 0, 74, 72, 69, 65, 62, 0, 67, 71, 74, 0, 71, 67, 62, 0,
 ]
 const ROOTS = [48, 45, 53, 55, 48, 53, 50, 55]
-const COOLDOWNS = { select: .07, dispatch: .16, clash: .14, capture: .25, retreat: .7, start: .2 }
+const COOLDOWNS = { refuse: .4, bite: .1, select: .07, dispatch: .16, clash: .14, capture: .25, retreat: .7, start: .2 }
 
 export function createConquestAudio({ createContext = () => {
   const Audio = globalThis.AudioContext || globalThis.webkitAudioContext
@@ -104,7 +110,7 @@ export function createConquestAudio({ createContext = () => {
     while (nextNote < context.currentTime + .12) {
       const beat = step % 8, bar = Math.floor(step / 8) % 8, root = ROOTS[bar]
       const melody = MELODY[step % MELODY.length]
-      if (melody) tone(melody, nextNote, EIGHTH * 1.25, .075, 'triangle', music)
+      if (melody) { tone(melody, nextNote, EIGHTH * 1.6, .07, 'sine', music); tone(melody + 24, nextNote, EIGHTH * .7, .016, 'sine', music) }
       if (beat % 2 === 0) tone(root - 12, nextNote, .22, .14, 'sine', music)
       if (beat === 0 || beat === 4) tone(43, nextNote, .1, .2, 'sine', music, 25)
       if (beat === 2 || beat === 6) tap(nextNote, .075, .09, 1500, music)
@@ -159,9 +165,14 @@ export function createConquestAudio({ createContext = () => {
     switch (event) {
       case 'select': phrase([60 + [0, 2, 4, 5, 7, 9][faction % 6], 72 + [0, 2, 4, 5, 7, 9][faction % 6]], .055, .13, .15); break
       case 'start': phrase([60, 64, 67, 72], .09, .2, .28); tap(now, .13, .18, 900); break
-      case 'dispatch': tone(55, now, .17, .19, 'triangle', effects, 74); tap(now + .025, .12, .14, 2200); tone(43, now, .1, .16, 'sine', effects, 31); break
-      case 'clash': tap(now, .11, .24, 1800); tone(79, now, .085, .13, 'triangle', effects, 62); break
-      case 'capture': phrase([72, 76, 79, 84], .075, .21, .3); tone(48, now, .25, .2, 'sine'); break
+      // 비스킷이 똑 부러지고 초콜릿에 퐁당
+      case 'dispatch': tap(now, .035, .26, 3400); tap(now + .03, .07, .16, 1900); tone(57, now + .06, .16, .22, 'sine', effects, 45); break
+      // 바삭
+      case 'clash': tap(now, .09, .26, 2700); tone(74, now, .06, .1, 'triangle', effects, 58); break
+      // 글레이즈가 꿀렁 흘러 덮이고 종이 울린다
+      case 'capture': tone(41, now, .2, .24, 'sine', effects, 53); tone(45, now + .13, .22, .2, 'sine', effects, 57); [76, 79, 84, 88].forEach((note, index) => { tone(note, now + .16 + index * .08, .5, .13, 'sine'); tone(note + 19, now + .16 + index * .08, .16, .03, 'sine') }); break
+      case 'refuse': tone(55, now, .1, .16, 'triangle', effects, 52); tone(52, now + .13, .14, .16, 'triangle', effects, 48); break
+      case 'bite': tap(now, .08, .3, 1500); tap(now + .04, .06, .22, 3300); tap(now + .1, .09, .16, 1000); break
       case 'retreat': phrase([67, 63, 60], .13, .15, .25); break
       case 'victory':
         stopMusic(); stopVoices(effects)

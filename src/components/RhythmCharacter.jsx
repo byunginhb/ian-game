@@ -77,6 +77,6 @@ const ART = {
   jay: <Ninja suit="#2563eb" />,
 }
 
-export default function RhythmCharacter({ id, className = '' }) {
-  return <svg className={`rp-character ${className}`} viewBox="0 0 100 100" role="img" aria-label={CHARACTERS[id].name}>{ART[id]}</svg>
+export default function RhythmCharacter({ id, className = '', style }) {
+  return <svg style={style} className={`rp-character ${className}`} viewBox="0 0 100 100" role="img" aria-label={CHARACTERS[id].name}>{ART[id]}</svg>
 }

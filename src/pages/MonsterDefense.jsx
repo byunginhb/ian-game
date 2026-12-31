@@ -1,733 +1,280 @@
-import { localize } from '../lib/locale.js'
-import { gameClock } from '../lib/gameClock'
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useGameScale } from '../hooks/useGameScale'
+import SoundButton from '../components/SoundButton'
+import { useArcade } from '../hooks/useArcade'
 import { useTouchLock } from '../hooks/useTouchLock'
+import { gameClock } from '../lib/gameClock'
+import { keyOf } from '../lib/keys'
+import { localize } from '../lib/locale.js'
+import { createNoirAudio } from '../lib/noirAudio'
+import { portrait } from '../lib/noirProps'
+import { bossOf, FINALE, lampCost, LAMP_MAX, MAX_HP, MAX_LEVEL, MONSTERS, NEW_AT, parseNoir, planWave, powerCost, REELS, sellPrice, SLOTS, speedCost, WEAPONS } from '../lib/noirRules'
+import { createNoirStage } from '../lib/noirStage'
 import './MonsterDefense.css'
 
-const GAME_W = 800
-const GAME_H = 450
-const MONSTER_SPAWN_X = 102
-const BASE_LINE_X = 13
-const MAX_HP = 20
 const LS_HIGH_WAVE = 'monsterDefenseH_highWave'
-
-// Wall grid: 2 columns × 9 rows = 18 slots
-const WALL_SLOTS = []
-for (let row = 0; row < 9; row++) {
-  for (let col = 0; col < 2; col++) {
-    WALL_SLOTS.push({
-      x: 3.2 + col * 5.6,
-      y: 7 + row * 10.5,
-    })
-  }
+const CARD_MS = 3000
+const readOld = () => { try { const value = Number(localStorage.getItem(LS_HIGH_WAVE)); return Number.isInteger(value) ? value : 0 } catch { return 0 } }
+const parse = (raw) => parseNoir(raw, readOld())
+const slotName = (index) => {
+  const row = [localize('아래', 'low'), localize('가운데', 'middle'), localize('위', 'top')][index % 3]
+  return index < 3 ? localize(`왼쪽 ${row}`, `Left ${row}`) : localize(`오른쪽 ${row}`, `Right ${row}`)
 }
+const look = ({ battle }) => ({ hp: battle.hp, gold: battle.gold, wave: battle.wave, phase: battle.phase, charge: Math.floor(battle.charge), lamp: battle.lamp, wait: Math.ceil(battle.wait), slots: battle.slots.map((slot) => slot && { ...slot }) })
+const same = (a, b) => a.hp === b.hp && a.gold === b.gold && a.wave === b.wave && a.phase === b.phase && a.charge === b.charge && a.lamp === b.lamp && a.wait === b.wait && a.slots.every((slot, i) => slot?.kind === b.slots[i]?.kind && slot?.power === b.slots[i]?.power && slot?.speed === b.slots[i]?.speed)
 
-const MONSTER_TYPES = {
-  slime: { emoji: '👺', speed: 4.0, hp: 5, gold: 5, minWave: 1 },
-  bat: { emoji: '🦹', speed: 7.0, hp: 3, gold: 8, minWave: 6 },
-  golem: { emoji: '👹', speed: 2.0, hp: 20, gold: 20, minWave: 11 },
-  ghost: { emoji: '☠️', speed: 5.0, hp: 8, gold: 12, minWave: 16 },
-  dragon: { emoji: '🐲', speed: 3.0, hp: 80, gold: 100, isBoss: true },
-}
-
-const WEAPON_TYPES = {
-  arrow: { emoji: '🏹', damage: 2, fireRate: 1.5, range: 70, special: 'single', cost: 50, sell: 25, label: localize('화살탑', "Archer") },
-  cannon: { emoji: '💣', damage: 6, fireRate: 1.2, range: 60, special: 'splash', cost: 200, sell: 100, label: localize('대포탑', "Cannon") },
-  magic: { emoji: '⚡', damage: 3, fireRate: 1.0, range: 80, special: 'pierce', cost: 500, sell: 250, label: localize('마법탑', "Magic") },
-  ice: { emoji: '❄️', damage: 1, fireRate: 1.2, range: 65, special: 'slow', cost: 350, sell: 175, label: localize('얼음탑', "Ice") },
-}
-
-const PROJECTILE_SPEED = 30
-const SPLASH_RADIUS = 5
-const MAX_MONSTERS = 48
-const MAX_PROJECTILES = 64
-const MAX_IMPACTS = 18
-const MAX_FLOATING_TEXTS = 12
-const PAINT_INTERVAL = 1000 / 30
-
-const MONSTER_TYPE_CACHE = new Map()
-
-let nextId = 1
-function genId() { return nextId++ }
-
-function getAvailableMonsterTypes(wave) {
-  if (MONSTER_TYPE_CACHE.has(wave)) return MONSTER_TYPE_CACHE.get(wave)
-  const types = Object.entries(MONSTER_TYPES)
-    .filter(([, cfg]) => !cfg.isBoss && cfg.minWave <= wave)
-    .map(([type]) => type)
-  MONSTER_TYPE_CACHE.set(wave, types)
-  return types
-}
-
-function getWaveMonsterCount(wave) {
-  if (wave <= 5) return (4 + wave * 2) * 3
-  if (wave <= 10) return (14 + (wave - 5) * 3) * 3
-  if (wave <= 15) return (29 + (wave - 10) * 4) * 3
-  return (49 + (wave - 15) * 5) * 3
-}
-
-function createMonster(wave, forceType) {
-  let type = forceType
-  if (!type) {
-    const available = getAvailableMonsterTypes(wave)
-    type = available[Math.floor(Math.random() * available.length)]
-  }
-  const cfg = MONSTER_TYPES[type]
-  const sc = 1 + (wave - 1) * 0.05
-  const hp = type === 'dragon' ? cfg.hp + wave * 15 : Math.ceil(cfg.hp * (wave > 5 ? sc : 1))
-  return {
-    id: genId(), type, x: MONSTER_SPAWN_X, y: 10 + Math.random() * 80,
-    hp, maxHp: hp, speed: cfg.speed, gold: cfg.gold, emoji: cfg.emoji,
-    slowed: false, slowTimer: 0, isBoss: cfg.isBoss || false,
-    wobbleOffset: Math.random() * Math.PI * 2, wobbleTime: 0,
-  }
-}
-
-function createProjectile(weapon, slotPos, targetId, targetY, weaponType) {
-  return {
-    id: genId(), x: slotPos.x, y: slotPos.y,
-    targetId, targetY,
-    type: weaponType, damage: weapon.damage, range: weapon.range,
-    startX: slotPos.x, pierceCount: weaponType === 'magic' ? 3 : 1,
-    piercedIds: new Set(),
-    angle: 0,
-  }
-}
-
-function RotateNotice() {
+/** 무성영화의 자막 카드 */
+function TitleCard({ small, title, children, onClose, star }) {
   return (
-    <div className="md-rotate-notice" role="status">
-      <div className="md-phone-icon" aria-hidden="true"><span /></div>
-      <strong>{localize("가로 화면에서는 전장이 더 넓게 보여요", "Rotate for a wider view")}</strong>
-      <span>{localize("세로 화면에서도 바로 플레이할 수 있어요", "You can play in portrait too")}</span>
+    <div className="md-card" role="status" onPointerDown={onClose}>
+      <svg className="md-flourish" viewBox="0 0 200 16" aria-hidden="true"><path d="M4 8h62M134 8h62M78 8c6-10 16-6 13 1s-13 4-8-3M122 8c-6-10-16-6-13 1s13 4 8-3M100 3l4 5-4 5-4-5z" /></svg>
+      {star && <img className="md-star" src={portrait(star)} alt="" />}
+      <div className="md-words">{small && <p className="md-scene">{small}</p>}<h2>{title}</h2>{children}</div>
     </div>
   )
 }
 
-function MonsterDefense() {
-  const containerRef = useRef(null)
-  const scale = useGameScale(GAME_W, GAME_H, { reservedH: 8, padding: 12 })
+/** 다른 손가락으로 등불을 끄는 동안에도 눌리는 단추. 그럴 때 휴대폰은 click을 만들지 않으므로 손을 떼는 순간 실행한다. */
+function Press({ onPress, ...rest }) {
+  const down = useRef(null)
+  return (
+    <button {...rest}
+      onPointerDown={(event) => { if (event.button === 0) down.current = event.pointerId }}
+      onPointerUp={(event) => {
+        if (event.pointerId !== down.current) return
+        down.current = null
+        const box = event.currentTarget.getBoundingClientRect()
+        if (!rest.disabled && !gameClock.isPaused() && event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom) onPress()
+      }}
+      onPointerCancel={() => { down.current = null }}
+      onClick={(event) => { if (event.detail === 0) onPress() }} />
+  )
+}
+
+function Levels({ value, max }) {
+  return <span className="md-levels" aria-hidden="true">{Array.from({ length: max }, (_, i) => <i key={i} className={i < value ? 'is-on' : ''} />)}</span>
+}
+
+export default function MonsterDefense() {
+  const [phase, setPhase] = useState('menu')
+  const [hud, setHud] = useState(null)
+  const [picked, setPicked] = useState(null)
+  const [card, setCard] = useState(null)
+  const [result, setResult] = useState(null)
+  const [spots, setSpots] = useState([])
+  const [reel, setReel] = useState(null)
+  const containerRef = useRef(null), fieldRef = useRef(null), pointer = useRef(null), held = useRef(new Set()), cardTimer = useRef(null), startBest = useRef(0)
   useTouchLock(containerRef)
 
-  const [phase, setPhase] = useState('start')
-  const [gameSpeed, setGameSpeed] = useState(1) // 1x, 2x, 3x
-  const [selectedSlot, setSelectedSlot] = useState(null)
-  const [popupType, setPopupType] = useState(null) // 'buy' | 'upgrade' | null
-  const [screenShake, setScreenShake] = useState(false)
-  const [bossWarning, setBossWarning] = useState(false)
-  const [waveBanner, setWaveBanner] = useState(null)
-  const [waveClear, setWaveClear] = useState(false)
-  const [restCountdown, setRestCountdown] = useState(5)
-  const [highWave, setHighWave] = useState(() => {
-    try { return Number(localStorage.getItem(LS_HIGH_WAVE)) || 0 } catch { return 0 }
+  const refresh = () => { const next = look(stageRef.current.game()); setHud((old) => (old && same(old, next) ? old : next)) }
+  const showCard = (next, stay) => {
+    gameClock.clearTimeout(cardTimer.current); setCard(next)
+    if (next && !stay) cardTimer.current = gameClock.setTimeout(() => setCard(null), CARD_MS)
+  }
+  const sceneCard = (wave) => {
+    const boss = bossOf(wave), kind = boss ?? NEW_AT[wave], info = MONSTERS[kind], opens = (wave - 1) % 5 === 0 && REELS.find((one) => one.wave === wave)
+    showCard({ small: localize(`제${wave}장면`, `Scene ${wave}`), title: info ? info.name : opens ? opens.name : localize('그림자가 몰려온다', 'The shadows gather'), text: info?.hint ?? localize('무기를 고치고 등불을 채워 두세요.', 'Ready your weapons and trim the lamp.'), star: kind ?? planWave(wave)[0].kind })
+  }
+
+  const { hostRef, canvasRef, stageRef, save, saveRef, keep, play, unlock, toggleSound } = useArcade({
+    saveKey: 'ian-noir-v1', parse, createStage: createNoirStage, createAudio: createNoirAudio,
+    onEvent(event) {
+      if (phase !== 'playing') return
+      if (event.type === 'fell') play(MONSTERS[event.kind].boss ? 'triumph' : 'fell')
+      else if (['beat', 'boss', 'shot', 'hit', 'zap', 'bite', 'flash'].includes(event.type)) play(event.type, event)
+      if (event.type === 'bite') navigator.vibrate?.(40)
+      if (event.type === 'wave') {
+        play('wave'); setCard((old) => (old ? null : old))
+        // 도달한 장면은 그 자리에서 남긴다.
+        const { best, reel: open } = saveRef.current, reached = Math.min(3, Math.floor((event.wave - 1) / 5))
+        if (event.wave > best || reached > open) keep({ best: Math.max(best, event.wave), reel: Math.max(open, reached) })
+      }
+      if (event.type === 'cleared') {
+        if (event.finale) {
+          stageRef.current.game().battle.wait = Infinity
+          keep({ ended: true, best: Math.max(saveRef.current.best, event.wave) }); setPicked(null); showCard(null); setPhase('finale'); play('finale')
+        } else { play('cleared'); sceneCard(event.wave + 1) }
+      }
+      if (event.type === 'over') {
+        keep({ best: Math.max(saveRef.current.best, event.wave) })
+        setResult({ wave: event.wave, kills: event.kills, record: startBest.current > 0 && event.wave > startBest.current })
+        setPicked(null); showCard(null); setPhase('over'); play('over')
+      }
+      if (event.type !== 'beat') refresh()
+    },
   })
 
-  const monstersRef = useRef([])
-  const projectilesRef = useRef([])
-  const impactsRef = useRef([])
-  const floatingTextsRef = useRef([])
-  const weaponsRef = useRef([])
-  const goldRef = useRef(0)
-  const hpRef = useRef(MAX_HP)
-  const waveRef = useRef(1)
-  const frameCountRef = useRef(0)
-  const spawnCountRef = useRef(0)
-  const spawnTotalRef = useRef(0)
-  const spawnTimerRef = useRef(0)
-  const phaseRef = useRef('start')
-  const rafRef = useRef(null)
-  const lastTimeRef = useRef(null)
-  const lastPaintRef = useRef(0)
-  const shakeTimeoutRef = useRef(null)
-  const statsRef = useRef({ monstersKilled: 0, goldEarned: 0 })
-  const gameSpeedRef = useRef(1)
+  // 전화나 앱 전환 뒤에는 소리가 잠들어 있다. 손을 뗄 때마다(위 onPointerUpCapture) 깨운다.
+  const chosen = Math.min(save.reel, reel ?? save.reel)
+  const start = () => {
+    unlock(); startBest.current = saveRef.current.best; held.current.clear(); pointer.current = null
+    stageRef.current.start(chosen); stageRef.current.setSpeed(saveRef.current.speed)
+    setResult(null); setPicked(null); setPhase('playing'); refresh(); sceneCard(REELS[chosen].wave)
+  }
+  const toMenu = () => { stageRef.current.demo(); showCard(null); setPicked(null); setPhase('menu') }
+  const encore = () => { stageRef.current.game().battle.wait = 9; setPhase('playing'); refresh(); sceneCard(FINALE + 1) }
 
-  useEffect(() => { phaseRef.current = phase }, [phase])
-  useEffect(() => { gameSpeedRef.current = gameSpeed }, [gameSpeed])
+  const act = (sound, done) => { play(done ? sound : 'no'); refresh(); return done }
+  const pick = (index) => { unlock(); showCard(null); setPicked((old) => (old === index ? null : index)) }
+  const buy = (kind) => act('build', stageRef.current.game().buy(picked, kind))
+  const upgrade = (track) => act('better', stageRef.current.game().upgrade(picked, track))
+  const sell = () => { act('sell', stageRef.current.game().sell(picked)); setPicked(null) }
+  const brighten = () => act('better', stageRef.current.game().brighten())
+  const flash = () => { stageRef.current.game().flash(); refresh() }
+  const changeSpeed = () => { const speed = save.speed % 3 + 1; keep({ speed }); stageRef.current.setSpeed(speed) }
 
-  const [, forceRender] = useState(0)
-  const flush = useCallback(() => forceRender(t => t + 1), [])
-
-  const addFloatingText = useCallback((text, x, y, color) => {
-    floatingTextsRef.current.push({ id: genId(), text, x, y, color, life: 0.9 })
-    if (floatingTextsRef.current.length > MAX_FLOATING_TEXTS) {
-      floatingTextsRef.current.splice(0, floatingTextsRef.current.length - MAX_FLOATING_TEXTS)
-    }
-  }, [])
-
-  const addImpact = useCallback((type, x, y) => {
-    impactsRef.current.push({ id: genId(), type, x, y, life: 0.38 })
-    if (impactsRef.current.length > MAX_IMPACTS) {
-      impactsRef.current.splice(0, impactsRef.current.length - MAX_IMPACTS)
-    }
-  }, [])
-
-  const triggerShake = useCallback(() => {
-    if (shakeTimeoutRef.current) return
-    setScreenShake(true)
-    shakeTimeoutRef.current = gameClock.setTimeout(() => {
-      shakeTimeoutRef.current = null
-      setScreenShake(false)
-    }, 260)
-  }, [])
-
-  useEffect(() => () => {
-    if (shakeTimeoutRef.current) gameClock.clearTimeout(shakeTimeoutRef.current)
-  }, [])
-
-  const initGame = useCallback(() => {
-    gameClock.clearTimeouts()
-    nextId = 1
-    monstersRef.current = []
-    projectilesRef.current = []
-    impactsRef.current = []
-    floatingTextsRef.current = []
-    if (shakeTimeoutRef.current) {
-      gameClock.clearTimeout(shakeTimeoutRef.current)
-      shakeTimeoutRef.current = null
-    }
-    goldRef.current = 150
-    hpRef.current = MAX_HP
-    waveRef.current = 1
-    frameCountRef.current = 0
-    spawnCountRef.current = 0
-    spawnTotalRef.current = getWaveMonsterCount(1)
-    spawnTimerRef.current = 0
-    statsRef.current = { monstersKilled: 0, goldEarned: 0 }
-    weaponsRef.current = []
-    setSelectedSlot(null)
-    setPopupType(null)
-    setScreenShake(false)
-    setBossWarning(false)
-    setWaveBanner(null)
-    setWaveClear(false)
-  }, [])
-
-  const startWave = useCallback((wave) => {
-    spawnCountRef.current = 0
-    spawnTotalRef.current = getWaveMonsterCount(wave)
-    spawnTimerRef.current = wave === 1 ? -5 : 0
-    setWaveBanner(localize(`웨이브 ${wave}!`, `Wave ${wave}!`))
-    gameClock.setTimeout(() => setWaveBanner(null), 2500)
-    if (wave % 5 === 0) {
-      setBossWarning(true)
-      gameClock.setTimeout(() => setBossWarning(false), 3000)
-      for (let b = 0; b < 3; b++) {
-        gameClock.setTimeout(() => {
-          if (phaseRef.current === 'playing' && monstersRef.current.length < MAX_MONSTERS) {
-            monstersRef.current.push(createMonster(wave, 'dragon'))
-          }
-        }, 2000 + b * 1500)
-      }
-    }
-  }, [])
-
-  // Game loop
+  useEffect(() => { stageRef.current?.pick(picked) }, [picked, stageRef])
+  // 남은 힘과 돈은 사건이 없을 때도 조금씩 바뀐다(등불로 태우기, 다음 장면까지 남은 시간).
   useEffect(() => {
-    if (phase !== 'playing') {
-      if (rafRef.current) gameClock.cancelAnimationFrame(rafRef.current)
-      return
-    }
-    lastTimeRef.current = null
+    if (phase !== 'playing') return
+    const timer = gameClock.setInterval(() => { const next = look(stageRef.current.game()); setHud((old) => (old && same(old, next) ? old : next)) }, 200)
+    return () => gameClock.clearInterval(timer)
+  }, [phase, stageRef])
+  useEffect(() => () => gameClock.clearTimeout(cardTimer.current), [])
 
-    function loop(timestamp) {
-      if (!lastTimeRef.current) lastTimeRef.current = timestamp
-      const rawDt = Math.min((timestamp - lastTimeRef.current) / 1000, 0.05)
-      const dt = rawDt * gameSpeedRef.current
-      lastTimeRef.current = timestamp
-      if (phaseRef.current !== 'playing') return
-
-      frameCountRef.current++
-      const wave = waveRef.current
-
-      // Spawn
-      spawnTimerRef.current += dt
-      const dur = 15 + wave * 0.5
-      const interval = dur / spawnTotalRef.current
-      while (spawnTimerRef.current >= interval && spawnCountRef.current < spawnTotalRef.current && monstersRef.current.length < MAX_MONSTERS) {
-        spawnTimerRef.current -= interval
-        monstersRef.current.push(createMonster(wave))
-        spawnCountRef.current++
-      }
-
-      // Move monsters
-      const toRemove = new Set()
-      for (let i = 0; i < monstersRef.current.length; i++) {
-        const m = monstersRef.current[i]
-        if (m.slowed && m.slowTimer > 0) {
-          m.slowTimer -= dt
-          if (m.slowTimer <= 0) { m.slowed = false; m.slowTimer = 0 }
-        }
-        const spd = m.slowed ? m.speed * 0.5 : m.speed
-        m.x -= spd * dt
-        m.wobbleTime += dt
-        m.y = Math.max(5, Math.min(95, m.y + Math.sin(m.wobbleTime * 1.2 + m.wobbleOffset) * 0.15))
-
-        if (m.x <= BASE_LINE_X) {
-          hpRef.current = Math.max(0, hpRef.current - (m.isBoss ? 5 : 1))
-          toRemove.add(m.id)
-          triggerShake()
-          if (hpRef.current <= 0) {
-            phaseRef.current = 'gameover'
-            setPhase('gameover')
-            const w = waveRef.current
-            setHighWave(prev => {
-              if (w > prev) { try { localStorage.setItem(LS_HIGH_WAVE, String(w)) } catch { /* Optional record. */ } return w }
-              return prev
-            })
-          }
-        }
-      }
-      if (toRemove.size > 0) {
-        monstersRef.current = monstersRef.current.filter(m => !toRemove.has(m.id))
-      }
-
-      // Weapons fire
-      for (let i = 0; i < weaponsRef.current.length; i++) {
-        const w = weaponsRef.current[i]
-        w.fireTimer -= dt
-        if (w.fireTimer > 0) continue
-        const slotPos = WALL_SLOTS[w.slotIndex]
-        if (!slotPos) continue
-        let nearestId = null
-        let nearestY = slotPos.y
-        let nearestDist = Infinity
-        for (const m of monstersRef.current) {
-          const dx = m.x - slotPos.x
-          if (dx > 0 && dx <= w.range) {
-            const d = Math.abs(m.y - slotPos.y) + dx * 0.3
-            if (d < nearestDist) { nearestDist = d; nearestY = m.y; nearestId = m.id }
-          }
-        }
-        if (nearestId !== null && projectilesRef.current.length < MAX_PROJECTILES) {
-          w.fireTimer = 1 / w.fireRate
-          projectilesRef.current.push(createProjectile(w, slotPos, nearestId, nearestY, w.type))
-        } else {
-          // No target or the visual pool is full: retry shortly without creating throwaway DOM nodes.
-          w.fireTimer = 0.12
-        }
-      }
-
-      // Move projectiles & collisions
-      const pRemove = new Set()
-      const monsterById = new Map(monstersRef.current.map(m => [m.id, m]))
-      for (let i = 0; i < projectilesRef.current.length; i++) {
-        const b = projectilesRef.current[i]
-        if (pRemove.has(b.id)) continue
-        const traveled = b.x - b.startX
-        if (traveled >= b.range || b.x > 101) { pRemove.add(b.id); continue }
-
-        // Homing: track target monster position
-        const target = b.targetId ? monsterById.get(b.targetId) : null
-        const liveTarget = target?.hp > 0 ? target : null
-        const tgtX = liveTarget ? liveTarget.x : b.x + 20
-        const tgtY = liveTarget ? liveTarget.y : b.targetY
-        const dx = tgtX - b.x
-        const dy = tgtY - b.y
-        const dist = Math.sqrt(dx * dx + dy * dy) || 1
-        b.angle = Math.atan2(dy, dx) * 180 / Math.PI
-        b.x += (dx / dist) * PROJECTILE_SPEED * dt
-        b.y += (dy / dist) * PROJECTILE_SPEED * dt
-
-        if (b.type === 'cannon') {
-          let hit = false
-          for (const m of monstersRef.current) {
-            if (m.hp > 0 && Math.abs(b.x - m.x) < 3 && Math.abs(b.y - m.y) < 5) { hit = true; break }
-          }
-          if (hit) {
-            for (const m of monstersRef.current) {
-              if (m.hp <= 0) continue
-              const dist = Math.sqrt(Math.pow((b.x - m.x) * 8, 2) + Math.pow((b.y - m.y) * 4.5, 2)) / 8
-              if (dist <= SPLASH_RADIUS) {
-                m.hp -= b.damage
-                if (m.hp <= 0) {
-                  goldRef.current += m.gold
-                  statsRef.current.monstersKilled++
-                  statsRef.current.goldEarned += m.gold
-                  addFloatingText(`+${m.gold}G`, m.x, m.y, '#ffe18a')
-                }
-              }
-            }
-            addImpact('cannon', b.x, b.y)
-            pRemove.add(b.id)
-          }
-        } else {
-          for (const m of monstersRef.current) {
-            if (m.hp <= 0 || b.piercedIds.has(m.id)) continue
-            if (Math.abs(b.x - m.x) < 2 && Math.abs(b.y - m.y) < 3) {
-              b.piercedIds.add(m.id)
-              m.hp -= b.damage
-              if (b.type === 'ice') { m.slowed = true; m.slowTimer = 3 }
-              addImpact(b.type, b.x, b.y)
-              if (m.hp <= 0) {
-                goldRef.current += m.gold
-                statsRef.current.monstersKilled++
-                statsRef.current.goldEarned += m.gold
-                addFloatingText(`+${m.gold}G`, m.x, m.y, '#ffe18a')
-              }
-              b.pierceCount--
-              if (b.pierceCount <= 0) { pRemove.add(b.id); break }
-            }
-          }
-        }
-      }
-      monstersRef.current = monstersRef.current.filter(m => m.hp > 0)
-      projectilesRef.current = projectilesRef.current.filter(b => !pRemove.has(b.id))
-
-      // Short-lived feedback is maintained inside the game loop to avoid a timer/state update per hit.
-      for (const impact of impactsRef.current) impact.life -= rawDt
-      impactsRef.current = impactsRef.current.filter(impact => impact.life > 0)
-      for (const floatingText of floatingTextsRef.current) floatingText.life -= rawDt
-      floatingTextsRef.current = floatingTextsRef.current.filter(floatingText => floatingText.life > 0)
-
-      // Wave clear
-      if (spawnCountRef.current >= spawnTotalRef.current && monstersRef.current.length === 0 && phaseRef.current === 'playing') {
-        phaseRef.current = 'rest'
-        setPhase('rest')
-        setWaveClear(true)
-        gameClock.setTimeout(() => setWaveClear(false), 2000)
-      }
-
-      const paintInterval = monstersRef.current.length > 36 ? 1000 / 24 : PAINT_INTERVAL
-      if (timestamp - lastPaintRef.current >= paintInterval) {
-        lastPaintRef.current = timestamp
-        flush()
-      }
-      rafRef.current = gameClock.requestAnimationFrame(loop)
-    }
-    rafRef.current = gameClock.requestAnimationFrame(loop)
-    return () => { if (rafRef.current) gameClock.cancelAnimationFrame(rafRef.current) }
-  }, [phase, flush, addFloatingText, addImpact, triggerShake])
-
-  // Rest countdown
   useEffect(() => {
-    if (phase !== 'rest') return
-    setRestCountdown(3)
-    let count = 3
-    const iv = gameClock.setInterval(() => {
-      count--
-      setRestCountdown(count)
-      if (count <= 0) {
-        gameClock.clearInterval(iv)
-        waveRef.current++
-        startWave(waveRef.current)
-        phaseRef.current = 'playing'
-        setPhase('playing')
-      }
-    }, 1000)
-    return () => gameClock.clearInterval(iv)
-  }, [phase, startWave])
+    const measure = () => { if (stageRef.current && hostRef.current?.clientWidth) setSpots(SLOTS.map((_, i) => stageRef.current.slotAt(i))) }
+    const observer = new ResizeObserver(() => { measure(); window.setTimeout(measure, 160) })
+    observer.observe(hostRef.current); measure()
+    // 아이폰이 손가락 움직임을 화면 스크롤로 가져가지 못하게 한다.
+    const field = fieldRef.current, hold = (event) => event.preventDefault()
+    field.addEventListener('touchstart', hold, { passive: false }); field.addEventListener('touchmove', hold, { passive: false })
+    return () => { observer.disconnect(); field.removeEventListener('touchstart', hold); field.removeEventListener('touchmove', hold) }
+  }, [hostRef, stageRef])
 
-  const handleStart = useCallback(() => {
-    initGame()
-    startWave(1)
-    phaseRef.current = 'playing'
-    setPhase('playing')
-  }, [initGame, startWave])
+  const aimAt = (event) => { const box = hostRef.current.getBoundingClientRect(); stageRef.current.aimAt(event.clientX - box.left, event.clientY - box.top) }
+  const onDown = (event) => {
+    if (phase !== 'playing' || event.button !== 0 || pointer.current !== null || gameClock.isPaused()) return
+    pointer.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId)
+    unlock(); setPicked(null); aimAt(event)
+  }
+  const onMove = (event) => { if (event.pointerId === pointer.current && !gameClock.isPaused()) aimAt(event) }
+  const onUp = (event) => { if (event.pointerId === pointer.current) pointer.current = null }
 
-  // Slot click → open popup
-  const handleSlotClick = useCallback((slotIdx) => {
-    if (selectedSlot === slotIdx && popupType) {
-      setSelectedSlot(null)
-      setPopupType(null)
-      return
+  useEffect(() => {
+    const keys = held.current
+    let frame = null, last = null
+    const loop = (now) => {
+      frame = gameClock.requestAnimationFrame(loop)
+      const dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000), way = Number(keys.has('ArrowRight') || keys.has('d')) - Number(keys.has('ArrowLeft') || keys.has('a'))
+      last = now
+      if (way && phase === 'playing') stageRef.current?.sweep(way * 2.1 * dt)
     }
-    setSelectedSlot(slotIdx)
-    const hasWeapon = weaponsRef.current.some(w => w.slotIndex === slotIdx)
-    setPopupType(hasWeapon ? 'upgrade' : 'buy')
-  }, [selectedSlot, popupType])
+    const onKeyDown = (event) => {
+      if (phase !== 'playing') return
+      const key = keyOf(event)
+      if (['ArrowLeft', 'ArrowRight', 'a', 'd'].includes(key)) { event.preventDefault(); keys.add(key) }
+      else if (event.repeat) return
+      else if (/^[1-6]$/.test(key)) { showCard(null); setPicked((old) => (old === key - 1 ? null : key - 1)) }
+      else if (key === ' ') { event.preventDefault(); stageRef.current.game().flash() }
+      else if (key === 'Enter') { showCard(null); stageRef.current.game().begin() }
+      else if (key === 'Escape') setPicked(null)
+    }
+    const onKeyUp = (event) => keys.delete(keyOf(event))
+    const drop = () => { keys.clear(); pointer.current = null }
+    frame = gameClock.requestAnimationFrame(loop)
+    window.addEventListener('keydown', onKeyDown); window.addEventListener('keyup', onKeyUp); window.addEventListener('blur', drop)
+    return () => { gameClock.cancelAnimationFrame(frame); window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); window.removeEventListener('blur', drop) }
+  }, [phase, stageRef])
 
-  // Close popup when clicking field
-  const handleFieldClick = useCallback(() => {
-    setSelectedSlot(null)
-    setPopupType(null)
-  }, [])
-
-  const handleBuyWeapon = useCallback((weaponType) => {
-    if (selectedSlot === null) return
-    const cfg = WEAPON_TYPES[weaponType]
-    if (goldRef.current < cfg.cost) return
-    if (weaponsRef.current.some(w => w.slotIndex === selectedSlot)) return
-
-    goldRef.current -= cfg.cost
-    weaponsRef.current.push({
-      id: genId(), type: weaponType, slotIndex: selectedSlot,
-      damage: cfg.damage, fireRate: cfg.fireRate, range: cfg.range,
-      fireTimer: 0, emoji: cfg.emoji, upgrades: { speed: 0, power: 0 },
-    })
-    setPopupType('upgrade')
-    flush()
-  }, [selectedSlot, flush])
-
-  const handleUpgrade = useCallback((upgradeType) => {
-    const weapon = weaponsRef.current.find(w => w.slotIndex === selectedSlot)
-    if (!weapon) return
-    const level = weapon.upgrades[upgradeType]
-    const cost = 50 * Math.pow(2, level)
-    if (goldRef.current < cost) return
-
-    goldRef.current -= cost
-    weapon.upgrades[upgradeType]++
-    if (upgradeType === 'speed') weapon.fireRate *= 1.25
-    if (upgradeType === 'power') weapon.damage = Math.ceil(weapon.damage * 1.5)
-    flush()
-  }, [selectedSlot, flush])
-
-  const handleSell = useCallback(() => {
-    const weapon = weaponsRef.current.find(w => w.slotIndex === selectedSlot)
-    if (!weapon) return
-    const cfg = WEAPON_TYPES[weapon.type]
-    goldRef.current += cfg.sell
-    weaponsRef.current = weaponsRef.current.filter(w => w.slotIndex !== selectedSlot)
-    setPopupType(null)
-    flush()
-  }, [selectedSlot, flush])
-
-  const getUpCost = (weapon, type) => {
-    if (!weapon) return 50
-    return 50 * Math.pow(2, weapon.upgrades[type])
-  }
-
-  // Render values
-  const monsters = monstersRef.current
-  const projectiles = projectilesRef.current
-  const impacts = impactsRef.current
-  const floatingTexts = floatingTextsRef.current
-  const weapons = weaponsRef.current
-  const gold = goldRef.current
-  const hp = hpRef.current
-  const wave = waveRef.current
-  const hpPct = Math.max(0, (hp / MAX_HP) * 100)
-  const hpColor = hpPct > 50 ? '#44cc44' : hpPct > 25 ? '#ffcc00' : '#ff4444'
-
-  // Popup position (relative to wrapper, scaled)
-  const popupSlot = selectedSlot !== null ? WALL_SLOTS[selectedSlot] : null
-  const popupX = popupSlot ? Math.round(popupSlot.x * scale * GAME_W / 100 + 30 * scale) : 0
-  const popupY = popupSlot ? Math.round(popupSlot.y * scale * GAME_H / 100 - 20 * scale) : 0
-  const selectedWeapon = selectedSlot !== null ? weapons.find(w => w.slotIndex === selectedSlot) : null
-
-  if (phase === 'start') {
-    return (
-      <div ref={containerRef} className="md-container">
-        <RotateNotice />
-        <Link to="/" className="md-back-button"><span aria-hidden="true">←</span> {localize("게임 선택", "Games")}</Link>
-        <div className="md-overlay">
-          <div className="md-start-box">
-            <div className="md-start-crest" aria-hidden="true">
-              <span className="md-start-emoji">🏰</span>
-              <span className="md-crest-ring" />
-            </div>
-            <div className="md-start-content">
-              <div className="md-eyebrow">MOONKEEP · NIGHT WATCH</div>
-              <h1 className="md-start-title">{localize("몬스터 디펜스", "Monster Defense")}</h1>
-              <p className="md-start-subtitle">{localize("성벽에 무기를 설치하고, 달빛을 삼키러 온 몬스터를 막아내세요.", "Arm the walls to stop the monsters from stealing the moonlight.")}</p>
-              <div className="md-howto">
-                <div className="md-howto-rule"><span>01</span><div><b>{localize("성벽 선택", "Pick a wall")}</b><small>{localize("빈 슬롯을 눌러 무기를 설치해요", "Tap an empty slot to build")}</small></div></div>
-                <div className="md-howto-rule"><span>02</span><div><b>{localize("자동 요격", "Auto-fire")}</b><small>{localize("타워가 가까운 적을 추적해요", "Towers track nearby enemies")}</small></div></div>
-                <div className="md-howto-rule"><span>03</span><div><b>{localize("전력 강화", "Upgrade")}</b><small>{localize("처치 골드로 속도와 파워를 올려요", "Spend gold on speed and power")}</small></div></div>
-              </div>
-              <div className="md-start-actions">
-                <button className="md-btn" onClick={handleStart}><span>{localize("수비 시작", "Defend")}</span><span aria-hidden="true">›</span></button>
-                <div className="md-start-gold"><span>{localize("시작 자금", "Starting gold")}</span><strong>150 G</strong></div>
-                {highWave > 0 && <div className="md-high-wave"><span>{localize("최고 기록", "Best")}</span><strong>WAVE {highWave}</strong></div>}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (phase === 'gameover') {
-    return (
-      <div ref={containerRef} className="md-container">
-        <RotateNotice />
-        <Link to="/" className="md-back-button"><span aria-hidden="true">←</span> {localize("게임 선택", "Games")}</Link>
-        <div className="md-overlay">
-          <div className="md-gameover-box">
-            <div className="md-eyebrow">THE WALL HAS FALLEN</div>
-            <h2 className="md-gameover-title">{localize("수비 종료", "Defense over")}</h2>
-            <div className="md-gameover-stats">
-              <div><span>{localize("도달 웨이브", "Wave reached")}</span><strong>{wave}</strong></div>
-              <div><span>{localize("몬스터 처치", "Defeated")}</span><strong>{statsRef.current.monstersKilled}</strong></div>
-              <div><span>{localize("획득 골드", "Gold earned")}</span><strong>{statsRef.current.goldEarned.toLocaleString()} G</strong></div>
-            </div>
-            {wave > highWave && <div className="md-new-record">{localize("✦ 새로운 최고 기록", "✦ New record")}</div>}
-            <div className="md-gameover-actions">
-              <button className="md-btn" onClick={handleStart}>{localize("다시 수비", "Retry")}</button>
-              <Link to="/" className="md-btn md-btn-secondary">{localize("게임 선택", "Games")}</Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
+  const playing = phase === 'playing' && hud, slot = playing && picked !== null ? hud.slots[picked] : null, armed = playing && hud.slots.some(Boolean)
 
   return (
-    <div ref={containerRef} className="md-container md-playing">
-      <RotateNotice />
-      <Link to="/" className="md-back-button md-back-ingame" aria-label={localize("게임 선택으로 돌아가기", "Back to games")}>←</Link>
-
-      <div className={`md-wrapper${screenShake ? ' md-screen-shake' : ''}`} style={{ width: GAME_W * scale, height: GAME_H * scale, position: 'relative' }}>
-        <div className="md-game-area" style={{ width: GAME_W, height: GAME_H, '--game-scale': scale, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-          <div className="md-field" onClick={handleFieldClick} />
-          <div className="md-field-mist" />
-          <div className="md-wall"><span className="md-wall-sigil">M</span></div>
-          <div className="md-gate-line" />
-
-          {/* HUD */}
-          <div className="md-hud">
-            <div className="md-hp-container">
-              <span className="md-hud-icon" aria-hidden="true">♥</span>
-              <div className="md-hp-copy">
-                <span>{localize("성벽 내구도", "Wall HP")}</span>
-                <div className="md-hp-bar">
-                  <div className="md-hp-bar-fill" style={{ width: `${hpPct}%`, background: hpColor }} />
-                </div>
-              </div>
-              <span className="md-hp-text">{hp}/{MAX_HP}</span>
+    <div ref={containerRef} className="md-container" data-phase={phase} onPointerUpCapture={unlock} onKeyDownCapture={unlock}>
+      <header className="md-top">
+        {phase === 'menu'
+          ? <h1>{localize('몬스터 디펜스', 'Monster Defense')}</h1>
+          : hud && (
+            <div className="md-hud">
+              <p className="md-scene-no">{phase === 'finale' ? localize(`제${FINALE}장면`, `Scene ${FINALE}`) : localize(`제${hud.wave}장면`, `Scene ${hud.wave}`)}</p>
+              <p className="md-hp" data-low={hud.hp <= 6 || undefined}><svg viewBox="0 0 14 18" aria-hidden="true"><path d="M1 17V7a6 6 0 0 1 12 0v10zM7 2v15M1 10h12" /></svg><span className="md-sr">{localize('망루의 남은 힘', 'Tower strength')} </span>{hud.hp}/{MAX_HP}</p>
+              <p className="md-gold">{hud.gold.toLocaleString()} G</p>
             </div>
-            <span className="md-wave-label"><small>WAVE</small>{String(wave).padStart(2, '0')}</span>
-            <span className="md-gold-display"><small>{localize("보유 골드", "Gold")}</small>{gold.toLocaleString()} <i>G</i></span>
-            <button
-              className="md-speed-btn"
-              onClick={() => setGameSpeed(s => s >= 3 ? 1 : s + 1)}
-              aria-label={localize(`게임 속도 ${gameSpeed}배. 눌러서 변경`, `Speed ${gameSpeed}×. Tap to change`)}
-            >
-              <span aria-hidden="true">▶▶</span> {gameSpeed}×
-            </button>
-          </div>
-
-          {/* Wall grid slots */}
-          {WALL_SLOTS.map((pos, i) => {
-            const weapon = weapons.find(w => w.slotIndex === i)
-            const isSel = selectedSlot === i
-            return (
-              <div
-                key={i}
-                className={`md-slot${weapon ? ' md-slot-filled' : ' md-slot-empty'}${isSel ? ' md-slot-selected' : ''}`}
-                style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-                onClick={(e) => { e.stopPropagation(); handleSlotClick(i) }}
-              >
-                {weapon ? (
-                  <span className="md-slot-emoji">{weapon.emoji}</span>
-                ) : (
-                  <span className="md-slot-plus">+</span>
-                )}
-              </div>
-            )
-          })}
-
-          {/* Range indicator for selected weapon */}
-          {selectedSlot !== null && selectedWeapon && (() => {
-            const pos = WALL_SLOTS[selectedSlot]
-            if (!pos) return null
-            const rangeW = selectedWeapon.range
-            return (
-              <div
-                className="md-range-indicator"
-                style={{
-                  left: `${pos.x}%`,
-                  top: `${pos.y}%`,
-                  width: `${rangeW}%`,
-                  height: '16%',
-                }}
-              />
-            )
-          })()}
-
-          {/* Monsters */}
-          {monsters.map(m => (
-            <div key={m.id} className={`md-monster${m.slowed ? ' md-monster-slowed' : ''}${m.isBoss ? ' md-monster-boss' : ''}`} style={{ transform: `translate3d(${m.x * GAME_W / 100}px, ${m.y * GAME_H / 100}px, 0) translate(-50%, -50%)` }}>
-              <div className="md-monster-hp"><div className="md-monster-hp-fill" style={{ width: `${Math.max(0, (m.hp / m.maxHp) * 100)}%` }} /></div>
-              <div className="md-monster-body"><span className="md-monster-emoji">{m.emoji}</span><span className="md-monster-shadow" /></div>
-            </div>
-          ))}
-
-          {/* Projectiles */}
-          {projectiles.map(b => (
-            <div
-              key={b.id}
-              className={`md-projectile md-proj-${b.type}`}
-              style={{ transform: `translate3d(${b.x * GAME_W / 100}px, ${b.y * GAME_H / 100}px, 0) translate(-50%, -50%) rotate(${b.angle}deg)` }}
-            />
-          ))}
-
-          {/* Capped, short-lived impact pool */}
-          {impacts.map(impact => (
-            <div key={impact.id} className={`md-impact md-impact-${impact.type}`} style={{ left: `${impact.x}%`, top: `${impact.y}%` }} />
-          ))}
-
-          {/* Floating texts */}
-          {floatingTexts.map(f => (
-            <div key={f.id} className="md-float-text" style={{ left: `${f.x}%`, top: `${f.y}%`, color: f.color }}>{f.text}</div>
-          ))}
-
-          {waveBanner && <div className="md-wave-banner">{waveBanner}</div>}
-          {bossWarning && <div className="md-boss-warning">⚠️ BOSS!</div>}
-          {waveClear && <div className="md-wave-clear">{localize("웨이브 클리어!", "Wave clear!")}</div>}
-          {phase === 'rest' && <div className="md-rest-timer">{localize("다음 웨이브", "Next wave in")} {restCountdown}{localize("초", "s")}</div>}
-          {phase === 'playing' && spawnCountRef.current === 0 && monstersRef.current.length === 0 && (
-            <div className="md-rest-timer">{localize("👆 벽의 빈칸을 터치해서 무기 설치!", "👆 Tap an empty slot to build!")}</div>
           )}
+        <div className="md-tools">
+          {phase !== 'menu' && <Press className="md-icon" onPress={changeSpeed} aria-label={localize(`게임 속도 ${save.speed}배. 눌러서 변경`, `Speed ${save.speed}×. Tap to change`)}>{save.speed}×</Press>}
+          <SoundButton className="md-icon" muted={save.muted} onToggle={toggleSound} />
         </div>
+      </header>
 
-        {/* Inline popup — OUTSIDE game-area, inside wrapper */}
-        {popupType && popupSlot && (
-          <div
-            className="md-popup"
-            style={{ left: popupX, top: Math.max(0, Math.min(popupY, GAME_H * scale - 160)) }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {popupType === 'buy' && (
-              <div className="md-popup-inner">
-                <div className="md-popup-title">{localize("무기 구매", "Buy a weapon")}</div>
-                {Object.entries(WEAPON_TYPES).map(([type, cfg]) => (
-                  <button key={type} className="md-popup-btn" onClick={() => handleBuyWeapon(type)} disabled={gold < cfg.cost}>
-                    <span>{cfg.emoji} {cfg.label}</span>
-                    <span className={gold >= cfg.cost ? 'md-affordable' : ''}>{cfg.cost}G</span>
-                  </button>
-                ))}
-                <button className="md-popup-close" aria-label={localize("무기 메뉴 닫기", "Close weapon menu")} onClick={() => { setSelectedSlot(null); setPopupType(null) }}>✕</button>
-              </div>
-            )}
-            {popupType === 'upgrade' && selectedWeapon && (
-              <div className="md-popup-inner">
-                <div className="md-popup-title">{selectedWeapon.emoji} {WEAPON_TYPES[selectedWeapon.type].label}</div>
-                <button className="md-popup-btn" onClick={() => handleUpgrade('speed')} disabled={gold < getUpCost(selectedWeapon, 'speed')}>
-                  <span>{localize("⚡ 속도 Lv.", "⚡ Speed Lv.")}{selectedWeapon.upgrades.speed + 1}</span>
-                  <span className={gold >= getUpCost(selectedWeapon, 'speed') ? 'md-affordable' : ''}>{getUpCost(selectedWeapon, 'speed')}G</span>
-                </button>
-                <button className="md-popup-btn" onClick={() => handleUpgrade('power')} disabled={gold < getUpCost(selectedWeapon, 'power')}>
-                  <span>{localize("💥 파워 Lv.", "💥 Power Lv.")}{selectedWeapon.upgrades.power + 1}</span>
-                  <span className={gold >= getUpCost(selectedWeapon, 'power') ? 'md-affordable' : ''}>{getUpCost(selectedWeapon, 'power')}G</span>
-                </button>
-                <button className="md-popup-btn md-popup-sell" onClick={handleSell}>
-                  <span>{localize("🗑️ 판매", "🗑️ Sell")}</span>
-                  <span className="md-affordable">+{WEAPON_TYPES[selectedWeapon.type].sell}G</span>
-                </button>
-                <button className="md-popup-close" aria-label={localize("무기 메뉴 닫기", "Close weapon menu")} onClick={() => { setSelectedSlot(null); setPopupType(null) }}>✕</button>
-              </div>
-            )}
-          </div>
-        )}
+      <div className="md-film">
+        <div ref={hostRef} className="md-screen">
+          <canvas ref={canvasRef} aria-hidden="true" />
+          <div ref={fieldRef} className="md-field" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
+          {playing && !card && spots.map((spot, i) => (
+            <Press key={i} className={`md-slot ${hud.slots[i] ? 'md-slot-filled' : 'md-slot-empty'}${picked === i ? ' is-picked' : ''}`} style={{ left: spot.x, top: spot.y }} aria-pressed={picked === i} data-keep-focus
+              aria-label={`${slotName(i)}: ${hud.slots[i] ? WEAPONS[hud.slots[i].kind].name : localize('빈 발판', 'Empty')}`} onPress={() => pick(i)}>{!hud.slots[i] && <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14" /></svg>}</Press>
+          ))}
+        </div>
+        {playing && card && <TitleCard small={card.small} title={card.title} star={card.star} onClose={() => showCard(null)}><p>{card.text}</p></TitleCard>}
+        {phase === 'finale' && <TitleCard small={localize('스무 장면을 모두 지켜 냈어요', 'All twenty scenes survived')} title={localize('끝', 'The End')} star="cat"><p>{localize('그림자들은 새가 되어 날아갔고, 등불은 아침까지 꺼지지 않았답니다.', 'The shadows flew off as birds, and the lamp burned until morning.')}</p></TitleCard>}
+        {phase === 'over' && result && <TitleCard small={localize(`제${result.wave}장면에서 등불이 꺼졌어요`, `The lamp went out in scene ${result.wave}`)} title={result.record ? localize('새 최고 기록!', 'New record!') : localize('막이 내렸습니다', 'Curtain')}><p>{localize(`그림자 ${result.kills}마리를 새로 돌려보냈어요. 최고 기록은 제${save.best}장면이에요.`, `You turned ${result.kills} shadows into birds. Your best is scene ${save.best}.`)}</p></TitleCard>}
       </div>
-      <div className="md-mobile-controls">
-        <div><strong>♥ {hp}/{MAX_HP}</strong><span>{localize("웨이브", "Wave")} {wave}</span><strong>{gold} G</strong></div>
-        <label>{localize("성벽 선택", "Pick a wall")}
-          <select aria-label={localize("성벽 선택", "Pick a wall")} value={selectedSlot ?? ''} onChange={(event) => handleSlotClick(Number(event.target.value))}>
-            <option value="" disabled>{localize("무기를 설치할 위치를 골라요", "Choose a slot")}</option>
-            {WALL_SLOTS.map((_, index) => {
-              const weapon = weapons.find((item) => item.slotIndex === index)
-              return <option key={index} value={index}>{Math.floor(index / 2) + 1}{localize("번 줄", " ·")} {index % 2 ? localize('오른쪽', "Right") : localize('왼쪽', "Left")} · {weapon ? WEAPON_TYPES[weapon.type].label : localize('빈 성벽', "Empty")}</option>
-            })}
-          </select>
-        </label>
+
+      <div className="md-panel">
+        {phase === 'menu' && (
+          <section className="md-menu">
+            <p className="md-lead">{localize('손가락으로 등불을 비추면 그림자들이 느려지고 약해져요. 망루에 무기를 올려 아침까지 버텨요!', 'Drag to aim the lamp: light slows and weakens the shadows. Arm the tower and hold until morning!')}</p>
+            {save.reel > 0 && (
+              <div className="md-reels" role="group" aria-label={localize('막 고르기', 'Choose a reel')}>
+                {REELS.map((one, i) => <button key={i} disabled={i > save.reel} aria-pressed={i === chosen} onClick={() => setReel(i)}><b>{localize(`${i + 1}막`, `Reel ${i + 1}`)}</b><span>{one.name}</span></button>)}
+              </div>
+            )}
+            <div className="md-row">
+              <button className="md-button is-primary" onClick={start}>{localize('수비 시작', 'Defend')}</button>
+              {save.best > 0 && <p className="md-best">{localize('최고 기록', 'Best')}<b>{localize(`제${save.best}장면`, `Scene ${save.best}`)}</b></p>}
+            </div>
+          </section>
+        )}
+
+        {playing && picked === null && (
+          <section className="md-kit">
+            <p className="md-caption">{hud.phase === 'card'
+              ? armed ? localize(`${Math.min(99, hud.wait)}초 뒤에 그림자가 와요`, `Shadows in ${Math.min(99, hud.wait)}s`) : localize('반짝이는 발판을 눌러 무기를 올려요', 'Tap a glowing platform to add a weapon')
+              : localize('화면을 문질러 등불을 비춰요', 'Drag on the picture to aim the lamp')}</p>
+            <div className="md-row">
+              {hud.phase === 'card' && armed
+                ? <Press className="md-button" onPress={() => { showCard(null); stageRef.current.game().begin() }}>{localize('바로 시작', 'Start now')}</Press>
+                : <Press className="md-button md-flash" disabled={hud.charge < 100 || hud.phase !== 'wave'} onPress={flash} style={{ '--charge': `${hud.charge}%` }}><span>{localize('번쩍 섬광', 'Big flash')}</span><small>{hud.charge < 100 ? `${hud.charge}%` : localize('지금!', 'Now!')}</small></Press>}
+              <Press className="md-button" disabled={hud.lamp >= LAMP_MAX || hud.gold < lampCost(hud.lamp)} onPress={brighten}><span>{localize('등불 밝히기', 'Brighter lamp')}<Levels value={hud.lamp} max={LAMP_MAX} /></span><small>{hud.lamp >= LAMP_MAX ? localize('최고', 'Max') : `${lampCost(hud.lamp)} G`}</small></Press>
+            </div>
+          </section>
+        )}
+
+        {playing && picked !== null && !slot && (
+          <section className="md-shop" aria-label={localize('무기 올리기', 'Add a weapon')}>
+            <div className="md-shelf">
+              {Object.entries(WEAPONS).map(([kind, info]) => (
+                <Press key={kind} className="md-ware" disabled={hud.gold < info.cost} onPress={() => buy(kind)}><img src={portrait(kind, 1, 0)} alt="" /><b>{info.name}</b><small>{info.hint}</small><span>{info.cost} G</span></Press>
+              ))}
+            </div>
+            <Press className="md-icon md-close" onPress={() => setPicked(null)} aria-label={localize('무기 메뉴 닫기', 'Close weapon menu')}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16" /></svg></Press>
+          </section>
+        )}
+
+        {slot && (
+          <section className="md-shop is-upgrade" aria-label={localize('무기 고치기', 'Upgrade weapon')}>
+            <div className="md-now"><img src={portrait(slot.kind, slot.power, slot.speed)} alt="" /><b>{WEAPONS[slot.kind].name}</b></div>
+            <div className="md-tracks">
+              {[['speed', localize('더 빠르게', 'Faster'), speedCost(slot)], ['power', localize('더 세게', 'Stronger'), powerCost(slot)]].map(([track, name, cost]) => (
+                <Press key={track} className="md-button" disabled={slot[track] >= MAX_LEVEL || hud.gold < cost} onPress={() => upgrade(track)}><span>{name}<Levels value={slot[track]} max={MAX_LEVEL} /></span><small>{slot[track] >= MAX_LEVEL ? localize('최고', 'Max') : `${cost} G`}</small></Press>
+              ))}
+              <Press className="md-button is-quiet" onPress={sell}><span>{localize('내리기', 'Remove')}</span><small>+{sellPrice(slot)} G</small></Press>
+            </div>
+            <Press className="md-icon md-close" onPress={() => setPicked(null)} aria-label={localize('무기 메뉴 닫기', 'Close weapon menu')}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16" /></svg></Press>
+          </section>
+        )}
+
+        {(phase === 'over' || phase === 'finale') && (
+          <section className="md-menu">
+            <div className="md-row">
+              {phase === 'finale' ? <button className="md-button is-primary" onClick={encore}>{localize('앙코르 상영', 'Encore')}</button> : <button className="md-button is-primary" onClick={start}>{localize('다시 수비', 'Retry')}</button>}
+              <button className="md-button" onClick={toMenu}>{localize('처음으로', 'Menu')}</button>
+              <Link className="md-button" to="/">{localize('게임 목록', 'Games')}</Link>
+            </div>
+          </section>
+        )}
       </div>
     </div>
   )
 }
-
-export default MonsterDefense
