@@ -4,36 +4,39 @@ import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom'
 import Home from './pages/Home'
 import GameSession from './components/GameSession'
 import { gameRedirects, games } from './data/games'
+import { graphicsReady } from './lib/graphicsReady'
 import './App.css'
 
+const page = (load) => lazy(async () => (await Promise.all([load(), graphicsReady()]))[0])
+
 const gamePages = {
-  'building-puzzle': lazy(() => import('./pages/BuildingPuzzle')),
-  'paper-army': lazy(() => import('./pages/PaperArmy')),
-  'hide-and-boom': lazy(() => import('./pages/HideAndBoom')),
-  'light-lab': lazy(() => import('./pages/LightLab')),
-  'number-squad': lazy(() => import('./pages/NumberSquad')),
-  'treasure-kingdom': lazy(() => import('./pages/TreasureKingdom')),
-  'rhythm-party': lazy(() => import('./pages/RhythmParty')),
-  'conquest': lazy(() => import('./pages/Conquest')),
-  'song-ian': lazy(() => import('./pages/SongIan')),
-  'poop-dodge': lazy(() => import('./pages/PoopDodge')),
-  'missile-shoot': lazy(() => import('./pages/MissileShoot')),
-  'brick-breaker': lazy(() => import('./pages/BrickBreaker')),
-  'tetris': lazy(() => import('./pages/Tetris')),
-  'suika': lazy(() => import('./pages/Suika')),
-  'stack-tower': lazy(() => import('./pages/StackTower')),
-  'code-adventure': lazy(() => import('./pages/CodeAdventure')),
-  'word-puzzle': lazy(() => import('./pages/WordPuzzle')),
-  'math-spell': lazy(() => import('./pages/MathSpell')),
-  'monster-defense': lazy(() => import('./pages/MonsterDefense')),
-  'fortress': lazy(() => import('./pages/Fortress')),
-  'help-me': lazy(() => import('./pages/HelpMe')),
-  'star-rescue': lazy(() => import('./pages/StarRescue')),
-  'fruit-slash': lazy(() => import('./pages/FruitSlash')),
-  'tower-defense': lazy(() => import('./pages/TowerDefense')),
-  'magic-hanja': lazy(() => import('./pages/MagicHanja')),
-  'lava-castle': lazy(() => import('./pages/LavaCastle')),
-  'swimming-race': lazy(() => import('./pages/SwimmingRace')),
+  'building-puzzle': page(() => import('./pages/BuildingPuzzle')),
+  'paper-army': page(() => import('./pages/PaperArmy')),
+  'hide-and-boom': page(() => import('./pages/HideAndBoom')),
+  'light-lab': page(() => import('./pages/LightLab')),
+  'number-squad': page(() => import('./pages/NumberSquad')),
+  'treasure-kingdom': page(() => import('./pages/TreasureKingdom')),
+  'rhythm-party': page(() => import('./pages/RhythmParty')),
+  'conquest': page(() => import('./pages/Conquest')),
+  'song-ian': page(() => import('./pages/SongIan')),
+  'poop-dodge': page(() => import('./pages/PoopDodge')),
+  'missile-shoot': page(() => import('./pages/MissileShoot')),
+  'brick-breaker': page(() => import('./pages/BrickBreaker')),
+  'tetris': page(() => import('./pages/Tetris')),
+  'suika': page(() => import('./pages/Suika')),
+  'stack-tower': page(() => import('./pages/StackTower')),
+  'code-adventure': page(() => import('./pages/CodeAdventure')),
+  'word-puzzle': page(() => import('./pages/WordPuzzle')),
+  'math-spell': page(() => import('./pages/MathSpell')),
+  'monster-defense': page(() => import('./pages/MonsterDefense')),
+  'fortress': page(() => import('./pages/Fortress')),
+  'help-me': page(() => import('./pages/HelpMe')),
+  'star-rescue': page(() => import('./pages/StarRescue')),
+  'fruit-slash': page(() => import('./pages/FruitSlash')),
+  'tower-defense': page(() => import('./pages/TowerDefense')),
+  'magic-hanja': page(() => import('./pages/MagicHanja')),
+  'lava-castle': page(() => import('./pages/LavaCastle')),
+  'swimming-race': page(() => import('./pages/SwimmingRace')),
 }
 
 function App() {
